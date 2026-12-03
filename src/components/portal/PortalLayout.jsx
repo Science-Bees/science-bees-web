@@ -1,18 +1,24 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Bell, LogOut } from 'lucide-react';
+import { getTeamSession, getTeamTutors, logoutTeam } from '../../data/teamAuth';
 import { useOperationsData } from '../../hooks/useOperationsData';
 import Logo from '../common/Logo';
 import TeamLogin from './TeamLogin';
-import TutorView from './TutorView';
-import SupaDirectorView from './directors/SupaDirectorView';
-import OperationsManagerView from './directors/OperationsManagerView';
-import MarketingHeadView from './directors/MarketingHeadView';
-import WellnessWelfareView from './directors/WellnessWelfareView';
-import FinancialOfficerView from './directors/FinancialOfficerView';
-import AcademicHeadView from './directors/AcademicHeadView';
+const TutorView = lazy(() => import('./TutorView'));
+const SupaDirectorView = lazy(() => import('./directors/SupaDirectorView'));
+const OperationsManagerView = lazy(() => import('./directors/OperationsManagerView'));
+const MarketingHeadView = lazy(() => import('./directors/MarketingHeadView'));
+const WellnessWelfareView = lazy(() => import('./directors/WellnessWelfareView'));
+const FinancialOfficerView = lazy(() => import('./directors/FinancialOfficerView'));
+const AcademicHeadView = lazy(() => import('./directors/AcademicHeadView'));
 
 export default function PortalLayout({
   registrations,
+  onLoadRegistrations,
+  onLoadMoreRegistrations,
+  hasMoreRegistrations,
+  loadingMoreRegistrations,
+  registrationError,
   onShiftToEnrolled,
   onToggleTutorConfirm,
   onMarkAlertRead,
@@ -22,13 +28,40 @@ export default function PortalLayout({
   onToggleDiscount,
   onClose,
 }) {
-  const [currentUser, setCurrentUser] = useState(() => {
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const [teamTutors, setTeamTutors] = useState(null);
+  const [workspaceError, setWorkspaceError] = useState('');
+  const [logoutError, setLogoutError] = useState('');
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [registrationSearch, setRegistrationSearch] = useState('');
+  const [debouncedRegistrationSearch, setDebouncedRegistrationSearch] = useState('');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const workspaceLoading = Boolean(currentUser && teamTutors === null);
+
+  useEffect(() => {
+    let active = true;
+    getTeamSession()
+      .then((user) => {
+        if (active) setCurrentUser(user);
+      })
+      .catch((error) => {
+        if (active) setAuthError(error.message);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     opsData,
+    persistenceError,
+    loadOperations,
     signSessionLog,
     addSessionLog,
     toggleTutorAvailability,
@@ -49,6 +82,46 @@ export default function PortalLayout({
     setTutorAssignment,
   } = useOperationsData();
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedRegistrationSearch(registrationSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [registrationSearch]);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    if (currentUser?.id) {
+      Promise.allSettled([
+        getTeamTutors(controller.signal),
+        loadOperations(controller.signal),
+      ]).then(([tutorsResult, operationsResult]) => {
+        if (!active) return;
+        const errors = [];
+        if (tutorsResult.status === 'fulfilled') {
+          setTeamTutors(tutorsResult.value);
+        } else {
+          setTeamTutors([]);
+          errors.push(tutorsResult.reason.message);
+        }
+        if (operationsResult.status === 'rejected') errors.push(operationsResult.reason.message);
+        setWorkspaceError(errors.join(' '));
+      });
+    }
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentUser?.id, loadOperations]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return undefined;
+    const controller = new AbortController();
+    onLoadRegistrations(debouncedRegistrationSearch, controller.signal)
+      .catch((error) => setWorkspaceError(error.message));
+    return () => controller.abort();
+  }, [currentUser?.id, debouncedRegistrationSearch, onLoadRegistrations]);
+
   const unreadRegistrations = registrations.filter(
     (registration) =>
       registration.directorRead === false ||
@@ -56,11 +129,30 @@ export default function PortalLayout({
   );
 
   const handleLoginSuccess = (user) => {
+    setAuthError('');
+    setTeamTutors(null);
+    setWorkspaceError('');
     setCurrentUser(user);
   };
 
-  const handleLogout = () => {
-    setCurrentUser(null);
+  const handleLogout = async () => {
+    if (logoutPending) return;
+    setLogoutError('');
+    setLogoutPending(true);
+    try {
+      await logoutTeam();
+      setCurrentUser(null);
+      setTeamTutors(null);
+      setWorkspaceError('');
+      setRegistrationSearch('');
+      setDebouncedRegistrationSearch('');
+    } catch (error) {
+      setLogoutError(error.message);
+    } finally {
+      window.sessionStorage.removeItem('science_bees_auth_token');
+      window.sessionStorage.removeItem('science_bees_team_session');
+      setLogoutPending(false);
+    }
   };
 
   const renderRoleWorkspace = () => {
@@ -93,6 +185,7 @@ export default function PortalLayout({
           <OperationsManagerView
             registrations={registrations}
             opsData={opsData}
+            tutors={teamTutors}
             onSignSessionLog={signSessionLog}
             onToggleFeedbackReviewed={toggleFeedbackReviewed}
           />
@@ -102,6 +195,7 @@ export default function PortalLayout({
           <MarketingHeadView
             registrations={registrations}
             opsData={opsData}
+            tutors={teamTutors}
             onAddMarketingPromoDay={addMarketingPromoDay}
           />
         );
@@ -112,6 +206,7 @@ export default function PortalLayout({
           <FinancialOfficerView
             registrations={registrations}
             opsData={opsData}
+            tutors={teamTutors}
             onAllocateBudget={allocateBudget}
             onAddTransaction={addTransaction}
             onMarkPayoutPaid={markPayoutPaid}
@@ -124,6 +219,7 @@ export default function PortalLayout({
         return (
           <AcademicHeadView
             opsData={opsData}
+            tutors={teamTutors}
             onToggleScheduleClash={toggleScheduleClash}
             onSetTutorAssignment={setTutorAssignment}
           />
@@ -147,8 +243,14 @@ export default function PortalLayout({
 
   return (
     <div className="portal-overlay">
-      {!currentUser ? (
-        <TeamLogin onLoginSuccess={handleLoginSuccess} onBack={onClose} />
+      {authLoading || (currentUser && workspaceLoading) ? (
+        <div className="portal-login-shell">
+          <div className="portal-login-card" role="status">
+            {authLoading ? 'Checking team session…' : 'Loading team workspace…'}
+          </div>
+        </div>
+      ) : !currentUser ? (
+        <TeamLogin onLoginSuccess={handleLoginSuccess} onBack={onClose} sessionError={authError} />
       ) : (
         <>
           <header className="portal-header">
@@ -185,8 +287,8 @@ export default function PortalLayout({
               )}
 
               <div className="portal-header-actions">
-                <button type="button" onClick={handleLogout} className="btn portal-logout-button">
-                  <LogOut size={16} /> Log Out
+                <button type="button" onClick={handleLogout} className="btn portal-logout-button" disabled={logoutPending}>
+                  <LogOut size={16} /> {logoutPending ? 'Logging out…' : 'Log Out'}
                 </button>
                 <button type="button" onClick={onClose} className="btn portal-quiet-button">
                   <ArrowLeft size={16} /> Public Site
@@ -196,6 +298,27 @@ export default function PortalLayout({
           </header>
 
           <div className="container">
+            {logoutError && <p className="portal-error" role="alert">{logoutError}</p>}
+            {workspaceError && <p className="portal-error" role="alert">{workspaceError}</p>}
+            {persistenceError && <p className="portal-error" role="alert">{persistenceError}</p>}
+            {registrationError && <p className="portal-error" role="alert">{registrationError}</p>}
+            {opsData.offline && (
+              <p className="portal-form-message" role="status">
+                Offline mode: changes are saved in this browser only and are not shared with other team members.
+              </p>
+            )}
+            {currentUser.role !== 'tutor' && (
+              <label className="form-field" style={{ maxWidth: '32rem', marginBlock: '1rem' }}>
+                <span>Search registrations</span>
+                <input
+                  type="search"
+                  className="form-control"
+                  value={registrationSearch}
+                  onChange={(event) => setRegistrationSearch(event.target.value)}
+                  placeholder="Name, email, grade, or subject"
+                />
+              </label>
+            )}
             {currentUser.role !== 'tutor' && (
               <section
                 id="portal-alerts"
@@ -208,7 +331,11 @@ export default function PortalLayout({
                     Registration notifications
                   </h2>
                   {unreadRegistrations.length > 0 && (
-                    <button type="button" className="btn portal-quiet-button" onClick={onMarkAllAlertsRead}>
+                    <button
+                      type="button"
+                      className="btn portal-quiet-button"
+                      onClick={() => onMarkAllAlertsRead().catch((error) => setWorkspaceError(error.message))}
+                    >
                       Mark all read
                     </button>
                   )}
@@ -224,7 +351,11 @@ export default function PortalLayout({
                           {reg.division === 'HS' ? 'High School' : reg.division === 'UNI' ? 'University' : reg.division}
                           {' '}({reg.subjects?.join(', ') || 'subjects'}) — R{reg.totalAmount}
                         </p>
-                        <button type="button" className="btn btn-purple" onClick={() => onMarkAlertRead(reg.id)}>
+                        <button
+                          type="button"
+                          className="btn btn-purple"
+                          onClick={() => onMarkAlertRead(reg.id)}
+                        >
                           Mark read
                         </button>
                       </article>
@@ -234,7 +365,22 @@ export default function PortalLayout({
               </section>
             )}
 
-            {renderRoleWorkspace()}
+            <Suspense fallback={<div className="portal-card" role="status">Loading this workspace…</div>}>
+              {renderRoleWorkspace()}
+            </Suspense>
+            {hasMoreRegistrations && (
+              <div className="portal-card" style={{ textAlign: 'center', marginBlock: '1rem' }}>
+                <p className="portal-muted">Showing the latest {registrations.length} matching registrations.</p>
+                <button
+                  type="button"
+                  className="btn btn-purple"
+                  disabled={loadingMoreRegistrations}
+                  onClick={() => onLoadMoreRegistrations().catch((error) => setWorkspaceError(error.message))}
+                >
+                  {loadingMoreRegistrations ? 'Loading…' : 'Load 50 more registrations'}
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

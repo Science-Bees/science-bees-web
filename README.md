@@ -30,13 +30,13 @@ The app has three direct routes:
 - `/team` - directors and tutors portal
 - `/apply-tutor` - tutor application
 
-Use the page URL to open a section directly. Vite serves the app for these paths during development and preview; refreshing a route keeps that route open. The team portal does not persist sign-in, so refreshing `/team` returns to its login screen.
+Use the page URL to open a section directly. Vite serves the app for these paths during development and preview; refreshing a route keeps that route open. Team sign-in is restored from the API's encrypted HttpOnly session cookie when `/team` is refreshed.
 
 ## Demo data and privacy
 
-The JSON fixtures in the web app's `Data/` are the source of sample pricing, registrations, operations, and team accounts. Tutor applications, PDF CVs, and Academic Head decisions (Approved, Reserved, or Rejected) are handled by the separate API project and saved to `science-bees-api/Data/applications.json`. That file is ignored by Git because it contains personal information. Most other changes made in the UI are held in memory only and reset on refresh; the app does not use browser storage for them.
+The JSON fixtures in the web app's `Data/` are the source of sample pricing, registrations, and tutor roster data. Team credentials are no longer bundled with the frontend; the API verifies passwords and issues an encrypted HttpOnly session cookie. See `science-bees-api/README.md` for provisioning new team passwords. Tutor applications, PDF CVs, and Academic Head decisions are handled by the separate API project and saved to `science-bees-api/Data/applications.json`.
 
-The JSON-backed API is for local development only and has no production authentication or access control. Do not expose it publicly or submit real sensitive data, such as ID or bank details. Production applications need a secured backend before deployment.
+The API team login and Academic Head application-review routes require authentication. Other director/tutor demo workspace data is still frontend-side and is not yet a production authorization boundary. Do not expose the JSON-backed API publicly or submit sensitive information until production security, storage, and access controls are in place.
 
 The optional `VITE_DIRECTOR_WEBHOOK_URL` setting sends registration details to the configured endpoint. Leave it unset for a session-only demo. Do not use real student information until a secure backend and approved data-handling process are in place.
 

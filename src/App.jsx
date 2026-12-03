@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowUpRight, LockKeyhole, MessageCircle } from 'lucide-react';
 import { useRegistrations } from './hooks/useRegistrations';
 import { usePricing } from './hooks/usePricing';
@@ -11,8 +11,8 @@ import AboutHive from './components/public/AboutHive';
 import HowItWorks from './components/public/HowItWorks';
 import FAQs from './components/public/FAQs';
 import RegisterForm from './components/public/RegisterForm';
-import PortalLayout from './components/portal/PortalLayout';
-import TutorApplicationPage from './components/application/TutorApplicationPage';
+const PortalLayout = lazy(() => import('./components/portal/PortalLayout'));
+const TutorApplicationPage = lazy(() => import('./components/application/TutorApplicationPage'));
 
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
@@ -27,8 +27,13 @@ export default function App() {
     toggleTutorConfirm,
     markAlertRead,
     markAllAlertsRead,
+    loadRegistrations,
+    loadMoreRegistrations,
+    hasMoreRegistrations,
+    loadingMoreRegistrations,
+    registrationError,
   } = useRegistrations();
-  const { pricing, calculateTotal, toggleDiscount, updatePricing } = usePricing();
+  const { pricing, pricingError, calculateTotal, toggleDiscount, updatePricing } = usePricing();
   const [division, setDivision] = useState('HS');
   const [selectedSubjects, setSelectedSubjects] = useState([]);
 
@@ -51,22 +56,33 @@ export default function App() {
 
   if (pathname === '/team') {
     return (
-      <PortalLayout
-        registrations={registrations}
-        onShiftToEnrolled={shiftToEnrolled}
-        onToggleTutorConfirm={toggleTutorConfirm}
-        onMarkAlertRead={markAlertRead}
-        onMarkAllAlertsRead={markAllAlertsRead}
-        pricing={pricing}
-        onUpdatePricing={updatePricing}
-        onToggleDiscount={toggleDiscount}
-        onClose={() => navigateTo('/')}
-      />
+      <Suspense fallback={<div className="portal-login-shell"><div className="portal-login-card" role="status">Loading team workspace…</div></div>}>
+        <PortalLayout
+          registrations={registrations}
+          onLoadRegistrations={loadRegistrations}
+          onLoadMoreRegistrations={loadMoreRegistrations}
+          hasMoreRegistrations={hasMoreRegistrations}
+          loadingMoreRegistrations={loadingMoreRegistrations}
+          registrationError={registrationError}
+          onShiftToEnrolled={shiftToEnrolled}
+          onToggleTutorConfirm={toggleTutorConfirm}
+          onMarkAlertRead={markAlertRead}
+          onMarkAllAlertsRead={markAllAlertsRead}
+          pricing={pricing}
+          onUpdatePricing={updatePricing}
+          onToggleDiscount={toggleDiscount}
+          onClose={() => navigateTo('/')}
+        />
+      </Suspense>
     );
   }
 
   if (pathname === '/apply-tutor') {
-    return <TutorApplicationPage onBack={() => navigateTo('/')} />;
+    return (
+      <Suspense fallback={<div className="application-page" role="status">Loading application form…</div>}>
+        <TutorApplicationPage onBack={() => navigateTo('/')} />
+      </Suspense>
+    );
   }
 
   if (pathname !== '/') {
@@ -81,6 +97,12 @@ export default function App() {
 
   return (
     <div>
+      {pricing.offline && (
+        <p className="portal-form-message" role="status">
+          Offline demo: requests saved here stay in this browser and are not shared with the team.
+        </p>
+      )}
+      {pricingError && <p className="portal-form-error" role="alert">{pricingError}</p>}
       <Navbar onOpenPortal={() => navigateTo('/team')} />
       <main>
         <Hero pricing={pricing} />

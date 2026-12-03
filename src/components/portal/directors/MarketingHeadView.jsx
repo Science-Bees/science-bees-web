@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { TEAM_ACCOUNTS } from '../../../data/subjects';
 import DirectorChart from '../DirectorChart';
 
-export default function MarketingHeadView({ registrations, opsData, onAddMarketingPromoDay }) {
+export default function MarketingHeadView({ registrations, opsData, tutors = [], onAddMarketingPromoDay }) {
   const [tab, setTab] = useState('rates');
   const [selectedTutorId, setSelectedTutorId] = useState('');
   const [promoDate, setPromoDate] = useState('');
@@ -12,7 +11,6 @@ export default function MarketingHeadView({ registrations, opsData, onAddMarketi
   const [meetLink, setMeetLink] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
   const [promoError, setPromoError] = useState('');
-  const tutors = TEAM_ACCOUNTS.filter((account) => account.role === 'tutor');
   const approvedDates = opsData.approvedPromoDates.filter((date) => date >= new Date().toISOString().slice(0, 10));
 
   // Group registrations by YYYY-MM

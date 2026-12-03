@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { TEAM_ACCOUNTS } from '../../../data/subjects';
 import DirectorChart from '../DirectorChart';
 import { getMonthLabel, getMonthPeriod, getTutorMonthlyShare } from '../tutorData';
 
 export default function FinancialOfficerView({
   registrations,
   opsData,
+  tutors = [],
   onAllocateBudget,
   onAddTransaction,
   onMarkPayoutPaid,
@@ -19,11 +19,14 @@ export default function FinancialOfficerView({
   const [txCategory, setTxCategory] = useState('');
   const [txAmount, setTxAmount] = useState('');
   const [txNote, setTxNote] = useState('');
+  const [transactionSaving, setTransactionSaving] = useState(false);
+  const [transactionMessage, setTransactionMessage] = useState('');
   const [commissionDraft, setCommissionDraft] = useState(String(opsData.tutorCommissionPercent ?? 85));
   const [commissionMessage, setCommissionMessage] = useState('');
+  const [commissionSaving, setCommissionSaving] = useState(false);
   const [payoutMessage, setPayoutMessage] = useState('');
+  const [payoutSaving, setPayoutSaving] = useState(false);
 
-  const tutors = TEAM_ACCOUNTS.filter((account) => account.role === 'tutor');
   const currentPeriod = getMonthPeriod();
   const currentMonthLabel = getMonthLabel(currentPeriod);
 
@@ -60,32 +63,60 @@ export default function FinancialOfficerView({
     ],
   };
 
-  const handleRecordTx = (e) => {
+  const handleRecordTx = async (e) => {
     e.preventDefault();
-    if (!txAmount) return;
-    onAddTransaction({
-      type: txType,
-      category: txCategory || 'General',
-      amount: Number(txAmount),
-      note: txNote,
-    });
-    setTxCategory('');
-    setTxAmount('');
-    setTxNote('');
+    if (transactionSaving) return;
+    const amount = Number(txAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setTransactionMessage('Enter a valid amount greater than zero.');
+      return;
+    }
+    setTransactionSaving(true);
+    setTransactionMessage('');
+    try {
+      const saved = await onAddTransaction({
+        type: txType,
+        category: txCategory || 'General',
+        amount,
+        note: txNote,
+      });
+      if (saved === false) {
+        setTransactionMessage('The entry was not saved. Please try again.');
+        return;
+      }
+      setTxCategory('');
+      setTxAmount('');
+      setTxNote('');
+    } catch (error) {
+      setTransactionMessage(error.message);
+    } finally {
+      setTransactionSaving(false);
+    }
   };
 
-  const handleCommissionSubmit = (event) => {
+  const handleCommissionSubmit = async (event) => {
     event.preventDefault();
+    if (commissionSaving) return;
     const percent = Number(commissionDraft);
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
       setCommissionMessage('Enter a commission from 0% to 100%.');
       return;
     }
-    onSetTutorCommissionPercent(percent);
-    setCommissionMessage(`Tutor commission is now ${percent}% for new payout calculations.`);
+    setCommissionSaving(true);
+    try {
+      const saved = await onSetTutorCommissionPercent(percent);
+      setCommissionMessage(saved === false
+        ? 'The commission rate was not saved. Please try again.'
+        : `Tutor commission is now ${percent}% for new payout calculations.`);
+    } catch (error) {
+      setCommissionMessage(error.message);
+    } finally {
+      setCommissionSaving(false);
+    }
   };
 
-  const handleGeneratePayouts = () => {
+  const handleGeneratePayouts = async () => {
+    if (payoutSaving) return;
     const payouts = tutors
       .map((tutor) => {
         const amount = getTutorMonthlyShare(registrations, tutor, opsData.tutorCommissionPercent ?? 85);
@@ -123,8 +154,17 @@ export default function FinancialOfficerView({
         : "No enrolled tutor students are available for this month's payout calculation.");
       return;
     }
-    onGenerateTutorPayouts(payouts);
-    setPayoutMessage(`Generated ${payouts.length} pending tutor payout(s) for ${currentMonthLabel}.`);
+    setPayoutSaving(true);
+    try {
+      const saved = await onGenerateTutorPayouts(payouts);
+      setPayoutMessage(saved === false
+        ? 'Payout records were not saved. Please try again.'
+        : `Generated ${payouts.length} pending tutor payout(s) for ${currentMonthLabel}.`);
+    } catch (error) {
+      setPayoutMessage(error.message);
+    } finally {
+      setPayoutSaving(false);
+    }
   };
 
   return (
@@ -203,7 +243,10 @@ export default function FinancialOfficerView({
               <span>Reference / Note</span>
               <input type="text" className="form-control" value={txNote} onChange={(e) => setTxNote(e.target.value)} />
             </label>
-            <button type="submit" className="btn btn-purple">Save Entry</button>
+            {transactionMessage && <p className="portal-form-message" role="status">{transactionMessage}</p>}
+            <button type="submit" className="btn btn-purple" disabled={transactionSaving}>
+              {transactionSaving ? 'Saving...' : 'Save Entry'}
+            </button>
           </form>
 
           <div className="portal-student-list">
@@ -246,8 +289,8 @@ export default function FinancialOfficerView({
               Calculates the configured percentage of each enrolled student's monthly subject fee. The amount does not increase for more than 8 classes in a month.
             </p>
             {payoutMessage && <p className="portal-form-message" role="status">{payoutMessage}</p>}
-            <button type="button" className="btn btn-purple" onClick={handleGeneratePayouts}>
-              Generate {currentMonthLabel} tutor payouts
+            <button type="button" className="btn btn-purple" onClick={handleGeneratePayouts} disabled={payoutSaving}>
+              {payoutSaving ? 'Generating...' : `Generate ${currentMonthLabel} tutor payouts`}
             </button>
           </article>
           {opsData.staffPayouts.map((pay) => (
@@ -295,7 +338,9 @@ export default function FinancialOfficerView({
                   onChange={(event) => setCommissionDraft(event.target.value)}
                 />
               </label>
-              <button type="submit" className="btn btn-purple">Save commission rate</button>
+              <button type="submit" className="btn btn-purple" disabled={commissionSaving}>
+                {commissionSaving ? 'Saving...' : 'Save commission rate'}
+              </button>
             </div>
             {commissionMessage && <p className="portal-form-message" role="status">{commissionMessage}</p>}
           </form>

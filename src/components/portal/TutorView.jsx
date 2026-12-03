@@ -43,6 +43,10 @@ export default function TutorView({
   const [activeTab, setActiveTab] = useState('timetable');
   const [attendedStudentIds, setAttendedStudentIds] = useState([]);
   const [sessionMessage, setSessionMessage] = useState('');
+  const [sessionSaving, setSessionSaving] = useState(false);
+  const [promotionSaving, setPromotionSaving] = useState(false);
+  const [issueSaving, setIssueSaving] = useState(false);
+  const [pdfSaving, setPdfSaving] = useState(false);
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [sessionEndTime, setSessionEndTime] = useState('18:00');
   const [sessionTopic, setSessionTopic] = useState('');
@@ -146,8 +150,9 @@ export default function TutorView({
       : [...current, studentId]);
   };
 
-  const handleSessionSubmit = (event) => {
+  const handleSessionSubmit = async (event) => {
     event.preventDefault();
+    if (sessionSaving) return;
     const endedAt = new Date(`${sessionDate}T${sessionEndTime}:00`);
     const now = new Date();
     if (Number.isNaN(endedAt.getTime()) || endedAt > now) {
@@ -156,49 +161,71 @@ export default function TutorView({
     }
 
     const expectedStudentIds = enrolledRoster.map((student) => student.id);
-    onAddSessionLog({
-      tutorId: currentUser.id,
-      tutorName: currentUser.name,
-      division: currentUser.division,
-      subject: currentUser.subject,
-      date: sessionDate,
-      sessionEndTime,
-      topic: sessionTopic.trim(),
-      durationHours: Number(sessionDuration),
-      attendees: attendedStudentIds.length,
-      attendedStudentIds,
-      expectedStudentIds,
-      loggedWithin24Hours: now.getTime() - endedAt.getTime() <= 24 * 60 * 60 * 1000,
-      loggedAt: now.toISOString(),
-      tutorFeedback: sessionFeedback.trim(),
-    });
-    setAttendedStudentIds([]);
-    setSessionTopic('');
-    setSessionFeedback('');
-    setSessionMessage('Session log saved on this browser. Send it within 24 hours for timely-log credit.');
+    setSessionSaving(true);
+    try {
+      const saved = await onAddSessionLog({
+        tutorId: currentUser.id,
+        tutorName: currentUser.name,
+        division: currentUser.division,
+        subject: currentUser.subject,
+        date: sessionDate,
+        sessionEndTime,
+        topic: sessionTopic.trim(),
+        durationHours: Number(sessionDuration),
+        attendees: attendedStudentIds.length,
+        attendedStudentIds,
+        expectedStudentIds,
+        loggedWithin24Hours: now.getTime() - endedAt.getTime() <= 24 * 60 * 60 * 1000,
+        loggedAt: now.toISOString(),
+        tutorFeedback: sessionFeedback.trim(),
+      });
+      if (!saved) {
+        setSessionMessage('The session log was not saved. Please try again.');
+        return;
+      }
+      setAttendedStudentIds([]);
+      setSessionTopic('');
+      setSessionFeedback('');
+      setSessionMessage('Session log saved. Submit it within 24 hours for timely-log credit.');
+    } catch (error) {
+      setSessionMessage(error.message);
+    } finally {
+      setSessionSaving(false);
+    }
   };
 
-  const handlePromotionSubmit = (event) => {
+  const handlePromotionSubmit = async (event) => {
     event.preventDefault();
+    if (promotionSaving) return;
     const price = Number(promoPrice);
     if (!Number.isFinite(price) || price < 0) {
       setPromoMessage('Enter a valid promotion price of R0 or more.');
       return;
     }
-    onSetTutorPromotion({
-      tutorId: currentUser.id,
-      tutorName: currentUser.name,
-      division: currentUser.division,
-      subject: currentUser.subject,
-      price,
-    });
-    setPromoMessage(price > 250
-      ? 'Sent to Finance for approval. It will not be active until approved.'
-      : `Your R${price.toFixed(2)} promotion is active.`);
+    setPromotionSaving(true);
+    try {
+      const saved = await onSetTutorPromotion({
+        tutorId: currentUser.id,
+        tutorName: currentUser.name,
+        division: currentUser.division,
+        subject: currentUser.subject,
+        price,
+      });
+      setPromoMessage(saved === false
+        ? 'The promotion was not saved. Please try again.'
+        : price > 250
+          ? 'Sent to Finance for approval. It will not be active until approved.'
+          : `Your R${price.toFixed(2)} promotion is active.`);
+    } catch (error) {
+      setPromoMessage(error.message);
+    } finally {
+      setPromotionSaving(false);
+    }
   };
 
   const handlePdfUpload = async (event) => {
     event.preventDefault();
+    if (pdfSaving) return;
     setPdfMessage('');
     setFileError('');
     if (!pdfFile || (!pdfFile.type.includes('pdf') && !pdfFile.name.toLowerCase().endsWith('.pdf'))) {
@@ -209,22 +236,34 @@ export default function TutorView({
       setFileError('PDFs must be 10 MB or smaller.');
       return;
     }
-    onAddResourceFile({
-      file: pdfFile,
-      fileName: pdfFile.name,
-      tutorId: currentUser.id,
-      tutorName: currentUser.name,
-      division: currentUser.division,
-      subject: currentUser.subject,
-      uploadedAt: new Date().toISOString(),
-    });
-    setPdfFile(null);
-    event.target.reset();
-    setPdfMessage('PDF added to this demo session only. It will be cleared when you leave or refresh.');
+    setPdfSaving(true);
+    try {
+      const saved = await onAddResourceFile({
+        file: pdfFile,
+        fileName: pdfFile.name,
+        tutorId: currentUser.id,
+        tutorName: currentUser.name,
+        division: currentUser.division,
+        subject: currentUser.subject,
+        uploadedAt: new Date().toISOString(),
+      });
+      if (saved === false) {
+        setPdfMessage('The PDF metadata was not saved. Please try again.');
+        return;
+      }
+      setPdfFile(null);
+      event.target.reset();
+      setPdfMessage('PDF metadata saved for this demo session. File contents are not uploaded or retained after refresh.');
+    } catch (error) {
+      setPdfMessage(error.message);
+    } finally {
+      setPdfSaving(false);
+    }
   };
 
-  const handleIssueSubmit = (event) => {
+  const handleIssueSubmit = async (event) => {
     event.preventDefault();
+    if (issueSaving) return;
     const issue = {
       tutorId: currentUser.id,
       tutorName: currentUser.name,
@@ -234,11 +273,22 @@ export default function TutorView({
       title: issueTitle.trim(),
       details: issueDetails.trim(),
     };
-    onAddIssueReport(issue);
-    setSavedIssue(issue);
-    setIssueTitle('');
-    setIssueDetails('');
-    setIssueMessage('Issue saved on this browser. Use the email draft to send it to Operations.');
+    setIssueSaving(true);
+    try {
+      const saved = await onAddIssueReport(issue);
+      if (saved === false) {
+        setIssueMessage('The issue was not saved. Please try again.');
+        return;
+      }
+      setSavedIssue(issue);
+      setIssueTitle('');
+      setIssueDetails('');
+      setIssueMessage('Issue saved. Use the email draft to send it to Operations.');
+    } catch (error) {
+      setIssueMessage(error.message);
+    } finally {
+      setIssueSaving(false);
+    }
   };
 
   const issueMailto = savedIssue
@@ -368,7 +418,9 @@ export default function TutorView({
                 <span>Promotional price (R)</span>
                 <input type="number" min="0" step="0.01" value={promoPrice} onChange={(event) => setPromoPrice(event.target.value)} />
               </label>
-              <button type="submit" className="btn btn-purple">Set promotion</button>
+              <button type="submit" className="btn btn-purple" disabled={promotionSaving}>
+                {promotionSaving ? 'Saving...' : 'Set promotion'}
+              </button>
               {activePromotion && (
                 <p className="portal-muted">
                   Current promotion: R{Number(activePromotion.price).toFixed(2)} · {activePromotion.status}
@@ -458,7 +510,9 @@ export default function TutorView({
               <textarea rows="3" maxLength="1000" value={sessionFeedback} onChange={(event) => setSessionFeedback(event.target.value)} />
             </label>
             {sessionMessage && <p className="portal-form-message" role="status">{sessionMessage}</p>}
-            <button type="submit" className="btn btn-purple">Save session log</button>
+            <button type="submit" className="btn btn-purple" disabled={sessionSaving}>
+              {sessionSaving ? 'Saving...' : 'Save session log'}
+            </button>
           </form>
 
           <div className="portal-student-list">
@@ -498,33 +552,39 @@ export default function TutorView({
         <div className="grid-2 tutor-forms-grid">
           <form className="portal-card tutor-form" onSubmit={handlePdfUpload}>
             <h3 className="portal-section-title">Upload a PDF resource</h3>
-            <p className="portal-muted">PDFs up to 10 MB are held in memory for this demo session and listed for the Academic Head. They are not uploaded or saved.</p>
+            <p className="portal-muted">PDFs up to 10 MB are listed for this demo session. File contents are not uploaded and do not persist after refresh.</p>
             <label className="form-field">
               <span>PDF file</span>
               <input type="file" accept="application/pdf,.pdf" required onChange={(event) => setPdfFile(event.target.files?.[0] || null)} />
             </label>
             {fileError && <p className="portal-form-error" role="alert">{fileError}</p>}
             {pdfMessage && <p className="portal-form-message" role="status">{pdfMessage}</p>}
-            <button type="submit" className="btn btn-purple"><FileText size={16} /> Save PDF</button>
+            <button type="submit" className="btn btn-purple" disabled={pdfSaving}>
+              <FileText size={16} /> {pdfSaving ? 'Saving...' : 'Save PDF'}
+            </button>
             {tutorFiles.length > 0 && (
               <div className="portal-student-list tutor-file-list">
                 {tutorFiles.map((file) => (
                   <article className="portal-file-row" key={file.id}>
                     <span>{file.fileName}</span>
-                    <button
-                      type="button"
-                      className="btn portal-quiet-button"
-                      onClick={() => {
-                        const fileUrl = URL.createObjectURL(file.file);
-                        const downloadLink = document.createElement('a');
-                        downloadLink.href = fileUrl;
-                        downloadLink.download = file.fileName;
-                        downloadLink.click();
-                        URL.revokeObjectURL(fileUrl);
-                      }}
-                    >
-                      <Download size={15} /> Download
-                    </button>
+                    {file.file instanceof Blob ? (
+                      <button
+                        type="button"
+                        className="btn portal-quiet-button"
+                        onClick={() => {
+                          const fileUrl = URL.createObjectURL(file.file);
+                          const downloadLink = document.createElement('a');
+                          downloadLink.href = fileUrl;
+                          downloadLink.download = file.fileName;
+                          downloadLink.click();
+                          URL.revokeObjectURL(fileUrl);
+                        }}
+                      >
+                        <Download size={15} /> Download
+                      </button>
+                    ) : (
+                      <span className="portal-muted">File content unavailable after refresh</span>
+                    )}
                   </article>
                 ))}
               </div>
@@ -543,7 +603,9 @@ export default function TutorView({
                 <textarea rows="4" required maxLength="2000" value={issueDetails} onChange={(event) => setIssueDetails(event.target.value)} />
               </label>
               {issueMessage && <p className="portal-form-message" role="status">{issueMessage}</p>}
-              <button type="submit" className="btn btn-purple">Save issue report</button>
+              <button type="submit" className="btn btn-purple" disabled={issueSaving}>
+                {issueSaving ? 'Saving...' : 'Save issue report'}
+              </button>
               {savedIssue && (
                 <a className="btn portal-quiet-button" href={issueMailto}>
                   <Mail size={16} /> Draft email to Operations

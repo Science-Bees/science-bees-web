@@ -26,7 +26,8 @@ export default function RegisterForm({
   const [studentName, setStudentName] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const DIRECTOR_ALERT_WEBHOOK = import.meta.env.VITE_DIRECTOR_WEBHOOK_URL || '';
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // High School Specific Fields
   const [grade, setGrade] = useState(HS_GRADES[0]);
@@ -61,20 +62,23 @@ export default function RegisterForm({
   const promotionAppliesToDivision =
     pricing.discountActive && discountDivision === division;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (selectedSubjects.length === 0) {
-      alert('Please select at least one subject/module.');
+      setSubmitError('Please select at least one subject/module.');
       return;
     }
     if (division === 'HS' && availability.length === 0) {
-      alert('Please select at least one general availability slot.');
+      setSubmitError('Please select at least one general availability slot.');
       return;
     }
     if (division === 'UNI' && !agreedTerms) {
-      alert('Please agree to the Academic Integrity & Tutor Boundaries policy.');
+      setSubmitError('Please agree to the Academic Integrity & Tutor Boundaries policy.');
       return;
     }
+    setSubmitError('');
+    setIsSubmitting(true);
 
     const payload =
       division === 'HS'
@@ -102,37 +106,30 @@ export default function RegisterForm({
             invoiceEmail: studentEmail,
           };
 
-    const record = onRegister(payload, {
-      ...billing,
-      discountApplied: billing.discountAmount > 0
-        ? division === 'HS'
-          ? `${pricing.discountName} (HS bundle saving)`
-          : `${pricing.discountName} (${pricing.discountPercent}% OFF · ${division})`
-        : 'None',
-    });
-    if (DIRECTOR_ALERT_WEBHOOK) {
-      fetch(DIRECTOR_ALERT_WEBHOOK, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'NEW_REGISTRATION_ALERT',
-          directorEmail: 'sciencebees.tuts@gmail.com',
-          record,
-        }),
-      }).catch(() => {});
+    try {
+      const record = await onRegister(payload, {
+        ...billing,
+        discountApplied: billing.discountAmount > 0
+          ? division === 'HS'
+            ? `${pricing.discountName} (HS bundle saving)`
+            : `${pricing.discountName} (${pricing.discountPercent}% OFF · ${division})`
+          : 'None',
+      });
+      setConfirmedInvoice(record);
+      setStudentName('');
+      setStudentEmail('');
+      setWhatsapp('');
+      setSelectedSubjects([]);
+      setSchoolName('');
+      setParentEmail('');
+      setAvailability([]);
+      setModuleCode('');
+      setAgreedTerms(false);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setConfirmedInvoice(record);
-    setStudentName('');
-    setStudentEmail('');
-    setWhatsapp('');
-    setSelectedSubjects([]);
-    setSchoolName('');
-    setParentEmail('');
-    setAvailability([]);
-    setModuleCode('');
-    setAgreedTerms(false);
   };
 
   // The customer reviews and sends this request directly to Science Bees Admin.
@@ -160,7 +157,7 @@ export default function RegisterForm({
           <p className="section-kicker">05 / Your next step</p>
           <h2 className="section-title">Build a plan that starts with your goals.</h2>
           <p>
-            Choose a division and subjects to see a live monthly quote. Your details are not sent automatically; you can review the request and choose whether to send it to the team on WhatsApp.
+            Choose a division and subjects to see a live monthly quote. Submitting saves your request for the team when the API is available. If it is offline, a local browser-only copy is used instead.
           </p>
         </div>
 
@@ -171,7 +168,9 @@ export default function RegisterForm({
               <h3 style={{ fontSize: '1.4rem', color: 'var(--text-dark)' }}>Your request is ready to review</h3>
             </div>
             <p style={{ color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-              Your quote has been prepared. The form does not email or send your details automatically. Use the WhatsApp button to review and send your request to Admin, then confirm availability and payment instructions before paying.
+              {confirmedInvoice.offline
+                ? 'The API is unavailable. This request is saved only in this browser and is not visible to the team. Contact Admin using the WhatsApp draft below.'
+                : 'Your request is saved for the team. No email or WhatsApp message is sent automatically. Use the WhatsApp button to review and send your request to Admin, then confirm availability and payment instructions before paying.'}
             </p>
 
             <div style={{ background: 'var(--bg-subtle)', padding: '1.25rem', marginBottom: '1.5rem', fontSize: '0.95rem' }}>
@@ -355,8 +354,9 @@ export default function RegisterForm({
                 </>
               )}
 
-              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }}>
-                Prepare my request
+              {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
+              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting}>
+                {isSubmitting ? 'Saving request…' : 'Save my request'}
               </button>
             </form>
 

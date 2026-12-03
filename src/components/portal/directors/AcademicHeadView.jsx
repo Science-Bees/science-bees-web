@@ -2,14 +2,19 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Download, ExternalLink } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
-import { HS_GRADES, SUBJECTS, TEAM_ACCOUNTS } from '../../../data/subjects';
+import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
 import {
   getTutorApplicationCvUrl,
   getTutorApplications,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
 
-export default function AcademicHeadView({ opsData, onToggleScheduleClash, onSetTutorAssignment }) {
+export default function AcademicHeadView({
+  opsData,
+  tutors = [],
+  onToggleScheduleClash,
+  onSetTutorAssignment,
+}) {
   const [divisionTab, setDivisionTab] = useState('HS'); // 'HS' | 'UNI'
   const [sectionTab, setSectionTab] = useState('timetable'); // 'timetable' | 'applications' | 'upcoming'
   const [fileError, setFileError] = useState('');
@@ -58,9 +63,7 @@ export default function AcademicHeadView({ opsData, onToggleScheduleClash, onSet
   const filteredFiles = opsData.resourceFiles.filter((file) => file.division === divisionTab);
   const filteredPromotions = opsData.tutorPromotions.filter((promo) => promo.division === divisionTab);
   const assignmentLevels = divisionTab === 'HS' ? HS_GRADES : ['First Year'];
-  const assignmentTutors = TEAM_ACCOUNTS.filter(
-    (account) => account.role === 'tutor' && account.division === divisionTab
-  );
+  const assignmentTutors = tutors.filter((account) => account.division === divisionTab);
   const academicChartData = {
     labels: ['High School', 'University'],
     datasets: [

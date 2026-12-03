@@ -1,5 +1,4 @@
 import demoPricing from '../../Data/pricing.json';
-import demoTeamAccounts from '../../Data/teamAccounts.json';
 
 export const DEFAULT_PRICING = {
   ...demoPricing,
@@ -52,5 +51,3 @@ export const SUBJECTS = {
     'Chemistry',
   ],
 };
-
-export const TEAM_ACCOUNTS = demoTeamAccounts;

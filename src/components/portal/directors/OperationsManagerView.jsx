@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { CheckCircle2, Mail, FileSignature } from 'lucide-react';
-import { TEAM_ACCOUNTS } from '../../../data/subjects';
 import DirectorChart from '../DirectorChart';
 
-export default function OperationsManagerView({ registrations, opsData, onSignSessionLog, onToggleFeedbackReviewed }) {
+export default function OperationsManagerView({
+  registrations,
+  opsData,
+  tutors = [],
+  onSignSessionLog,
+  onToggleFeedbackReviewed,
+}) {
   const [tab, setTab] = useState('loggers');
   const [parentEmail, setParentEmail] = useState('');
   const [emailSubject, setEmailSubject] = useState('Science Bees — Monthly Payment & Enrollment Follow-Up');
   const [emailBody, setEmailBody] = useState('Dear Parent/Guardian,\n\nPlease find your monthly Science Bees statement and payment instructions attached...');
 
-  const activeTutors = TEAM_ACCOUNTS.filter((acc) => acc.role === 'tutor');
+  const activeTutors = tutors;
   const unsignedSessionLogs = opsData.sessionLogs.filter((log) => !log.signedByOps).length;
   const reviewedSessionLogs = opsData.sessionLogs.length - unsignedSessionLogs;
   const pendingFeedback = opsData.studentFeedback.filter((feedback) => !feedback.reviewed).length;

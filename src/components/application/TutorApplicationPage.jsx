@@ -187,9 +187,8 @@ export default function TutorApplicationPage({ onBack }) {
           )}
 
           <p className="application-privacy-note">
-            Local demo: submitting saves this application to Data/applications.json on the computer
-            running the development server, including the uploaded CV, where the Academic Head can
-            review it. This file is not suitable for sensitive information; do not submit ID or bank details.
+            This application and CV are sent to the Science Bees API for Academic Head review.
+            The current local JSON demo store is not encrypted; do not submit ID or bank details.
           </p>
           {error && <p className="application-submit-error" role="alert">{error}</p>}
           {applicationId && (

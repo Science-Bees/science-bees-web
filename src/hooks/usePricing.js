@@ -1,14 +1,45 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PRICING,
   HS_EXTRA_SUBJECT_PRICE,
   HS_PROMOTION_PRICES,
 } from '../data/subjects';
+import { getPricing, savePricing } from '../services/pricing';
 
 export function usePricing() {
   const [pricing, setPricing] = useState(DEFAULT_PRICING);
+  const [pricingError, setPricingError] = useState('');
+  const shouldPersist = useRef(false);
+  const saveTimer = useRef(null);
 
-  const calculateTotal = (division, subjectCount) => {
+  useEffect(() => {
+    const controller = new AbortController();
+    getPricing(controller.signal)
+      .then(setPricing)
+      .catch((error) => setPricingError(error.message));
+    return () => {
+      controller.abort();
+      clearTimeout(saveTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!shouldPersist.current) return undefined;
+    shouldPersist.current = false;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const settings = Object.fromEntries(
+        Object.entries(pricing).filter(([key]) => key !== 'offline')
+      );
+      savePricing(settings)
+        .then(setPricing)
+        .then(() => setPricingError(''))
+        .catch((error) => setPricingError(error.message));
+    }, 300);
+    return () => clearTimeout(saveTimer.current);
+  }, [pricing]);
+
+  const calculateTotal = useCallback((division, subjectCount) => {
     const count = Math.max(0, Math.floor(Number(subjectCount) || 0));
     if (count === 0) {
       return {
@@ -36,15 +67,15 @@ export function usePricing() {
 
     const addOnTotal = addOnCount * HS_EXTRA_SUBJECT_PRICE;
     const baseTotal = packageTotal + addOnTotal;
-    const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
+    const discountDivision = pricing.discountDivision || 'HS';
     const discountApplied = pricing.discountActive && discountDivision === division;
     const discountPercent = Math.min(100, Math.max(0, Number(pricing.discountPercent) || 0));
     let discountAmount = 0;
     if (discountApplied && division === 'HS') {
       const promotionalPackageTotal = count === 2
-        ? HS_PROMOTION_PRICES.twoSubjects
+        ? Math.min(Number(pricing.hs2Subjects), HS_PROMOTION_PRICES.twoSubjects)
         : count >= 3
-          ? HS_PROMOTION_PRICES.firstThreeSubjects
+          ? Math.min(Number(pricing.hs3PlusSubjects), HS_PROMOTION_PRICES.firstThreeSubjects)
           : packageTotal;
       discountAmount = Math.max(0, packageTotal - promotionalPackageTotal);
     } else if (discountApplied) {
@@ -61,18 +92,20 @@ export function usePricing() {
       saved: discountAmount,
       discountApplied,
     };
-  };
+  }, [pricing]);
 
-  const toggleDiscount = () => {
-    setPricing((prev) => ({ ...prev, discountActive: !prev.discountActive }));
-  };
+  const updatePricing = useCallback((updates) => {
+    shouldPersist.current = true;
+    setPricing((previous) => ({ ...previous, ...updates }));
+  }, []);
 
-  const updatePricing = (updates) => {
-    setPricing((prev) => ({ ...prev, ...updates }));
-  };
+  const toggleDiscount = useCallback(() => {
+    updatePricing({ discountActive: !pricing.discountActive });
+  }, [pricing.discountActive, updatePricing]);
 
   return {
     pricing,
+    pricingError,
     calculateTotal,
     toggleDiscount,
     updatePricing,
