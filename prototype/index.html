@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCIENCE BEES | Online Tutoring Across South Africa</title>
+  <meta name="description" content="Online High School and University tutoring throughout South Africa, with lessons via Google Meet and WhatsApp support. Smart study, Sweet results." />
+
+  <!-- Google Fonts: Montserrat (Architectural Headings/Nav) & Inter (Editorial Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Montserrat', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            charcoal: {
+              950: '#0A0B0D',
+              900: '#111315',
+              800: '#1F242B',
+              700: '#374151',
+            },
+            stonebg: '#F5F5F4',
+            graphite: '#6B7280',
+            // 1. Official Science Bees Yellow/Gold Palette (Public Website)
+            official: {
+              bg: '#E6C976',
+              light: '#FBF6E6',
+              gold: '#C8A236',
+              dark: '#9A7616',
+            },
+            // 2. Internal Team Purple Palette (Director & Tutor Portal ONLY)
+            team: {
+              bg: '#8C52FF',
+              deep: '#150C29',
+              surface: '#1E1138',
+              accent: '#7C3AED',
+              tint: '#F5F0FF',
+              border: '#DDD6FE',
+            },
+            // 3. The Hive Green Palette (About -> The Hive Section ONLY)
+            hive: {
+              bg: '#00C258',
+              dark: '#009E47',
+              deep: '#064E3B',
+              tint: '#ECFDF5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Harper-inspired Architectural Precision */
+    .arch-tracking { letter-spacing: 0.12em; }
+    .arch-tracking-wide { letter-spacing: 0.18em; }
+
+    /* Subtle Architectural Blueprint Grid (Zero External Images) */
+    .arch-hero-bg {
+      background-color: #111315;
+      background-image:
+        radial-gradient(circle at 82% 24%, rgba(230, 201, 118, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 12% 85%, rgba(230, 201, 118, 0.08) 0%, transparent 40%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+    }
+
+    .arch-card-pattern {
+      background-image:
+        linear-gradient(to right, rgba(17, 19, 21, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 19, 21, 0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    #mainNavbar {
+      transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    /* Clean Print Styles: Prints ONLY the Official Invoice */
+    @media print {
+      body * { visibility: hidden !important; }
+      #printableInvoice, #printableInvoice * { visibility: visible !important; }
+      #printableInvoice {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 32px !important;
+        background: #FFFFFF !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-white text-charcoal-900 font-sans antialiased selection:bg-official-bg/50 selection:text-charcoal-900">
+
+  <!-- ==================== INLINE SVG SYMBOL: SCIENCE BEES GEOMETRIC BEE ==================== -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <defs>
+      <symbol id="sb-bee-icon" viewBox="0 0 120 110">
+        <path d="M51 22 L43 11" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+        <path d="M69 22 L77 11" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+        <path d="M44 35 C44 21, 76 21, 76 35 L60 28 Z" fill="currentColor" />
+        <path d="M54 34 L25 46 C11 52, 13 71, 27 74 C36 76, 44 68, 49 56 Z" fill="currentColor" />
+        <path d="M66 34 L95 46 C109 52, 107 71, 93 74 C84 76, 76 68, 71 56 Z" fill="currentColor" />
+        <polygon points="60,36 49,59 71,59" fill="currentColor" />
+        <polygon points="46.5,65 73.5,65 69.5,74 50.5,74" fill="currentColor" />
+        <polygon points="52,80 68,80 63.5,89 56.5,89" fill="currentColor" />
+        <path d="M60 88 L60 99" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== FIXED ARCHITECTURAL NAVIGATION BAR (OFFICIAL THEME) ==================== -->
+  <header id="mainNavbar" class="fixed top-0 left-0 right-0 z-40 bg-transparent text-white border-b border-white/15">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="flex items-center justify-between h-20">
+        <!-- Official Science Bees Lockup -->
+        <a href="#" class="flex items-center gap-3 group focus:outline-none">
+          <div class="w-10 h-10 bg-official-bg text-charcoal-900 flex items-center justify-center rounded-[2px] shrink-0">
+            <svg class="w-7 h-7" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+          </div>
+          <div class="leading-tight">
+            <span class="block font-display font-extrabold text-sm sm:text-base tracking-tight">Science Bees</span>
+            <span class="block text-[9px] sm:text-[10px] opacity-80 tracking-wider">Smart study, Sweet results</span>
+          </div>
+        </a>
+
+        <!-- Navigation Links + Purple Team Portal -->
+        <div class="flex items-center gap-4 lg:gap-7">
+          <nav class="hidden md:flex items-center gap-7 font-display text-[11px] font-semibold uppercase arch-tracking">
+            <a href="#programs" class="hover:text-official-bg transition-colors py-1">PROGRAMS</a>
+            <a href="#about" class="hover:text-official-bg transition-colors py-1">ABOUT &amp; THE HIVE</a>
+            <a href="#register" class="hover:text-official-bg transition-colors py-1">REGISTER</a>
+          </nav>
+
+          <div class="flex items-center gap-2">
+            <!-- Internal Team Portal Button (Purple Theme — Director & Tutor ONLY) -->
+            <button
+              type="button"
+              onclick="openTeamPortal()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 bg-team-bg hover:bg-team-accent text-white font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking transition-colors rounded-[2px]"
+            >
+              <span>TEAM PORTAL</span>
+              <span id="teamCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-team-deep text-white text-[10px] font-bold rounded-[2px]">0</span>
+            </button>
+
+            <!-- Mobile Menu Toggle -->
+            <button
+              type="button"
+              onclick="toggleMobileMenu()"
+              class="md:hidden p-2 border border-current/25 rounded-[2px]"
+              aria-label="Toggle Menu"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown -->
+      <div id="mobileMenu" class="hidden md:hidden pb-5 pt-3 border-t border-current/15 bg-charcoal-900/95 text-white -mx-5 px-5 space-y-2 font-display text-xs uppercase arch-tracking">
+        <a href="#programs" onclick="toggleMobileMenu()" class="block py-2.5 hover:text-official-bg">PROGRAMS</a>
+        <a href="#about" onclick="toggleMobileMenu()" class="block py-2.5 hover:text-official-bg">ABOUT &amp; THE HIVE</a>
+        <a href="#register" onclick="toggleMobileMenu()" class="block py-2.5 text-official-bg font-bold">REGISTER NOW</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== FULL-BLEED ARCHITECTURAL HERO (OFFICIAL YELLOW/GOLD) ==================== -->
+  <section class="relative min-h-[92vh] flex items-end pb-20 sm:pb-28 pt-32 arch-hero-bg overflow-hidden">
+    <!-- Subtle Architectural Accent Lines -->
+    <div class="absolute right-12 top-32 hidden lg:flex flex-col items-end opacity-25 pointer-events-none">
+      <svg class="w-44 h-44 text-official-bg" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+      <div class="w-48 h-[1px] bg-official-bg mt-4"></div>
+      <span class="font-display text-[10px] uppercase arch-tracking-wide text-official-bg mt-2">ACADEMIC PRECISION</span>
+    </div>
+
+    <div class="relative z-10 max-w-[1400px] w-full mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="max-w-3xl">
+        <p class="font-display text-[11px] sm:text-xs font-bold uppercase arch-tracking-wide text-official-bg mb-5 flex items-center gap-3">
+          <span class="w-10 h-[2px] bg-official-bg inline-block"></span>
+          JOHANNESBURG, SOUTH AFRICA &bull; HIGH SCHOOL &amp; UNIVERSITY
+        </p>
+
+        <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-[4.25rem] text-white uppercase tracking-[0.04em] leading-[1.06] mb-6">
+          SMART STUDY,<br />SWEET RESULTS.
+        </h1>
+
+        <p class="text-base sm:text-lg text-stone-300 font-light max-w-xl leading-relaxed mb-10">
+          Structured, exam-focused tutoring for <strong class="text-white font-medium">High School (Grades 8–12)</strong> and <strong class="text-white font-medium">University Semester Modules</strong> at a transparent flat rate of <span class="text-official-bg font-semibold">R250 per subject/module</span>.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-4">
+          <a
+            href="#register"
+            class="inline-flex items-center justify-center px-8 py-4 bg-official-bg hover:bg-official-gold text-charcoal-900 font-display text-xs font-bold uppercase arch-tracking transition-colors rounded-[2px]"
+          >
+            REGISTER NOW
+          </a>
+          <a
+            href="#programs"
+            class="inline-flex items-center justify-center px-8 py-4 bg-transparent hover:bg-white hover:text-charcoal-900 text-white border border-white/80 font-display text-xs font-bold uppercase arch-tracking transition-colors rounded-[2px]"
+          >
+            EXPLORE PROGRAMS
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4-STAT CREDIBILITY STRIP (OFFICIAL THEME) ==================== -->
+  <section class="bg-white border-b border-stone-200">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-stone-200">
+        <div class="py-8 sm:py-10 pr-4 lg:px-8 first:pl-0">
+          <p class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 tracking-tight">R250</p>
+          <p class="font-display text-[10px] sm:text-[11px] font-semibold uppercase arch-tracking text-official-dark mt-1.5">PER SUBJECT / MODULE</p>
+        </div>
+        <div class="py-8 sm:py-10 pl-4 lg:px-8">
+          <p class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 tracking-tight">2 DIVISIONS</p>
+          <p class="font-display text-[10px] sm:text-[11px] font-semibold uppercase arch-tracking text-graphite mt-1.5">HIGH SCHOOL &amp; UNIVERSITY</p>
+        </div>
+        <div class="py-8 sm:py-10 pr-4 lg:px-8">
+          <p class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 tracking-tight">VERIFIED</p>
+          <p class="font-display text-[10px] sm:text-[11px] font-semibold uppercase arch-tracking text-graphite mt-1.5">DIRECTOR &amp; TUTOR ENROLLMENT</p>
+        </div>
+        <div class="py-8 sm:py-10 pl-4 lg:px-8 last:pr-0">
+          <p class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 tracking-tight">THE HIVE</p>
+          <p class="font-display text-[10px] sm:text-[11px] font-semibold uppercase arch-tracking text-graphite mt-1.5">STUDENT COMMUNITY HUB</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 01 / PROGRAMS SHOWCASE WITH SEPARATED HS & UNI TABS ==================== -->
+  <section id="programs" class="py-20 sm:py-28 bg-white">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 mb-10 border-b border-stone-200">
+        <div>
+          <p class="font-display text-[11px] font-bold uppercase arch-tracking-wide text-official-dark mb-3">
+            01 / ACADEMIC PROGRAMS
+          </p>
+          <h2 class="font-display font-bold text-2xl sm:text-4xl text-charcoal-900 uppercase tracking-[0.04em]">
+            CHOOSE YOUR DIVISION.
+          </h2>
+        </div>
+
+        <!-- Prominent Architectural HS vs UNI Tabs -->
+        <div class="inline-grid grid-cols-2 border border-charcoal-900 rounded-[2px] overflow-hidden w-full lg:w-auto">
+          <button
+            type="button"
+            id="progTabHS"
+            onclick="switchProgramsTab('High School')"
+            class="px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors"
+          >
+            HIGH SCHOOL (GRADES 8–12)
+          </button>
+          <button
+            type="button"
+            id="progTabUni"
+            onclick="switchProgramsTab('University')"
+            class="px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-charcoal-900 hover:bg-stonebg transition-colors border-l border-charcoal-900"
+          >
+            UNIVERSITY (SEMESTER MODULES)
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Editorial Cards Container -->
+      <div id="programsCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 02 / ABOUT & EXCLUSIVE GREEN "THE HIVE" SECTION ==================== -->
+  <section id="about" class="py-20 sm:py-28 bg-stonebg border-y border-stone-200">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="mb-14">
+        <p class="font-display text-[11px] font-bold uppercase arch-tracking-wide text-official-dark mb-3">
+          02 / ABOUT SCIENCE BEES &amp; THE HIVE
+        </p>
+        <h2 class="font-display font-bold text-2xl sm:text-4xl text-charcoal-900 uppercase tracking-[0.04em]">
+          ACADEMIC RIGOR. SHARED COMMUNITY.
+        </h2>
+      </div>
+
+      <div class="space-y-0">
+        <!-- BLOCK 1: OFFICIAL YELLOW/GOLD & CHARCOAL THEME -->
+        <div class="grid lg:grid-cols-2 bg-white border border-stone-200">
+          <div class="bg-official-bg p-10 sm:p-16 flex flex-col items-center justify-center text-charcoal-900 min-h-[340px]">
+            <svg class="w-24 h-24 mb-3" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+            <div class="w-full max-w-xs flex items-center gap-3 mb-1">
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+              <span class="w-1.5 h-1.5 bg-charcoal-900 rotate-45"></span>
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+            </div>
+            <p class="font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-charcoal-900">Science Bees</p>
+            <div class="w-full max-w-xs flex items-center gap-2.5 mt-1.5">
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+              <span class="text-xs font-medium tracking-wide text-charcoal-900 whitespace-nowrap">Smart study, Sweet results</span>
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+            </div>
+            <span class="mt-6 px-3 py-1 bg-charcoal-900 text-official-bg font-display text-[10px] font-bold uppercase arch-tracking">
+              OFFICIAL ACADEMIC BRAND
+            </span>
+          </div>
+
+          <div class="p-8 sm:p-14 lg:p-16 flex flex-col justify-center">
+            <span class="font-display text-[10px] font-bold uppercase arch-tracking text-official-dark mb-4">TUTORING MODEL</span>
+            <h3 class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 uppercase tracking-[0.04em] leading-snug mb-5">
+              Structured Mastery at R250 Per Subject
+            </h3>
+            <p class="text-graphite text-sm sm:text-base leading-relaxed mb-6">
+              Science Bees pairs High School learners (Grades 8–12) and University students with dedicated subject-specialist tutors. Registration is quick and transparent at <strong class="text-charcoal-900">R250 per subject/module</strong>, followed by Director verification and direct tutor confirmation to guarantee quality placement.
+            </p>
+            <div class="grid grid-cols-2 gap-4 pt-6 border-t border-stone-200 font-display text-[11px] font-semibold uppercase arch-tracking text-charcoal-900">
+              <span>&bull; CAPS &amp; IEB ALIGNED</span>
+              <span>&bull; R250 FLAT RATE</span>
+              <span>&bull; SEMESTER MODULES</span>
+              <span>&bull; JHB &amp; ONLINE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOCK 2: EXCLUSIVELY THEMED IN THE HIVE GREEN (#00C258) -->
+        <div class="grid lg:grid-cols-2 bg-white border-x border-b border-hive-bg/40">
+          <div class="p-8 sm:p-14 lg:p-16 flex flex-col justify-center order-2 lg:order-1 bg-hive-tint/60">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="w-8 h-[2px] bg-hive-bg inline-block"></span>
+              <span class="font-display text-[10px] font-bold uppercase arch-tracking text-hive-deep">
+                BEYOND TUTORING &bull; THE HIVE COMMUNITY
+              </span>
+            </div>
+            <h3 class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 uppercase tracking-[0.04em] leading-snug mb-5">
+              One Place to Socialize, Share Tips &amp; Help Each Other
+            </h3>
+            <p class="text-charcoal-700 text-sm sm:text-base leading-relaxed mb-6">
+              <strong class="text-hive-deep">The Hive</strong> is our dedicated green-badged community hub bringing everyone together in one place—students, tutors, and peers—to socialize, share study tips, exchange exam advice, and help one another thrive beyond scheduled lessons.
+            </p>
+            <div class="grid sm:grid-cols-2 gap-3 pt-5 border-t border-hive-bg/30">
+              <div class="p-3.5 bg-white border border-hive-bg/30 rounded-[2px]">
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-hive-deep">PEER &amp; TUTOR SOCIALIZING</p>
+                <p class="text-xs text-graphite mt-1">Meet fellow learners across schools and campuses.</p>
+              </div>
+              <div class="p-3.5 bg-white border border-hive-bg/30 rounded-[2px]">
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-hive-deep">TIPS, ADVICE &amp; QUICK HELP</p>
+                <p class="text-xs text-graphite mt-1">Swap notes, exam hacks, and get unstuck fast.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-hive-bg p-10 sm:p-16 flex flex-col items-center justify-center text-charcoal-900 min-h-[340px] order-1 lg:order-2">
+            <svg class="w-24 h-24 mb-3" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+            <div class="w-full max-w-xs flex items-center gap-3 mb-1">
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+              <span class="w-1.5 h-1.5 bg-charcoal-900 rotate-45"></span>
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+            </div>
+            <p class="font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-charcoal-900">Science Bees</p>
+            <div class="w-full max-w-xs flex items-center gap-2.5 mt-1.5">
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+              <span class="text-xs font-medium tracking-wide text-charcoal-900 whitespace-nowrap">Smart study, Sweet results</span>
+              <span class="h-[1.5px] bg-charcoal-900 flex-1"></span>
+            </div>
+            <span class="mt-6 px-3.5 py-1.5 bg-charcoal-900 text-hive-bg font-display text-[10px] font-bold uppercase arch-tracking">
+              THE HIVE — COMMUNITY HUB
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 03 / REGISTRATION FORM WITH HS / UNI TABS & LIVE INVOICE ==================== -->
+  <section id="register" class="py-20 sm:py-28 bg-white">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12">
+      <div class="pb-8 mb-10 border-b border-stone-200">
+        <p class="font-display text-[11px] font-bold uppercase arch-tracking-wide text-official-dark mb-3">
+          03 / STUDENT REGISTRATION
+        </p>
+        <h2 class="font-display font-bold text-2xl sm:text-4xl text-charcoal-900 uppercase tracking-[0.04em]">
+          REGISTER &amp; GENERATE OFFICIAL INVOICE.
+        </h2>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-10 items-start">
+        <!-- LEFT (8 COLS): Registration Form with Dedicated HS / Uni Tabs -->
+        <form id="registrationForm" class="lg:col-span-8 border border-stone-200 bg-white rounded-[2px] overflow-hidden" novalidate>
+          <!-- Dedicated HS / Uni Registration Tabs -->
+          <div class="grid grid-cols-2 border-b border-stone-200">
+            <button
+              type="button"
+              id="regTabHS"
+              onclick="setFormDivision('High School')"
+              class="py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors"
+            >
+              HIGH SCHOOL REGISTRATION
+            </button>
+            <button
+              type="button"
+              id="regTabUni"
+              onclick="setFormDivision('University')"
+              class="py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-stonebg text-graphite hover:text-charcoal-900 transition-colors border-l border-stone-200"
+            >
+              UNIVERSITY REGISTRATION
+            </button>
+          </div>
+
+          <div class="p-6 sm:p-10 space-y-8">
+            <div class="grid sm:grid-cols-2 gap-6">
+              <div>
+                <label for="studentName" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">STUDENT FULL NAME *</label>
+                <input type="text" id="studentName" required placeholder="e.g. Thabo Mokoena" class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]" />
+              </div>
+
+              <div>
+                <label for="email" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">STUDENT / PARENT EMAIL *</label>
+                <input type="email" id="email" required placeholder="e.g. student@example.co.za" class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]" />
+              </div>
+
+              <div>
+                <label for="whatsapp" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">WHATSAPP NUMBER (SA) *</label>
+                <input type="tel" id="whatsapp" required placeholder="e.g. 082 123 4567" class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]" />
+              </div>
+
+              <div>
+                <label for="parentName" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">
+                  PARENT / GUARDIAN NAME <span id="parentOptionalTag" class="text-official-dark">(RECOMMENDED)</span>
+                </label>
+                <input type="text" id="parentName" placeholder="e.g. Nomsa Mokoena" class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]" />
+              </div>
+
+              <div>
+                <label for="institutionName" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">SCHOOL OR UNIVERSITY *</label>
+                <input type="text" id="institutionName" required placeholder="e.g. Parktown Boys' / Wits / UJ" class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]" />
+              </div>
+
+              <div>
+                <label for="gradeOrSemester" id="gradeOrSemesterLabel" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">GRADE *</label>
+                <select id="gradeOrSemester" required class="w-full px-4 py-3 border border-stone-300 bg-white text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]"></select>
+              </div>
+
+              <div class="sm:col-span-2">
+                <label for="preferredMode" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">LESSON PLATFORM *</label>
+                <select id="preferredMode" required class="w-full px-4 py-3 border border-stone-300 bg-white text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]">
+                  <option value="Online via Google Meet">Online via Google Meet</option>
+                </select>
+                <p class="mt-2 text-xs text-stone-500">Lessons are online across South Africa. We use WhatsApp for communication and learner support; in-person lessons are not available.</p>
+              </div>
+            </div>
+
+            <!-- Dynamic Subject/Module Checkboxes -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <label class="block font-display text-[11px] font-bold uppercase arch-tracking text-charcoal-900">SELECT SUBJECTS / MODULES *</label>
+                <span class="font-display text-[10px] font-bold uppercase arch-tracking text-official-dark">R250 EACH / MO</span>
+              </div>
+              <div id="subjectsContainer" class="grid sm:grid-cols-2 gap-3"></div>
+            </div>
+
+            <!-- Optional Notes -->
+            <div>
+              <label for="notes" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-2">ADDITIONAL NOTES (OPTIONAL)</label>
+              <textarea id="notes" rows="2" placeholder="e.g. Preparing for Matric prelims or Java assignment..." class="w-full px-4 py-3 border border-stone-300 text-sm text-charcoal-900 focus:outline-none focus:border-charcoal-900 rounded-[2px]"></textarea>
+            </div>
+
+            <div id="formErrorBox" class="hidden p-4 bg-red-50 border border-red-300 text-red-800 text-xs font-medium rounded-[2px]"></div>
+          </div>
+        </form>
+
+        <!-- RIGHT (4 COLS): Sticky Charcoal Live Invoice Summary -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-28">
+          <div class="bg-charcoal-900 text-white p-7 sm:p-8 border border-charcoal-800 rounded-[2px]">
+            <div class="flex items-center justify-between pb-5 mb-6 border-b border-white/10">
+              <div>
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-official-bg">LIVE INVOICE SUMMARY</p>
+                <h3 id="summaryDivisionTitle" class="font-display font-bold text-base uppercase tracking-[0.06em] mt-1">HIGH SCHOOL DIVISION</h3>
+              </div>
+              <span id="summarySubjectCount" class="px-2.5 py-1 border border-white/15 font-display text-[10px] font-semibold uppercase arch-tracking text-stone-300">0 ITEMS</span>
+            </div>
+
+            <div id="summaryItemsList" class="space-y-2.5 min-h-[110px] mb-6">
+              <div class="py-8 px-4 border border-dashed border-white/15 text-center text-xs text-stone-400">
+                Select one or more subjects/modules to calculate your monthly tuition.
+              </div>
+            </div>
+
+            <div class="border-t border-white/10 pt-5 space-y-3 text-xs">
+              <div class="flex justify-between text-stone-400">
+                <span class="uppercase font-display arch-tracking">SUBTOTAL</span>
+                <span id="summarySubtotal" class="font-semibold text-white">R0.00</span>
+              </div>
+              <div class="flex justify-between text-stone-400">
+                <span class="uppercase font-display arch-tracking">INITIAL STATUS</span>
+                <span class="font-semibold text-official-bg">REGISTERED</span>
+              </div>
+              <div class="flex justify-between items-baseline pt-4 border-t border-white/10">
+                <span class="font-display text-xs font-bold uppercase arch-tracking text-white">MONTHLY TOTAL</span>
+                <span id="summaryTotal" class="font-display font-bold text-3xl text-official-bg">R0.00</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="submitBtn"
+              onclick="triggerRegistrationSubmit()"
+              class="w-full mt-7 py-4 px-5 bg-official-bg hover:bg-official-gold text-charcoal-900 font-display text-[11px] font-bold uppercase arch-tracking transition-colors rounded-[2px]"
+            >
+              COMPLETE REGISTRATION &amp; GENERATE INVOICE
+            </button>
+
+            <p class="mt-4 text-[11px] text-stone-400 leading-relaxed">
+              Your status starts as <strong class="text-official-bg">Registered</strong> and shifts to <strong class="text-white">Enrolled</strong> once verified by the Director.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ARCHITECTURAL FOOTER (OFFICIAL THEME) ==================== -->
+  <footer class="bg-charcoal-950 text-stone-400 py-14 border-t border-white/10">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 bg-official-bg text-charcoal-900 flex items-center justify-center rounded-[2px]">
+          <svg class="w-7 h-7" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+        </div>
+        <div>
+          <span class="font-display font-extrabold text-sm uppercase arch-tracking text-white block">SCIENCE BEES</span>
+          <p class="text-xs text-stone-500 mt-0.5">Online lessons across South Africa &bull; Google Meet + WhatsApp</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-6 font-display text-[10px] font-semibold uppercase arch-tracking">
+        <a href="#programs" class="hover:text-official-bg transition-colors">PROGRAMS</a>
+        <a href="#about" class="hover:text-official-bg transition-colors">ABOUT &amp; THE HIVE</a>
+        <a href="#register" class="hover:text-official-bg transition-colors">REGISTER</a>
+        <button type="button" onclick="openTeamPortal()" class="text-team-bg hover:text-white transition-colors">INTERNAL TEAM PORTAL</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL 1: CONFIRMATION & OFFICIAL PRINTABLE INVOICE ==================== -->
+  <div id="invoiceModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal-950/80 backdrop-blur-sm p-4 sm:p-8">
+    <div class="min-h-full flex items-center justify-center">
+      <div class="relative w-full max-w-3xl bg-white border border-stone-300 shadow-2xl rounded-[2px] my-6">
+        <div class="px-6 py-4 bg-charcoal-900 text-white flex items-center justify-between no-print">
+          <span class="font-display text-xs font-bold uppercase arch-tracking text-official-bg">
+            REGISTRATION RECEIVED &bull; STATUS: REGISTERED
+          </span>
+          <button type="button" onclick="closeInvoiceModal()" class="text-stone-400 hover:text-white p-1" aria-label="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="p-6 sm:p-10 space-y-6">
+          <!-- Status Workflow Callout -->
+          <div class="p-4 bg-official-light border border-official-bg text-xs text-charcoal-900 no-print">
+            <strong>Current Status: Registered.</strong> Once the Director verifies your registration, your status will be shifted to <strong>Enrolled</strong> and your assigned tutor will confirm your placement.
+          </div>
+
+          <!-- Printable Official Invoice -->
+          <div id="printableInvoice" class="border border-stone-200 p-6 sm:p-8 bg-white space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-stone-200">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 bg-official-bg text-charcoal-900 flex items-center justify-center rounded-[2px]">
+                  <svg class="w-8 h-8" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+                </div>
+                <div>
+                  <p class="font-display font-extrabold text-xl text-charcoal-900 leading-none">Science Bees</p>
+                  <p class="text-[11px] text-graphite mt-1">Online lessons across South Africa &bull; Google Meet</p>
+                </div>
+              </div>
+              <div class="sm:text-right">
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-graphite">OFFICIAL INVOICE</p>
+                <p id="invNumber" class="font-display font-bold text-lg text-charcoal-900 mt-0.5">SB-2026-0000</p>
+                <p id="invDate" class="text-xs text-graphite mt-0.5"></p>
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-6 text-xs">
+              <div class="space-y-1">
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">BILLED TO</p>
+                <p id="invStudentName" class="font-bold text-sm text-charcoal-900"></p>
+                <p id="invParentName" class="text-graphite"></p>
+                <p id="invInstitution" class="text-graphite"></p>
+                <p id="invEmail" class="text-graphite"></p>
+                <p id="invWhatsapp" class="text-graphite"></p>
+              </div>
+              <div class="sm:text-right space-y-1">
+                <p class="font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">REGISTRATION DETAILS</p>
+                <p id="invDivision" class="font-bold text-sm text-charcoal-900"></p>
+                <p id="invGradeSemester" class="text-graphite"></p>
+                <p id="invMode" class="text-graphite"></p>
+                <p class="text-official-dark font-semibold">Status: Registered (Pending Director Verification)</p>
+              </div>
+            </div>
+
+            <div class="border border-stone-200">
+              <table class="w-full text-xs">
+                <thead class="bg-official-light border-b border-stone-200 font-display text-[10px] uppercase arch-tracking text-charcoal-900">
+                  <tr>
+                    <th class="text-left py-3 px-4 font-bold">SUBJECT / MODULE</th>
+                    <th class="text-right py-3 px-4 font-bold">MONTHLY RATE</th>
+                  </tr>
+                </thead>
+                <tbody id="invItemsBody" class="divide-y divide-stone-200"></tbody>
+                <tfoot class="bg-charcoal-900 text-white">
+                  <tr>
+                    <td class="py-3.5 px-4 font-display text-[11px] font-bold uppercase arch-tracking">TOTAL DUE (MONTHLY)</td>
+                    <td id="invTotalDue" class="py-3.5 px-4 text-right font-display font-bold text-base text-official-bg">R0.00</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div class="p-4 bg-official-light border border-official-bg text-xs text-charcoal-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span><strong>EFT Reference:</strong> <span id="invEftRef" class="font-mono font-bold"></span></span>
+              <span><strong>Bank:</strong> FNB &bull; <strong>Account:</strong> Science Bees (Pty) Ltd &bull; <strong>Branch:</strong> 250655</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid sm:grid-cols-2 gap-3 no-print">
+            <a
+              id="whatsappGreetingBtn"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="py-3.5 px-5 bg-official-bg hover:bg-official-gold text-charcoal-900 font-display text-[11px] font-bold uppercase arch-tracking text-center transition-colors rounded-[2px]"
+            >
+              SEND WHATSAPP GREETING &amp; INVOICE
+            </a>
+            <button
+              type="button"
+              onclick="window.print()"
+              class="py-3.5 px-5 bg-charcoal-900 hover:bg-charcoal-800 text-white font-display text-[11px] font-bold uppercase arch-tracking transition-colors rounded-[2px]"
+            >
+              PRINT / SAVE PDF INVOICE
+            </button>
+          </div>
+
+          <!-- Email Preview Tabs -->
+          <div class="border border-stone-200 no-print">
+            <div class="grid grid-cols-2 border-b border-stone-200 bg-stonebg font-display text-[10px] font-bold uppercase arch-tracking">
+              <button type="button" id="tabStudentEmail" onclick="switchEmailTab('student')" class="py-3 px-4 bg-white text-charcoal-900 border-b-2 border-official-dark">
+                STUDENT / PARENT EMAIL
+              </button>
+              <button type="button" id="tabAdminEmail" onclick="switchEmailTab('admin')" class="py-3 px-4 text-graphite hover:text-charcoal-900">
+                DIRECTOR ALERT EMAIL
+              </button>
+            </div>
+            <div id="emailPreviewContent" class="p-5 bg-white text-xs text-charcoal-800 whitespace-pre-line font-mono leading-relaxed max-h-52 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: PURPLE INTERNAL TEAM PORTAL (DIRECTOR & TUTOR ONLY) ==================== -->
+  <div id="teamPortalModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-team-deep/90 backdrop-blur-sm p-3 sm:p-6">
+    <div class="min-h-full flex items-start justify-center">
+      <div class="relative w-full max-w-[1360px] bg-white border-2 border-team-bg shadow-2xl rounded-[2px] my-4 overflow-hidden">
+
+        <!-- TOP PURPLE PORTAL HEADER & ROLE SWITCHER (DIRECTOR & TUTOR ONLY) -->
+        <div class="px-5 sm:px-8 py-5 bg-team-deep text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-team-bg/40">
+          <div class="flex items-center gap-4">
+            <div class="w-11 h-11 bg-team-bg text-charcoal-900 flex items-center justify-center rounded-[2px] shrink-0">
+              <svg class="w-7 h-7" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+            </div>
+            <div>
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-team-bg">
+                SCIENCE BEES INTERNAL TEAM PORTAL &mdash; RESTRICTED ACCESS
+              </p>
+              <h3 class="font-display font-bold text-base sm:text-lg uppercase tracking-[0.06em] text-white mt-0.5">
+                DIRECTOR &amp; TUTOR OPERATIONS
+              </h3>
+            </div>
+          </div>
+
+          <!-- Role Switcher + Close -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-grid grid-cols-2 border border-team-bg/60 rounded-[2px] overflow-hidden">
+              <button
+                type="button"
+                id="roleBtnDirector"
+                onclick="switchTeamRole('director')"
+                class="px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-bg text-white transition-colors"
+              >
+                DIRECTOR VIEW
+              </button>
+              <button
+                type="button"
+                id="roleBtnTutor"
+                onclick="switchTeamRole('tutor')"
+                class="px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-surface text-team-border hover:text-white transition-colors border-l border-team-bg/60"
+              >
+                TUTOR VIEW
+              </button>
+            </div>
+
+            <button type="button" onclick="closeTeamPortal()" class="p-2 text-team-border hover:text-white border border-team-bg/30 rounded-[2px]" aria-label="Close Team Portal">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================== 1. DIRECTOR VIEW ==================== -->
+        <div id="directorViewContainer" class="p-5 sm:p-8 space-y-6 bg-team-tint/35">
+          <!-- Top Bar: HS / UNI Division Tabs + Export & Sync Controls -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-team-border">
+            <div class="inline-grid grid-cols-2 border border-team-deep rounded-[2px] overflow-hidden w-full sm:w-auto">
+              <button
+                type="button"
+                id="dirTabHS"
+                onclick="switchDirectorDivision('High School')"
+                class="px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors"
+              >
+                HIGH SCHOOL (HS)
+              </button>
+              <button
+                type="button"
+                id="dirTabUni"
+                onclick="switchDirectorDivision('University')"
+                class="px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors border-l border-team-deep"
+              >
+                UNIVERSITY (UNI)
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="downloadExcel()" class="px-3.5 py-2.5 bg-team-bg hover:bg-team-accent text-white font-display text-[10px] font-bold uppercase arch-tracking transition-colors rounded-[2px]">
+                DOWNLOAD EXCEL (.XLS)
+              </button>
+              <button type="button" onclick="downloadCSV()" class="px-3.5 py-2.5 bg-team-deep hover:bg-team-surface text-white font-display text-[10px] font-bold uppercase arch-tracking transition-colors rounded-[2px]">
+                DOWNLOAD CSV (.CSV)
+              </button>
+              <button type="button" onclick="openSyncModal()" class="px-3.5 py-2.5 border border-team-bg bg-white hover:bg-team-tint text-team-deep font-display text-[10px] font-bold uppercase arch-tracking transition-colors rounded-[2px]">
+                GOOGLE SHEETS SYNC (CODE.GS)
+              </button>
+            </div>
+          </div>
+
+          <!-- Top-Level Overview Strip for Active Division -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 bg-white border border-team-border rounded-[2px]">
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-amber-700">REGISTERED (PENDING)</p>
+              <p id="dirKpiRegistered" class="font-display font-bold text-2xl sm:text-3xl text-charcoal-900 mt-1">0</p>
+            </div>
+            <div class="p-4 bg-white border border-team-border rounded-[2px]">
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-team-accent">ENROLLED BY DIRECTOR</p>
+              <p id="dirKpiEnrolled" class="font-display font-bold text-2xl sm:text-3xl text-team-deep mt-1">0</p>
+            </div>
+            <div class="p-4 bg-white border border-team-border rounded-[2px]">
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-emerald-700">TUTOR CONFIRMED</p>
+              <p id="dirKpiConfirmed" class="font-display font-bold text-2xl sm:text-3xl text-emerald-800 mt-1">0</p>
+            </div>
+            <div class="p-4 bg-team-deep text-white border border-team-bg rounded-[2px]">
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-team-bg">ACTIVE ENROLLED REVENUE</p>
+              <p id="dirKpiRevenue" class="font-display font-bold text-2xl sm:text-3xl text-white mt-1">R0</p>
+            </div>
+          </div>
+
+          <!-- CUTE KPI BOXES PER SUBJECT / MODULE -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <p class="font-display text-[11px] font-bold uppercase arch-tracking text-team-deep">
+                SUBJECT / MODULE KPI BREAKDOWN <span class="text-graphite font-normal normal-case tracking-normal">(click any box to filter table)</span>
+              </p>
+              <button
+                type="button"
+                id="dirResetSubjectFilterBtn"
+                onclick="setDirectorSubjectFilter('ALL')"
+                class="hidden px-3 py-1 bg-team-bg text-white font-display text-[10px] font-bold uppercase arch-tracking rounded-[2px]"
+              >
+                SHOW ALL SUBJECTS &times;
+              </button>
+            </div>
+            <div id="directorSubjectKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+          </div>
+
+          <!-- Search + Status Filter Pills -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2">
+            <input
+              type="text"
+              id="dirSearchInput"
+              oninput="renderDirectorView()"
+              placeholder="Search student, grade/semester, subject, or invoice #..."
+              class="w-full md:w-80 px-4 py-2.5 border border-team-border bg-white text-xs focus:outline-none focus:border-team-bg rounded-[2px]"
+            />
+            <div class="flex flex-wrap items-center gap-2 font-display text-[10px] font-bold uppercase arch-tracking">
+              <button type="button" id="dirStatusAll" onclick="setDirectorStatusFilter('ALL')" class="px-3 py-2 bg-team-deep text-white rounded-[2px]">ALL</button>
+              <button type="button" id="dirStatusReg" onclick="setDirectorStatusFilter('Registered')" class="px-3 py-2 bg-white border border-team-border text-charcoal-900 rounded-[2px]">REGISTERED</button>
+              <button type="button" id="dirStatusEnr" onclick="setDirectorStatusFilter('Enrolled')" class="px-3 py-2 bg-white border border-team-border text-charcoal-900 rounded-[2px]">ENROLLED</button>
+              <button type="button" id="dirStatusConf" onclick="setDirectorStatusFilter('Confirmed')" class="px-3 py-2 bg-white border border-team-border text-charcoal-900 rounded-[2px]">TUTOR CONFIRMED</button>
+            </div>
+          </div>
+
+          <!-- Full Student Management Table -->
+          <div class="overflow-x-auto border border-team-border bg-white rounded-[2px]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-team-tint border-b border-team-border font-display text-[10px] uppercase arch-tracking text-team-deep">
+                <tr>
+                  <th class="py-3.5 px-4">STUDENT</th>
+                  <th class="py-3.5 px-4">GRADE / SEMESTER</th>
+                  <th class="py-3.5 px-4">SUBJECT / MODULE</th>
+                  <th class="py-3.5 px-4">CONTACT</th>
+                  <th class="py-3.5 px-4">STATUS</th>
+                  <th class="py-3.5 px-4">TUTOR CONFIRMATION</th>
+                  <th class="py-3.5 px-4 text-right">DIRECTOR ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="directorTableBody" class="divide-y divide-team-border/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ==================== 2. TUTOR VIEW ==================== -->
+        <div id="tutorViewContainer" class="hidden p-5 sm:p-8 space-y-6 bg-team-tint/35">
+          <!-- Tutor Profile Switcher & Sub-Tabs -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-team-border">
+            <div class="w-full lg:w-auto">
+              <label for="tutorProfileSelect" class="block font-display text-[10px] font-bold uppercase arch-tracking text-team-accent mb-1.5">
+                ACTIVE TUTOR PROFILE (ASSIGNED SUBJECT &amp; LEVEL)
+              </label>
+              <select
+                id="tutorProfileSelect"
+                onchange="renderTutorView()"
+                class="w-full lg:w-[440px] px-4 py-2.5 border-2 border-team-bg bg-white font-semibold text-xs text-team-deep focus:outline-none rounded-[2px]"
+              ></select>
+            </div>
+
+            <!-- Sub-Tabs inside Tutor View -->
+            <div class="inline-grid grid-cols-2 border border-team-deep rounded-[2px] overflow-hidden w-full lg:w-auto">
+              <button
+                type="button"
+                id="tutorSubTabRoster"
+                onclick="switchTutorSubTab('roster')"
+                class="px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors"
+              >
+                MY ENROLLED STUDENTS &amp; EARNINGS
+              </button>
+              <button
+                type="button"
+                id="tutorSubTabLogger"
+                onclick="switchTutorSubTab('logger')"
+                class="px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors border-l border-team-deep"
+              >
+                SESSION LOGGER
+              </button>
+            </div>
+          </div>
+
+          <!-- TUTOR SUB-TAB 1: ENROLLED STUDENTS & MONTHLY EARNINGS -->
+          <div id="tutorRosterSection" class="space-y-6">
+            <!-- Monthly Earnings Status Card -->
+            <div class="bg-team-deep text-white p-6 border border-team-bg rounded-[2px]">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+                <div>
+                  <p class="font-display text-[10px] font-bold uppercase arch-tracking text-team-bg">MONTHLY EARNINGS STATUS</p>
+                  <h4 id="tutorEarningsHeading" class="font-display font-bold text-base uppercase tracking-[0.05em] mt-0.5"></h4>
+                </div>
+                <span class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-display text-[10px] font-bold uppercase arch-tracking rounded-full self-start sm:self-center">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  ACTIVE &bull; MONTH-END PAYOUT
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="p-4 bg-team-surface border border-white/10 rounded-[2px]">
+                  <p class="font-display text-[10px] uppercase arch-tracking text-team-border">ENROLLED STUDENTS</p>
+                  <p id="tutorEarnEnrolled" class="font-display font-bold text-2xl text-white mt-1">0</p>
+                </div>
+                <div class="p-4 bg-team-surface border border-white/10 rounded-[2px]">
+                  <p class="font-display text-[10px] uppercase arch-tracking text-team-border">TUTOR-CONFIRMED</p>
+                  <p id="tutorEarnConfirmed" class="font-display font-bold text-2xl text-emerald-400 mt-1">0</p>
+                </div>
+                <div class="p-4 bg-team-surface border border-white/10 rounded-[2px]">
+                  <p class="font-display text-[10px] uppercase arch-tracking text-team-border">TUTOR RATE (85%)</p>
+                  <p class="font-display font-bold text-2xl text-team-bg mt-1">R212.50</p>
+                </div>
+                <div class="p-4 bg-team-bg/20 border border-team-bg rounded-[2px]">
+                  <p class="font-display text-[10px] uppercase arch-tracking text-team-border">EST. MONTHLY EARNINGS</p>
+                  <p id="tutorEarnTotal" class="font-display font-bold text-2xl text-white mt-1">R0.00</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Strict Enrolled-Only Notice -->
+            <div class="p-4 bg-team-tint border border-team-border text-xs text-team-deep flex items-center justify-between gap-4 rounded-[2px]">
+              <span>
+                <strong>Enrolled Roster Policy:</strong> Only students whose status has been shifted to <strong>Enrolled</strong> by the Director for your exact subject/module and grade/semester appear below.
+              </span>
+            </div>
+
+            <!-- Enrolled Students Table -->
+            <div class="overflow-x-auto border border-team-border bg-white rounded-[2px]">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-team-tint border-b border-team-border font-display text-[10px] uppercase arch-tracking text-team-deep">
+                  <tr>
+                    <th class="py-3.5 px-4">STUDENT NAME</th>
+                    <th class="py-3.5 px-4">INSTITUTION &amp; MODE</th>
+                    <th class="py-3.5 px-4">CONTACT / WHATSAPP</th>
+                    <th class="py-3.5 px-4">ENROLLMENT STATUS</th>
+                    <th class="py-3.5 px-4 text-right">TUTOR CONFIRMATION</th>
+                  </tr>
+                </thead>
+                <tbody id="tutorRosterTableBody" class="divide-y divide-team-border/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TUTOR SUB-TAB 2: SESSION LOGGER (STARTER SHELL) -->
+          <div id="tutorLoggerSection" class="hidden grid lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 bg-white border border-team-border p-6 space-y-5 rounded-[2px]">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-team-border">
+                <h4 class="font-display font-bold text-sm uppercase arch-tracking text-team-deep">LOG TUTORING SESSION</h4>
+                <span class="px-2.5 py-1 bg-team-tint border border-team-bg/40 text-team-accent font-display text-[10px] font-bold uppercase arch-tracking rounded-[2px]">
+                  SESSION LOGGER — STARTER FORM (READY FOR CUSTOM FIELDS)
+                </span>
+              </div>
+
+              <div class="p-3.5 bg-team-tint/70 border-l-4 border-team-bg text-xs text-team-deep">
+                This starter form captures core session details and saves to your local session log. Custom fields (such as attendance codes, homework ratings, or billing proof) will be plugged in once finalized.
+              </div>
+
+              <form id="sessionLoggerForm" onsubmit="handleSessionLogSubmit(event)" class="space-y-4">
+                <div class="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="logStudentSelect" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">SELECT ENROLLED STUDENT *</label>
+                    <select id="logStudentSelect" required class="w-full px-3.5 py-2.5 border border-team-border bg-white text-xs text-charcoal-900 focus:outline-none focus:border-team-bg rounded-[2px]"></select>
+                  </div>
+                  <div>
+                    <label for="logDate" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">SESSION DATE *</label>
+                    <input type="date" id="logDate" required class="w-full px-3.5 py-2.5 border border-team-border text-xs text-charcoal-900 focus:outline-none focus:border-team-bg rounded-[2px]" />
+                  </div>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="logDuration" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">DURATION (HOURS) *</label>
+                    <input type="number" id="logDuration" step="0.5" min="0.5" max="8" value="1.5" required class="w-full px-3.5 py-2.5 border border-team-border text-xs text-charcoal-900 focus:outline-none focus:border-team-bg rounded-[2px]" />
+                  </div>
+                  <div>
+                    <label for="logTopic" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">TOPIC COVERED *</label>
+                    <input type="text" id="logTopic" required placeholder="e.g. Quadratic Equations / Linked Lists" class="w-full px-3.5 py-2.5 border border-team-border text-xs text-charcoal-900 focus:outline-none focus:border-team-bg rounded-[2px]" />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="logNotes" class="block font-display text-[10px] font-bold uppercase arch-tracking text-graphite mb-1.5">QUICK NOTES</label>
+                  <textarea id="logNotes" rows="3" placeholder="Student progress, areas to revise next session..." class="w-full px-3.5 py-2.5 border border-team-border text-xs text-charcoal-900 focus:outline-none focus:border-team-bg rounded-[2px]"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 bg-team-bg hover:bg-team-accent text-white font-display text-[11px] font-bold uppercase arch-tracking transition-colors rounded-[2px]">
+                  SAVE SESSION LOG
+                </button>
+              </form>
+            </div>
+
+            <!-- Recent Sessions List -->
+            <div class="lg:col-span-5 bg-white border border-team-border p-6 space-y-4 rounded-[2px]">
+              <h4 class="font-display font-bold text-sm uppercase arch-tracking text-team-deep pb-3 border-b border-team-border">
+                RECENT LOGGED SESSIONS
+              </h4>
+              <div id="recentSessionsList" class="space-y-3 max-h-[420px] overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: PURPLE GOOGLE SHEETS & GMAIL SYNC ==================== -->
+  <div id="syncModal" class="fixed inset-0 z-[60] hidden overflow-y-auto bg-team-deep/90 backdrop-blur-sm p-4 sm:p-8">
+    <div class="min-h-full flex items-center justify-center">
+      <div class="relative w-full max-w-2xl bg-white border-2 border-team-bg shadow-2xl rounded-[2px] my-6">
+        <div class="px-6 py-5 bg-team-deep text-white flex items-center justify-between border-b border-team-bg/40">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 bg-team-bg text-charcoal-900 flex items-center justify-center rounded-[2px]">
+              <svg class="w-6 h-6" aria-hidden="true"><use href="#sb-bee-icon" /></svg>
+            </div>
+            <div>
+              <p class="font-display text-[10px] font-bold uppercase arch-tracking text-team-bg">DEMO DATA</p>
+              <h3 class="font-display font-bold text-base uppercase tracking-[0.06em] mt-0.5">DATA CONNECTION STATUS</h3>
+            </div>
+          </div>
+          <button type="button" onclick="closeSyncModal()" class="text-team-border hover:text-white p-1" aria-label="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="p-6 sm:p-8 space-y-6">
+          <div id="syncModeBanner" class="p-4 border border-team-border bg-team-tint text-xs text-team-deep">
+            Demo mode: sample data and edits exist only until this page is refreshed.
+          </div>
+          <p class="text-xs text-graphite">
+            No external database, spreadsheet, or email service is connected. A secure backend must be configured before real student or tutor information is collected.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SELF-CONTAINED APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    const PRICE_PER_SUBJECT = 250;
+    const TUTOR_RATE_PER_STUDENT = 212.50; // 85% tutor share of R250
+
+    const DIVISIONS_CONFIG = {
+      "High School": {
+        levelLabel: "GRADE *",
+        levels: ["Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12"],
+        subjects: [
+          { name: "Mathematics", tag: "Grades 8–12", code: "MATH", desc: "Algebra, Trigonometry, Euclidean Geometry & Calculus exam mastery." },
+          { name: "Physical Sciences", tag: "Grades 10–12", code: "PHYS", desc: "Mechanics, Electricity, Organic Chemistry & Past-Paper Labs." },
+          { name: "Life Sciences", tag: "Grades 10–12", code: "LIFE", desc: "Genetics, Human Systems, Evolution & Structured Essay Drills." },
+          { name: "Accounting", tag: "Grades 10–12", code: "ACCT", desc: "Financial Statements, Cash Flow, Ratios & Audit Foundations." },
+          { name: "Information Technology", tag: "Grades 10–12", code: "IT", desc: "Delphi/Java OOP, SQL Databases & Practical PAT Coaching." }
+        ]
+      },
+      "University": {
+        levelLabel: "SEMESTER *",
+        levels: ["Semester 1", "Semester 2"],
+        subjects: [
+          { name: "Calculus & Linear Algebra (Semester 1)", tag: "Semester 1", code: "MAT1", desc: "Limits, Derivatives, Integrals, Matrices & Vector Spaces." },
+          { name: "Programming: Java & Visual Basic (Semester 1)", tag: "Semester 1", code: "PRG1", desc: "Object-Oriented Design, GUI Logic, Arrays & Practical Exams." },
+          { name: "Data Structures & Algorithms (Semester 2)", tag: "Semester 2", code: "DSA2", desc: "Trees, Graphs, Sorting, Recursion & Complexity Analysis." },
+          { name: "Physics & Chemistry 1 (Semester 1)", tag: "Semester 1", code: "SCI1", desc: "University Mechanics, Thermodynamics & Stoichiometry." },
+          { name: "Informatics & Systems Analysis (Semester 2)", tag: "Semester 2", code: "INF2", desc: "UML Modeling, Database Normalization & SDLC Architecture." }
+        ]
+      }
+    };
+
+    const TUTOR_PROFILES = [
+      { id: "t1", name: "Thabo Mokoena", division: "High School", subject: "Mathematics", level: "Grade 11", label: "Thabo Mokoena — HS: Mathematics (Grade 11)" },
+      { id: "t2", name: "Naledi Khumalo", division: "High School", subject: "Physical Sciences", level: "Grade 12", label: "Naledi Khumalo — HS: Physical Sciences (Grade 12)" },
+      { id: "t3", name: "Sipho Dlamini", division: "University", subject: "Programming: Java & Visual Basic (Semester 1)", level: "Semester 1", label: "Sipho Dlamini — Uni: Programming: Java & Visual Basic (Semester 1)" },
+      { id: "t4", name: "Lerato Ndlovu", division: "University", subject: "Calculus & Linear Algebra (Semester 1)", level: "Semester 1", label: "Lerato Ndlovu — Uni: Calculus & Linear Algebra (Semester 1)" }
+    ];
+
+    const SAMPLE_ENROLLMENTS = [
+      // High School
+      { id: "ENR-1001", invoiceNumber: "SB-2026-4101", timestamp: "2026-12-01 09:15", division: "High School", studentName: "Kgomotso Dlamini", parentName: "Tshepo Dlamini", institutionName: "Parktown Boys' High", email: "tshepo.dlamini@example.co.za", whatsapp: "082 554 9120", gradeOrSemester: "Grade 11", mode: "Online via Google Meet", subject: "Mathematics", status: "Enrolled", tutorConfirmed: true, notes: "" },
+      { id: "ENR-1002", invoiceNumber: "SB-2026-4102", timestamp: "2026-12-01 10:05", division: "High School", studentName: "Amahle Sithole", parentName: "Zanele Sithole", institutionName: "Jeppe High School for Girls", email: "zanele.sithole@example.co.za", whatsapp: "073 412 8890", gradeOrSemester: "Grade 11", mode: "Online via Google Meet", subject: "Mathematics", status: "Enrolled", tutorConfirmed: false, notes: "" },
+      { id: "ENR-1003", invoiceNumber: "SB-2026-4103", timestamp: "2026-12-01 11:30", division: "High School", studentName: "Liam van der Merwe", parentName: "Pieter van der Merwe", institutionName: "King Edward VII School", email: "pieter.vdm@example.co.za", whatsapp: "083 901 2245", gradeOrSemester: "Grade 11", mode: "Online via Google Meet", subject: "Mathematics", status: "Registered", tutorConfirmed: false, notes: "Awaiting EFT proof" },
+      { id: "ENR-1004", invoiceNumber: "SB-2026-4104", timestamp: "2026-12-01 13:10", division: "High School", studentName: "Karabo Molefe", parentName: "Mpho Molefe", institutionName: "Greenside High School", email: "mpho.molefe@example.co.za", whatsapp: "079 654 1102", gradeOrSemester: "Grade 12", mode: "Online via Google Meet", subject: "Physical Sciences", status: "Enrolled", tutorConfirmed: true, notes: "" },
+      { id: "ENR-1005", invoiceNumber: "SB-2026-4105", timestamp: "2026-12-01 14:40", division: "High School", studentName: "Zinhle Nkosi", parentName: "Bongani Nkosi", institutionName: "Northcliff High School", email: "bongani.nkosi@example.co.za", whatsapp: "084 320 7781", gradeOrSemester: "Grade 12", mode: "Online via Google Meet", subject: "Physical Sciences", status: "Enrolled", tutorConfirmed: false, notes: "" },
+      { id: "ENR-1006", invoiceNumber: "SB-2026-4106", timestamp: "2026-12-02 08:20", division: "High School", studentName: "Rohan Patel", parentName: "Dev Patel", institutionName: "St John's College", email: "dev.patel@example.co.za", whatsapp: "082 778 4501", gradeOrSemester: "Grade 12", mode: "Online via Google Meet", subject: "Accounting", status: "Registered", tutorConfirmed: false, notes: "" },
+      { id: "ENR-1007", invoiceNumber: "SB-2026-4107", timestamp: "2026-12-02 09:00", division: "High School", studentName: "Tumi Mahlangu", parentName: "Grace Mahlangu", institutionName: "Benoni High School", email: "grace.mahlangu@example.co.za", whatsapp: "071 229 3340", gradeOrSemester: "Grade 10", mode: "Online via Google Meet", subject: "Life Sciences", status: "Enrolled", tutorConfirmed: true, notes: "" },
+      // University
+      { id: "ENR-2001", invoiceNumber: "SB-2026-4201", timestamp: "2026-12-01 09:45", division: "University", studentName: "Aiden Naidoo", parentName: "", institutionName: "University of Johannesburg (UJ)", email: "aiden.naidoo@student.uj.ac.za", whatsapp: "076 318 4402", gradeOrSemester: "Semester 1", mode: "Online via Google Meet", subject: "Programming: Java & Visual Basic (Semester 1)", status: "Enrolled", tutorConfirmed: true, notes: "" },
+      { id: "ENR-2002", invoiceNumber: "SB-2026-4202", timestamp: "2026-12-01 12:15", division: "University", studentName: "Lindiwe Zulu", parentName: "", institutionName: "Wits University", email: "lindiwe.zulu@students.wits.ac.za", whatsapp: "081 502 6619", gradeOrSemester: "Semester 1", mode: "Online via Google Meet", subject: "Programming: Java & Visual Basic (Semester 1)", status: "Enrolled", tutorConfirmed: false, notes: "" },
+      { id: "ENR-2003", invoiceNumber: "SB-2026-4203", timestamp: "2026-12-01 15:20", division: "University", studentName: "Kabelo Phiri", parentName: "", institutionName: "UNISA", email: "kabelo.phiri@mylife.unisa.ac.za", whatsapp: "072 889 1450", gradeOrSemester: "Semester 1", mode: "Online via Google Meet", subject: "Programming: Java & Visual Basic (Semester 1)", status: "Registered", tutorConfirmed: false, notes: "" },
+      { id: "ENR-2004", invoiceNumber: "SB-2026-4204", timestamp: "2026-12-02 08:50", division: "University", studentName: "Chloé Botha", parentName: "", institutionName: "University of Pretoria (UP)", email: "chloe.botha@tuks.co.za", whatsapp: "083 411 9034", gradeOrSemester: "Semester 1", mode: "Online via Google Meet", subject: "Calculus & Linear Algebra (Semester 1)", status: "Enrolled", tutorConfirmed: true, notes: "" },
+      { id: "ENR-2005", invoiceNumber: "SB-2026-4205", timestamp: "2026-12-02 10:15", division: "University", studentName: "Siyabonga Mthembu", parentName: "", institutionName: "Wits University", email: "siya.mthembu@students.wits.ac.za", whatsapp: "078 920 5541", gradeOrSemester: "Semester 2", mode: "Online via Google Meet", subject: "Data Structures & Algorithms (Semester 2)", status: "Registered", tutorConfirmed: false, notes: "" }
+    ];
+
+    // State
+    let activeProgramsTab = "High School";
+    let formDivision = "High School";
+    let activeTeamRole = "director";
+    let directorDivision = "High School";
+    let directorSubjectFilter = "ALL";
+    let directorStatusFilter = "ALL";
+    let activeTutorSubTab = "roster";
+    let lastInvoiceBundle = null;
+    let demoEnrollments = [...SAMPLE_ENROLLMENTS];
+    let demoSessions = [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("logDate").value = new Date().toISOString().slice(0, 10);
+
+      // Populate Tutor Profile Dropdown
+      document.getElementById("tutorProfileSelect").innerHTML = TUTOR_PROFILES.map(t =>
+        `<option value="${t.id}">${t.label}</option>`
+      ).join("");
+
+      switchProgramsTab("High School");
+      setFormDivision("High School");
+      updateTeamBadge();
+      updateSyncUI();
+      handleNavbarScroll();
+      window.addEventListener("scroll", handleNavbarScroll, { passive: true });
+    });
+
+    function handleNavbarScroll() {
+      const nav = document.getElementById("mainNavbar");
+      if (window.scrollY > 40) {
+        nav.classList.remove("bg-transparent", "text-white", "border-white/15");
+        nav.classList.add("bg-white/95", "backdrop-blur-md", "text-charcoal-900", "border-stone-200", "shadow-sm");
+      } else {
+        nav.classList.add("bg-transparent", "text-white", "border-white/15");
+        nav.classList.remove("bg-white/95", "backdrop-blur-md", "text-charcoal-900", "border-stone-200", "shadow-sm");
+      }
+    }
+
+    function toggleMobileMenu() {
+      document.getElementById("mobileMenu").classList.toggle("hidden");
+    }
+
+    function showToast(message, type = "default") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const bg = type === "error" ? "bg-red-700 text-white" : type === "team" ? "bg-team-bg text-white" : "bg-charcoal-900 text-official-bg";
+      toast.className = `${bg} font-display text-[11px] font-bold uppercase tracking-wider px-5 py-3.5 shadow-xl rounded-[2px] pointer-events-auto transition-all`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function getEnrollments() { return demoEnrollments; }
+
+    function saveEnrollments(list) {
+      demoEnrollments = list;
+      updateTeamBadge();
+    }
+
+    function updateTeamBadge() {
+      document.getElementById("teamCountBadge").textContent = getEnrollments().length;
+    }
+
+    // ==================== MAIN WEBSITE: PROGRAMS TABS ====================
+    function switchProgramsTab(division) {
+      activeProgramsTab = division;
+      const btnHS = document.getElementById("progTabHS");
+      const btnUni = document.getElementById("progTabUni");
+
+      if (division === "High School") {
+        btnHS.className = "px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors";
+        btnUni.className = "px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-charcoal-900 hover:bg-stonebg transition-colors border-l border-charcoal-900";
+      } else {
+        btnUni.className = "px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors border-l border-charcoal-900";
+        btnHS.className = "px-6 py-3.5 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-charcoal-900 hover:bg-stonebg transition-colors";
+      }
+
+      const items = DIVISIONS_CONFIG[division].subjects;
+      document.getElementById("programsCardsGrid").innerHTML = items.map(item => `
+        <button
+          type="button"
+          onclick="selectProgramFromCard('${division}', '${item.name.replace(/'/g, "\\'")}')"
+          class="group text-left p-7 border border-stone-200 hover:border-charcoal-900 bg-white arch-card-pattern transition-all rounded-[2px] flex flex-col justify-between min-h-[220px]"
+        >
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="px-2.5 py-1 bg-official-bg text-charcoal-900 font-display text-[10px] font-bold uppercase arch-tracking">${item.code}</span>
+              <span class="font-display text-[10px] font-semibold uppercase arch-tracking text-graphite">${item.tag}</span>
+            </div>
+            <h3 class="font-display font-bold text-lg text-charcoal-900 uppercase tracking-[0.04em] group-hover:text-official-dark transition-colors">
+              ${item.name}
+            </h3>
+            <p class="text-xs text-graphite mt-2.5 leading-relaxed">${item.desc}</p>
+          </div>
+          <div class="pt-5 mt-6 border-t border-stone-200 flex items-center justify-between">
+            <span class="font-display text-xs font-bold text-charcoal-900">R250 / MO</span>
+            <span class="font-display text-[10px] font-bold uppercase arch-tracking text-official-dark group-hover:translate-x-1 transition-transform">
+              REGISTER &rarr;
+            </span>
+          </div>
+        </button>
+      `).join("");
+    }
+
+    function selectProgramFromCard(division, subjectName) {
+      setFormDivision(division);
+      const cb = Array.from(document.querySelectorAll('input[name="subjects"]')).find(el => el.value === subjectName);
+      if (cb) {
+        cb.checked = true;
+        updateLiveInvoice();
+      }
+      document.getElementById("register").scrollIntoView({ behavior: "smooth" });
+      showToast(`Selected ${subjectName}`);
+    }
+
+    // ==================== MAIN WEBSITE: REGISTRATION FORM ====================
+    function setFormDivision(division) {
+      formDivision = division;
+      const cfg = DIVISIONS_CONFIG[division];
+      const btnHS = document.getElementById("regTabHS");
+      const btnUni = document.getElementById("regTabUni");
+
+      if (division === "High School") {
+        btnHS.className = "py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors";
+        btnUni.className = "py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-stonebg text-graphite hover:text-charcoal-900 transition-colors border-l border-stone-200";
+        document.getElementById("parentOptionalTag").textContent = "(RECOMMENDED)";
+      } else {
+        btnUni.className = "py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-charcoal-900 text-official-bg transition-colors border-l border-stone-200";
+        btnHS.className = "py-4 px-4 font-display text-xs font-bold uppercase arch-tracking bg-stonebg text-graphite hover:text-charcoal-900 transition-colors";
+        document.getElementById("parentOptionalTag").textContent = "(OPTIONAL)";
+      }
+
+      document.getElementById("gradeOrSemesterLabel").textContent = cfg.levelLabel;
+      document.getElementById("gradeOrSemester").innerHTML = cfg.levels.map(l => `<option value="${l}">${l}</option>`).join("");
+      document.getElementById("subjectsContainer").innerHTML = cfg.subjects.map(s => `
+        <label class="flex items-center justify-between gap-3 p-4 border border-stone-200 bg-stonebg/50 hover:border-official-dark cursor-pointer transition-colors rounded-[2px] select-none">
+          <span class="flex items-center gap-3">
+            <input type="checkbox" name="subjects" value="${s.name}" onchange="updateLiveInvoice()" class="w-4 h-4 accent-[#9A7616]" />
+            <span class="text-xs font-medium text-charcoal-900">${s.name}</span>
+          </span>
+          <span class="font-display text-[10px] font-bold text-official-dark shrink-0">R250</span>
+        </label>
+      `).join("");
+
+      document.getElementById("summaryDivisionTitle").textContent = `${division.toUpperCase()} DIVISION`;
+      updateLiveInvoice();
+    }
+
+    function getSelectedSubjects() {
+      return Array.from(document.querySelectorAll('input[name="subjects"]:checked')).map(el => el.value);
+    }
+
+    function updateLiveInvoice() {
+      const selected = getSelectedSubjects();
+      const total = selected.length * PRICE_PER_SUBJECT;
+      document.getElementById("summarySubjectCount").textContent = `${selected.length} ${selected.length === 1 ? "ITEM" : "ITEMS"}`;
+      document.getElementById("summarySubtotal").textContent = `R${total.toLocaleString()}.00`;
+      document.getElementById("summaryTotal").textContent = `R${total.toLocaleString()}.00`;
+
+      const listEl = document.getElementById("summaryItemsList");
+      if (!selected.length) {
+        listEl.innerHTML = `<div class="py-8 px-4 border border-dashed border-white/15 text-center text-xs text-stone-400">Select one or more subjects/modules to calculate your monthly tuition.</div>`;
+      } else {
+        listEl.innerHTML = selected.map(s => `
+          <div class="flex items-center justify-between gap-2 py-2.5 px-3 bg-white/5 border border-white/10 text-xs">
+            <span class="text-stone-200">${s}</span>
+            <span class="font-display font-bold text-official-bg shrink-0">R250.00</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    function triggerRegistrationSubmit() {
+      const errorBox = document.getElementById("formErrorBox");
+      errorBox.classList.add("hidden");
+
+      const studentName = document.getElementById("studentName").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const whatsapp = document.getElementById("whatsapp").value.trim();
+      const parentName = document.getElementById("parentName").value.trim();
+      const institutionName = document.getElementById("institutionName").value.trim();
+      const gradeOrSemester = document.getElementById("gradeOrSemester").value;
+      const mode = document.getElementById("preferredMode").value;
+      const notes = document.getElementById("notes").value.trim();
+      const subjects = getSelectedSubjects();
+
+      if (!studentName || !email || !whatsapp || !institutionName) {
+        errorBox.textContent = "Please fill in Student Full Name, Email, WhatsApp Number, and School/University.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      if (!email.includes("@")) {
+        errorBox.textContent = "Please enter a valid email address.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      if (!subjects.length) {
+        errorBox.textContent = "Please select at least one subject or module.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      const invoiceNumber = `SB-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const timestamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const total = subjects.length * PRICE_PER_SUBJECT;
+
+      // Create one trackable enrollment entry per selected subject/module (status: Registered)
+      const list = getEnrollments();
+      subjects.forEach((subject, idx) => {
+        list.unshift({
+          id: `ENR-${Date.now()}-${idx}`,
+          invoiceNumber,
+          timestamp,
+          division: formDivision,
+          studentName,
+          parentName,
+          institutionName,
+          email,
+          whatsapp,
+          gradeOrSemester,
+          mode,
+          subject,
+          status: "Registered",
+          tutorConfirmed: false,
+          notes
+        });
+      });
+      saveEnrollments(list);
+
+      const bundle = { invoiceNumber, timestamp, division: formDivision, studentName, parentName, institutionName, email, whatsapp, gradeOrSemester, mode, subjects, total, notes };
+      lastInvoiceBundle = bundle;
+
+      document.getElementById("registrationForm").reset();
+      setFormDivision(formDivision);
+      openInvoiceModal(bundle);
+    }
+
+    function formatSAWhatsApp(raw) {
+      let digits = raw.replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "27" + digits.slice(1);
+      else if (!digits.startsWith("27")) digits = "27" + digits;
+      return digits;
+    }
+
+    function openInvoiceModal(b) {
+      document.getElementById("invNumber").textContent = b.invoiceNumber;
+      document.getElementById("invDate").textContent = b.timestamp;
+      document.getElementById("invStudentName").textContent = b.studentName;
+      document.getElementById("invParentName").textContent = b.parentName ? `Parent/Guardian: ${b.parentName}` : "";
+      document.getElementById("invInstitution").textContent = b.institutionName;
+      document.getElementById("invEmail").textContent = b.email;
+      document.getElementById("invWhatsapp").textContent = `WhatsApp: ${b.whatsapp}`;
+      document.getElementById("invDivision").textContent = `${b.division} Division`;
+      document.getElementById("invGradeSemester").textContent = b.gradeOrSemester;
+      document.getElementById("invMode").textContent = `Mode: ${b.mode}`;
+      document.getElementById("invTotalDue").textContent = `R${b.total.toLocaleString()}.00`;
+      document.getElementById("invEftRef").textContent = b.invoiceNumber;
+
+      document.getElementById("invItemsBody").innerHTML = b.subjects.map(s => `
+        <tr>
+          <td class="py-3 px-4 font-medium text-charcoal-900">${s}</td>
+          <td class="py-3 px-4 text-right font-semibold text-charcoal-900">R250.00</td>
+        </tr>
+      `).join("");
+
+      const waNum = formatSAWhatsApp(b.whatsapp);
+      const waText =
+`Hello ${b.parentName || b.studentName},
+
+Welcome to *Science Bees* — Smart study, Sweet results!
+We have received your registration for *${b.studentName}* (Status: *Registered* — pending Director enrollment verification).
+
+*OFFICIAL INVOICE SUMMARY*
+• Invoice #: ${b.invoiceNumber}
+• Division: ${b.division} (${b.gradeOrSemester})
+• Subjects/Modules: ${b.subjects.join(", ")}
+• *Total Monthly Due: R${b.total}.00*
+
+*EFT Reference:* ${b.invoiceNumber} (FNB • Science Bees Pty Ltd)`;
+
+      document.getElementById("whatsappGreetingBtn").href = `https://wa.me/${waNum}?text=${encodeURIComponent(waText)}`;
+      switchEmailTab("student");
+      document.getElementById("invoiceModal").classList.remove("hidden");
+    }
+
+    function closeInvoiceModal() {
+      document.getElementById("invoiceModal").classList.add("hidden");
+    }
+
+    function switchEmailTab(tab) {
+      if (!lastInvoiceBundle) return;
+      const b = lastInvoiceBundle;
+      const tStudent = document.getElementById("tabStudentEmail");
+      const tAdmin = document.getElementById("tabAdminEmail");
+      const box = document.getElementById("emailPreviewContent");
+
+      if (tab === "student") {
+        tStudent.className = "py-3 px-4 bg-white text-charcoal-900 border-b-2 border-official-dark";
+        tAdmin.className = "py-3 px-4 text-graphite hover:text-charcoal-900";
+        box.textContent =
+`To: ${b.email}
+Subject: Welcome to Science Bees — Official Invoice ${b.invoiceNumber}
+
+Dear ${b.parentName || b.studentName},
+
+Thank you for registering ${b.studentName} (${b.division} — ${b.gradeOrSemester}).
+Current Status: REGISTERED (Your status will shift to ENROLLED once verified by the Director).
+
+Subjects/Modules:
+${b.subjects.map(s => "• " + s + " (R250/mo)").join("\n")}
+
+Total Monthly Due: R${b.total}.00
+EFT Reference: ${b.invoiceNumber}`;
+      } else {
+        tAdmin.className = "py-3 px-4 bg-white text-charcoal-900 border-b-2 border-official-dark";
+        tStudent.className = "py-3 px-4 text-graphite hover:text-charcoal-900";
+        box.textContent =
+`To: Science Bees Director
+Subject: [NEW REGISTRATION] ${b.studentName} — ${b.division} (${b.invoiceNumber})
+
+Student: ${b.studentName} (${b.institutionName})
+Division: ${b.division} | Level: ${b.gradeOrSemester}
+Subjects: ${b.subjects.join(", ")}
+Total: R${b.total}.00 | Contact: ${b.email} / ${b.whatsapp}
+Action Required: Review in Director View and shift status from Registered to Enrolled.`;
+      }
+    }
+
+    // ==================== PURPLE INTERNAL TEAM PORTAL ====================
+    function openTeamPortal() {
+      document.getElementById("teamPortalModal").classList.remove("hidden");
+      switchTeamRole(activeTeamRole);
+    }
+
+    function closeTeamPortal() {
+      document.getElementById("teamPortalModal").classList.add("hidden");
+    }
+
+    function switchTeamRole(role) {
+      activeTeamRole = role;
+      const btnDir = document.getElementById("roleBtnDirector");
+      const btnTut = document.getElementById("roleBtnTutor");
+      const dirView = document.getElementById("directorViewContainer");
+      const tutView = document.getElementById("tutorViewContainer");
+
+      if (role === "director") {
+        btnDir.className = "px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-bg text-white transition-colors";
+        btnTut.className = "px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-surface text-team-border hover:text-white transition-colors border-l border-team-bg/60";
+        dirView.classList.remove("hidden");
+        tutView.classList.add("hidden");
+        renderDirectorView();
+      } else {
+        btnTut.className = "px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-bg text-white transition-colors border-l border-team-bg/60";
+        btnDir.className = "px-4 py-2 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-surface text-team-border hover:text-white transition-colors";
+        tutView.classList.remove("hidden");
+        dirView.classList.add("hidden");
+        renderTutorView();
+      }
+    }
+
+    // ==================== 1. DIRECTOR VIEW LOGIC ====================
+    function switchDirectorDivision(division) {
+      directorDivision = division;
+      directorSubjectFilter = "ALL";
+      const tabHS = document.getElementById("dirTabHS");
+      const tabUni = document.getElementById("dirTabUni");
+
+      if (division === "High School") {
+        tabHS.className = "px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors";
+        tabUni.className = "px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors border-l border-team-deep";
+      } else {
+        tabUni.className = "px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors border-l border-team-deep";
+        tabHS.className = "px-6 py-3 font-display text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors";
+      }
+      renderDirectorView();
+    }
+
+    function setDirectorSubjectFilter(subject) {
+      directorSubjectFilter = (directorSubjectFilter === subject) ? "ALL" : subject;
+      renderDirectorView();
+    }
+
+    function setDirectorStatusFilter(status) {
+      directorStatusFilter = status;
+      const map = { ALL: "dirStatusAll", Registered: "dirStatusReg", Enrolled: "dirStatusEnr", Confirmed: "dirStatusConf" };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = (k === status)
+          ? "px-3 py-2 bg-team-deep text-white rounded-[2px]"
+          : "px-3 py-2 bg-white border border-team-border text-charcoal-900 rounded-[2px]";
+      });
+      renderDirectorView();
+    }
+
+    function renderDirectorView() {
+      const allInDiv = getEnrollments().filter(e => e.division === directorDivision);
+      const regCount = allInDiv.filter(e => e.status === "Registered").length;
+      const enrCount = allInDiv.filter(e => e.status === "Enrolled").length;
+      const confCount = allInDiv.filter(e => e.status === "Enrolled" && e.tutorConfirmed).length;
+      const activeRev = enrCount * PRICE_PER_SUBJECT;
+
+      document.getElementById("dirKpiRegistered").textContent = regCount;
+      document.getElementById("dirKpiEnrolled").textContent = enrCount;
+      document.getElementById("dirKpiConfirmed").textContent = confCount;
+      document.getElementById("dirKpiRevenue").textContent = `R${activeRev.toLocaleString()}`;
+
+      // Show/Hide Reset Subject Filter button
+      const resetBtn = document.getElementById("dirResetSubjectFilterBtn");
+      if (directorSubjectFilter !== "ALL") resetBtn.classList.remove("hidden");
+      else resetBtn.classList.add("hidden");
+
+      // Render Cute KPI Boxes per Subject/Module
+      const subjectsList = DIVISIONS_CONFIG[directorDivision].subjects;
+      document.getElementById("directorSubjectKpiGrid").innerHTML = subjectsList.map(s => {
+        const subItems = allInDiv.filter(e => e.subject === s.name);
+        const sReg = subItems.filter(e => e.status === "Registered").length;
+        const sEnr = subItems.filter(e => e.status === "Enrolled").length;
+        const sConf = subItems.filter(e => e.status === "Enrolled" && e.tutorConfirmed).length;
+        const isActive = directorSubjectFilter === s.name;
+
+        return `
+          <button
+            type="button"
+            onclick="setDirectorSubjectFilter('${s.name.replace(/'/g, "\\'")}')"
+            class="text-left p-4 rounded-[2px] border transition-all ${isActive ? 'bg-team-deep text-white border-team-bg ring-2 ring-team-bg/40' : 'bg-white hover:border-team-bg border-team-border text-charcoal-900'}"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 font-display text-[9px] font-bold uppercase arch-tracking rounded-[2px] ${isActive ? 'bg-team-bg text-white' : 'bg-team-tint text-team-accent'}">
+                ${s.code}
+              </span>
+              <span class="font-display text-[10px] font-bold ${isActive ? 'text-team-border' : 'text-graphite'}">${subItems.length} total</span>
+            </div>
+            <p class="font-display font-bold text-xs leading-snug line-clamp-2 min-h-[32px]">${s.name}</p>
+            <div class="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t ${isActive ? 'border-white/15' : 'border-team-border/60'}">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${sReg} Reg</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-800">${sEnr} Enr</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">&#10003; ${sConf}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      // Filter Table Rows
+      const q = (document.getElementById("dirSearchInput").value || "").toLowerCase().trim();
+      const filtered = allInDiv.filter(e => {
+        const matchSubj = directorSubjectFilter === "ALL" || e.subject === directorSubjectFilter;
+        const matchStatus =
+          directorStatusFilter === "ALL" ||
+          (directorStatusFilter === "Registered" && e.status === "Registered") ||
+          (directorStatusFilter === "Enrolled" && e.status === "Enrolled") ||
+          (directorStatusFilter === "Confirmed" && e.status === "Enrolled" && e.tutorConfirmed);
+        const matchQuery = !q || `${e.studentName} ${e.gradeOrSemester} ${e.subject} ${e.invoiceNumber} ${e.institutionName}`.toLowerCase().includes(q);
+        return matchSubj && matchStatus && matchQuery;
+      });
+
+      const tbody = document.getElementById("directorTableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-graphite">No students match the current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(e => {
+        const statusBadge = e.status === "Enrolled"
+          ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 uppercase">Enrolled</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase">Registered</span>`;
+
+        let tutorBadge = `<span class="text-[11px] text-stone-400">Pending Enrollment</span>`;
+        if (e.status === "Enrolled") {
+          tutorBadge = e.tutorConfirmed
+            ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">&#10003; Tutor Confirmed</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-team-tint text-team-accent">Awaiting Tutor</span>`;
+        }
+
+        const actionBtn = e.status === "Registered"
+          ? `<button type="button" onclick="shiftEnrollmentStatus('${e.id}', 'Enrolled')" class="px-3.5 py-2 bg-team-bg hover:bg-team-accent text-white font-display text-[10px] font-bold uppercase arch-tracking rounded-[2px] transition-colors">SHIFT TO ENROLLED</button>`
+          : `<button type="button" onclick="shiftEnrollmentStatus('${e.id}', 'Registered')" class="px-3 py-1.5 border border-team-border hover:border-red-400 text-graphite hover:text-red-700 font-display text-[10px] font-bold uppercase tracking-wider rounded-[2px] transition-colors">REVERT</button>`;
+
+        return `
+          <tr class="hover:bg-team-tint/40 transition-colors">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-charcoal-900">${e.studentName}</div>
+              <div class="text-[10px] text-graphite font-mono">${e.invoiceNumber} &bull; ${e.institutionName}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap font-medium text-charcoal-900">${e.gradeOrSemester}</td>
+            <td class="py-3.5 px-4 text-charcoal-800 font-medium">${e.subject}</td>
+            <td class="py-3.5 px-4 text-graphite whitespace-nowrap">
+              <div>${e.email}</div>
+              <div>${e.whatsapp}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${statusBadge}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${tutorBadge}</td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">${actionBtn}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function shiftEnrollmentStatus(id, newStatus) {
+      const list = getEnrollments();
+      const idx = list.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      list[idx].status = newStatus;
+      if (newStatus === "Registered") list[idx].tutorConfirmed = false;
+      saveEnrollments(list);
+      renderDirectorView();
+      showToast(
+        newStatus === "Enrolled"
+          ? `${list[idx].studentName} shifted to ENROLLED`
+          : `${list[idx].studentName} reverted to Registered`,
+        "team"
+      );
+    }
+
+    // ==================== 2. TUTOR VIEW LOGIC ====================
+    function switchTutorSubTab(tab) {
+      activeTutorSubTab = tab;
+      const btnR = document.getElementById("tutorSubTabRoster");
+      const btnL = document.getElementById("tutorSubTabLogger");
+      const secR = document.getElementById("tutorRosterSection");
+      const secL = document.getElementById("tutorLoggerSection");
+
+      if (tab === "roster") {
+        btnR.className = "px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors";
+        btnL.className = "px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors border-l border-team-deep";
+        secR.classList.remove("hidden");
+        secL.classList.add("hidden");
+      } else {
+        btnL.className = "px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-team-deep text-white transition-colors border-l border-team-deep";
+        btnR.className = "px-5 py-3 font-display text-[10px] sm:text-[11px] font-bold uppercase arch-tracking bg-white text-team-deep hover:bg-team-tint transition-colors";
+        secL.classList.remove("hidden");
+        secR.classList.add("hidden");
+      }
+      renderTutorView();
+    }
+
+    function getActiveTutorProfile() {
+      const id = document.getElementById("tutorProfileSelect").value;
+      return TUTOR_PROFILES.find(t => t.id === id) || TUTOR_PROFILES[0];
+    }
+
+    function renderTutorView() {
+      const tutor = getActiveTutorProfile();
+      // STRICT FILTER: ONLY Director-Enrolled students matching tutor's exact division, subject, and grade/semester
+      const myEnrolled = getEnrollments().filter(e =>
+        e.status === "Enrolled" &&
+        e.division === tutor.division &&
+        e.subject === tutor.subject &&
+        e.gradeOrSemester === tutor.level
+      );
+      const confirmedCount = myEnrolled.filter(e => e.tutorConfirmed).length;
+      const estEarnings = myEnrolled.length * TUTOR_RATE_PER_STUDENT;
+
+      document.getElementById("tutorEarningsHeading").textContent = `${tutor.name} — ${tutor.subject} (${tutor.level})`;
+      document.getElementById("tutorEarnEnrolled").textContent = myEnrolled.length;
+      document.getElementById("tutorEarnConfirmed").textContent = confirmedCount;
+      document.getElementById("tutorEarnTotal").textContent = `R${estEarnings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      // Render Enrolled Roster Table
+      const tbody = document.getElementById("tutorRosterTableBody");
+      if (!myEnrolled.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-graphite">No Director-enrolled students assigned to this module yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = myEnrolled.map(e => `
+          <tr class="hover:bg-team-tint/40 transition-colors">
+            <td class="py-3.5 px-4 font-semibold text-charcoal-900">
+              ${e.studentName}
+              <div class="text-[10px] font-mono font-normal text-graphite">${e.invoiceNumber}</div>
+            </td>
+            <td class="py-3.5 px-4 text-charcoal-800">
+              <div>${e.institutionName}</div>
+              <div class="text-[11px] text-graphite">${e.mode}</div>
+            </td>
+            <td class="py-3.5 px-4 text-graphite whitespace-nowrap">
+              <div>${e.whatsapp}</div>
+              <div>${e.email}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${e.tutorConfirmed
+                ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Confirmed Enrolled &#10003;</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">Enrolled — Confirm Attendance</span>`}
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              ${e.tutorConfirmed
+                ? `<span class="font-display text-[10px] font-bold uppercase text-emerald-700">VERIFIED</span>`
+                : `<button type="button" onclick="confirmTutorEnrollment('${e.id}')" class="px-3.5 py-2 bg-team-bg hover:bg-team-accent text-white font-display text-[10px] font-bold uppercase arch-tracking rounded-[2px] transition-colors">CONFIRM ENROLLED</button>`}
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      // Populate Session Logger Student Dropdown
+      const sel = document.getElementById("logStudentSelect");
+      if (!myEnrolled.length) {
+        sel.innerHTML = `<option value="">No enrolled students available</option>`;
+      } else {
+        sel.innerHTML = myEnrolled.map(e => `<option value="${e.studentName}">${e.studentName} (${e.gradeOrSemester})</option>`).join("");
+      }
+
+      renderRecentSessions(tutor.id);
+    }
+
+    function confirmTutorEnrollment(id) {
+      const list = getEnrollments();
+      const idx = list.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      list[idx].tutorConfirmed = true;
+      saveEnrollments(list);
+      renderTutorView();
+      showToast(`Confirmed ${list[idx].studentName} as Enrolled`, "team");
+    }
+
+    function getSessions() { return demoSessions; }
+
+    function handleSessionLogSubmit(e) {
+      e.preventDefault();
+      const tutor = getActiveTutorProfile();
+      const student = document.getElementById("logStudentSelect").value;
+      if (!student) return showToast("Select an enrolled student first.", "error");
+
+      const entry = {
+        id: `SES-${Date.now()}`,
+        tutorId: tutor.id,
+        tutorName: tutor.name,
+        subject: tutor.subject,
+        student,
+        date: document.getElementById("logDate").value,
+        duration: document.getElementById("logDuration").value,
+        topic: document.getElementById("logTopic").value.trim(),
+        notes: document.getElementById("logNotes").value.trim()
+      };
+
+      const sessions = getSessions();
+      sessions.unshift(entry);
+      demoSessions = sessions;
+
+      document.getElementById("logTopic").value = "";
+      document.getElementById("logNotes").value = "";
+      renderRecentSessions(tutor.id);
+      showToast("Session logged successfully!", "team");
+    }
+
+    function renderRecentSessions(tutorId) {
+      const list = getSessions().filter(s => s.tutorId === tutorId);
+      const box = document.getElementById("recentSessionsList");
+      if (!list.length) {
+        box.innerHTML = `<p class="text-xs text-graphite py-6 text-center border border-dashed border-team-border">No sessions logged for this tutor yet.</p>`;
+        return;
+      }
+      box.innerHTML = list.map(s => `
+        <div class="p-3.5 border border-team-border bg-team-tint/40 rounded-[2px] text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-team-deep">${s.student}</span>
+            <span class="font-mono text-[10px] text-team-accent">${s.date} &bull; ${s.duration}h</span>
+          </div>
+          <p class="font-medium text-charcoal-900">${s.topic}</p>
+          ${s.notes ? `<p class="text-[11px] text-graphite">${s.notes}</p>` : ""}
+        </div>
+      `).join("");
+    }
+
+    // ==================== EXPORTS & GOOGLE SHEETS SYNC ====================
+    function downloadCSV() {
+      const rowsData = getEnrollments();
+      if (!rowsData.length) return showToast("No records to export.", "error");
+      const headers = ["Invoice #", "Date", "Division", "Student", "Grade/Semester", "Subject/Module", "Status", "Tutor Confirmed", "Institution", "Email", "WhatsApp"];
+      const rows = rowsData.map(r => [
+        r.invoiceNumber, r.timestamp, r.division, r.studentName, r.gradeOrSemester, r.subject,
+        r.status, r.tutorConfirmed ? "Yes" : "No", r.institutionName, r.email, r.whatsapp
+      ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","));
+      triggerDownload([headers.join(","), ...rows].join("\n"), "Science_Bees_Enrollments.csv", "text/csv;charset=utf-8;");
+      showToast("CSV downloaded.", "team");
+    }
+
+    function downloadExcel() {
+      const rowsData = getEnrollments();
+      if (!rowsData.length) return showToast("No records to export.", "error");
+      const html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /></head>
+        <body><table border="1">
+          <thead><tr style="background:#150C29;color:#FFF;font-weight:bold;">
+            <th>Invoice #</th><th>Date</th><th>Division</th><th>Student</th><th>Grade/Semester</th><th>Subject/Module</th><th>Status</th><th>Tutor Confirmed</th><th>Institution</th><th>Email</th><th>WhatsApp</th>
+          </tr></thead>
+          <tbody>${rowsData.map(r => `<tr>
+            <td>${r.invoiceNumber}</td><td>${r.timestamp}</td><td>${r.division}</td><td>${r.studentName}</td><td>${r.gradeOrSemester}</td>
+            <td>${r.subject}</td><td>${r.status}</td><td>${r.tutorConfirmed ? "Yes" : "No"}</td><td>${r.institutionName}</td><td>${r.email}</td><td>${r.whatsapp}</td>
+          </tr>`).join("")}</tbody>
+        </table></body></html>`;
+      triggerDownload(html, "Science_Bees_Enrollments.xls", "application/vnd.ms-excel");
+      showToast("Excel (.xls) downloaded.", "team");
+    }
+
+    function triggerDownload(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function openSyncModal() {
+      updateSyncUI();
+      document.getElementById("syncModal").classList.remove("hidden");
+    }
+
+    function closeSyncModal() {
+      document.getElementById("syncModal").classList.add("hidden");
+    }
+
+    function updateSyncUI() {
+      document.getElementById("syncModeBanner").innerHTML =
+        `Status: <strong class="font-display uppercase tracking-wider text-team-deep">DEMO ONLY — NO EXTERNAL CONNECTION</strong>`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Download, ExternalLink } from 'lucide-react';
+import DirectorChart from '../DirectorChart';
+import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
+import { HS_GRADES, SUBJECTS, TEAM_ACCOUNTS } from '../../../data/subjects';
+import {
+  getTutorApplicationCvUrl,
+  getTutorApplications,
+  updateTutorApplicationStatus,
+} from '../../../data/tutorApplications';
+
+export default function AcademicHeadView({ opsData, onToggleScheduleClash, onSetTutorAssignment }) {
+  const [divisionTab, setDivisionTab] = useState('HS'); // 'HS' | 'UNI'
+  const [sectionTab, setSectionTab] = useState('timetable'); // 'timetable' | 'applications' | 'upcoming'
+  const [fileError, setFileError] = useState('');
+  const [savedApplications, setSavedApplications] = useState([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [applicationsError, setApplicationsError] = useState('');
+  const [reviewingApplicationId, setReviewingApplicationId] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getTutorApplications()
+      .then((applications) => {
+        if (active) setSavedApplications(applications);
+      })
+      .catch((error) => {
+        if (active) setApplicationsError(error.message);
+      })
+      .finally(() => {
+        if (active) setApplicationsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleReviewApplication = async (applicationId, status) => {
+    setReviewingApplicationId(applicationId);
+    setApplicationsError('');
+    try {
+      const updatedApplication = await updateTutorApplicationStatus(applicationId, status);
+      setSavedApplications((applications) => applications.map((application) =>
+        application.id === updatedApplication.id ? updatedApplication : application
+      ));
+    } catch (error) {
+      setApplicationsError(error.message);
+    } finally {
+      setReviewingApplicationId('');
+    }
+  };
+
+  const filteredResources = opsData.academicResources.filter((r) => r.division === divisionTab);
+  const filteredApps = savedApplications.filter((application) => application.division === divisionTab);
+  const filteredAvailability = opsData.tutorAvailability.filter((slot) => slot.division === divisionTab);
+  const filteredPromoDays = opsData.marketingPromoDays.filter((promo) => promo.division === divisionTab);
+  const filteredFiles = opsData.resourceFiles.filter((file) => file.division === divisionTab);
+  const filteredPromotions = opsData.tutorPromotions.filter((promo) => promo.division === divisionTab);
+  const assignmentLevels = divisionTab === 'HS' ? HS_GRADES : ['First Year'];
+  const assignmentTutors = TEAM_ACCOUNTS.filter(
+    (account) => account.role === 'tutor' && account.division === divisionTab
+  );
+  const academicChartData = {
+    labels: ['High School', 'University'],
+    datasets: [
+      {
+        label: 'Active learning streams',
+        data: ['HS', 'UNI'].map(
+          (division) => opsData.academicResources.filter((resource) => resource.division === division).length
+        ),
+        backgroundColor: '#8c52ff',
+      },
+      {
+        label: 'Timetable clashes',
+        data: ['HS', 'UNI'].map(
+          (division) => opsData.academicResources.filter((resource) => resource.division === division && resource.clashFlag).length
+        ),
+        backgroundColor: '#e6c976',
+      },
+      {
+        label: 'Tutor applications',
+        data: ['HS', 'UNI'].map(
+          (division) => savedApplications.filter((application) => application.division === division).length
+        ),
+        backgroundColor: '#68c6a5',
+      },
+    ],
+  };
+
+  return (
+    <section>
+      <div className="portal-kpi-grid">
+        <div className="portal-card">
+          <p className="portal-kpi-label">Active {divisionTab} Streams</p>
+          <strong className="portal-kpi-value">{filteredResources.length}</strong>
+        </div>
+        <div className="portal-card">
+          <p className="portal-kpi-label">Timetable Clashes</p>
+          <strong className="portal-kpi-value">{filteredResources.filter((r) => r.clashFlag).length}</strong>
+        </div>
+        <div className="portal-card">
+          <p className="portal-kpi-label">Academic Budget</p>
+          <strong className="portal-kpi-value">R{opsData.budgets.academic_head}</strong>
+        </div>
+      </div>
+
+      <div className="portal-chart-grid">
+        <DirectorChart
+          title="Academic operations by division"
+          description="Compare active streams, flagged timetable clashes, and tutor applications before adjusting schedules or recruiting."
+          data={academicChartData}
+        />
+      </div>
+
+      {/* Separated HS and UNI Division Tabs */}
+      <div className="portal-tabs">
+        <button type="button" className="btn portal-tab" aria-pressed={divisionTab === 'HS'} onClick={() => setDivisionTab('HS')}>
+          High School (HS)
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={divisionTab === 'UNI'} onClick={() => setDivisionTab('UNI')}>
+          University (UNI)
+        </button>
+      </div>
+
+      {/* Sub-Navigation */}
+      <div className="portal-tabs">
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'timetable'} onClick={() => setSectionTab('timetable')}>
+          Notes, Slides, Timetable &amp; Live Links
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'applications'} onClick={() => setSectionTab('applications')}>
+          Tutor Applications ({filteredApps.length})
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'assignments'} onClick={() => setSectionTab('assignments')}>
+          Tutor assignments
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'upcoming'} onClick={() => setSectionTab('upcoming')}>
+          + Future Academic Pages
+        </button>
+      </div>
+
+      {sectionTab === 'assignments' && (
+        <div className="portal-student-list">
+          <article className="portal-card">
+            <h3 className="portal-section-title">Tutor responsibility by {divisionTab === 'HS' ? 'grade' : 'study level'} and subject</h3>
+            <p className="portal-muted">
+              Choose the tutor responsible for each learning group. These demo changes are held in memory only and reset on refresh.
+            </p>
+            {assignmentLevels.map((level) => (
+              <section className="academic-assignment-level" key={level} aria-labelledby={`assignment-${divisionTab}-${level}`}>
+                <h4 id={`assignment-${divisionTab}-${level}`}>{level}</h4>
+                <div className="academic-assignment-grid">
+                  {SUBJECTS[divisionTab].map((subject) => {
+                    const assignment = opsData.tutorAssignments.find((item) =>
+                      item.division === divisionTab &&
+                      item.gradeOrYear === level &&
+                      item.subject === subject
+                    );
+                    return (
+                      <label className="academic-assignment-field" key={`${level}-${subject}`}>
+                        <span>{subject}</span>
+                        <select
+                          aria-label={`${level} ${subject} tutor`}
+                          value={assignment?.tutorId || ''}
+                          onChange={(event) => {
+                            const tutor = assignmentTutors.find((item) => item.id === event.target.value);
+                            onSetTutorAssignment({
+                              division: divisionTab,
+                              gradeOrYear: level,
+                              subject,
+                              tutorId: tutor?.id || '',
+                              tutorName: tutor?.name || '',
+                            });
+                          }}
+                        >
+                          <option value="">Unassigned</option>
+                          {assignmentTutors.map((tutor) => (
+                            <option key={tutor.id} value={tutor.id}>{tutor.name} · {tutor.subject}</option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+            {assignmentTutors.length === 0 && (
+              <p className="portal-form-error">There are no demo tutor accounts for this division yet.</p>
+            )}
+          </article>
+        </div>
+      )}
+
+      {sectionTab === 'timetable' && (
+        <div className="portal-student-list">
+          <article className="portal-card">
+            <h3 className="portal-section-title">Tutor availability · {divisionTab === 'HS' ? 'High School' : 'University'}</h3>
+            <p className="portal-muted">Weekly availability submitted by tutors, Monday–Saturday, 08:00–22:00.</p>
+            {filteredAvailability.length === 0 ? (
+              <p className="portal-muted">Tutors have not added availability for this division yet.</p>
+            ) : (
+              <TutorAvailabilityGrid
+                tutor={{ id: 'academic-head', name: 'Academic Head', division: divisionTab, subject: '' }}
+                availability={filteredAvailability}
+                readOnly
+              />
+            )}
+          </article>
+
+          {filteredPromoDays.length > 0 && (
+            <article className="portal-card">
+              <h3 className="portal-section-title">Approved free promo classes</h3>
+              {filteredPromoDays.map((promo) => (
+                <p className="portal-muted" key={promo.id}>
+                  {promo.date} · {promo.startTime}–{promo.endTime} · {promo.subject} · {promo.tutorName} ·{' '}
+                  <a href={promo.meetLink} target="_blank" rel="noreferrer">Join Google Meet</a>
+                </p>
+              ))}
+            </article>
+          )}
+
+          {filteredPromotions.length > 0 && (
+            <article className="portal-card">
+              <h3 className="portal-section-title">Tutor class promotions</h3>
+              {filteredPromotions.map((promo) => (
+                <p className="portal-muted" key={promo.id}>
+                  {promo.tutorName} · {promo.subject} · R{Number(promo.price).toFixed(2)} · {promo.status}
+                </p>
+              ))}
+            </article>
+          )}
+
+          <div className="portal-student-list">
+            <h3 className="portal-section-title">Scheduled lessons and live links</h3>
+            {filteredResources.map((res) => (
+              <article key={res.id} className="portal-card portal-student-card">
+                <div>
+                  <span className={`badge ${res.clashFlag ? 'badge-registered' : 'badge-enrolled'}`}>
+                    {res.clashFlag ? 'Clash Flagged' : 'Schedule Clear'}
+                  </span>
+                  <h3>{res.subject} · {res.tutorName}</h3>
+                  <p className="portal-muted">{res.gradeOrYear ? `${res.gradeOrYear} · ` : ''}Timetable: {res.timetable} · {res.materialsStatus}</p>
+                </div>
+                <div className="tutor-action-group">
+                  <a href={res.meetLink} target="_blank" rel="noreferrer" className="btn btn-purple">
+                    Join Live Stream <ExternalLink size={15} />
+                  </a>
+                  <button type="button" className="btn portal-quiet-button" onClick={() => onToggleScheduleClash(res.id)}>
+                    <AlertTriangle size={15} /> {res.clashFlag ? 'Resolve Clash' : 'Flag Clash'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <article className="portal-card">
+            <h3 className="portal-section-title">Tutor PDF resources</h3>
+            {fileError && <p className="portal-form-error" role="alert">{fileError}</p>}
+            {filteredFiles.length === 0 ? (
+              <p className="portal-muted">No PDFs have been uploaded for this division.</p>
+            ) : filteredFiles.map((file) => (
+              <div className="portal-file-row" key={file.id}>
+                <span>{file.fileName} · {file.tutorName} · {file.subject}</span>
+                <button
+                  type="button"
+                  className="btn portal-quiet-button"
+                  onClick={async () => {
+                    try {
+                      const fileUrl = URL.createObjectURL(file.file);
+                      const downloadLink = document.createElement('a');
+                      downloadLink.href = fileUrl;
+                      downloadLink.download = file.fileName;
+                      downloadLink.click();
+                      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+                      setFileError('');
+                    } catch {
+                      setFileError('This PDF is no longer available. Demo files are cleared when the session ends.');
+                    }
+                  }}
+                >
+                  <Download size={15} /> Download
+                </button>
+              </div>
+            ))}
+          </article>
+        </div>
+      )}
+
+      {sectionTab === 'applications' && (
+        <div className="portal-student-list">
+          {applicationsLoading && <div className="portal-card"><p className="portal-muted">Loading saved applications…</p></div>}
+          {applicationsError && <div className="portal-card"><p className="portal-form-error" role="alert">{applicationsError}</p></div>}
+          {!applicationsLoading && !applicationsError && filteredApps.length === 0 ? (
+            <div className="portal-card"><p className="portal-muted">No {divisionTab} tutor applications yet.</p></div>
+          ) : (
+            filteredApps.map((app) => (
+              <article key={app.id} className="portal-card portal-student-card">
+                <div>
+                  <span className="badge badge-purple">{app.status}</span>
+                  <h3>{app.applicantName} — {app.subjects?.join(', ') || app.subject}</h3>
+                  <p className="portal-muted">Qualification: {app.qualification}</p>
+                  {app.email && <p className="portal-muted">Email: <a href={`mailto:${app.email}`}>{app.email}</a></p>}
+                  {app.phone && <p className="portal-muted">Phone: <a href={`tel:${app.phone}`}>{app.phone}</a></p>}
+                  {app.submittedAt && (
+                    <p className="portal-muted">Submitted: {new Date(app.submittedAt).toLocaleString()}</p>
+                  )}
+                  {app.cv ? (
+                    <a
+                      className="btn portal-quiet-button"
+                      href={getTutorApplicationCvUrl(app.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View CV · {app.cv.fileName} <ExternalLink size={15} />
+                    </a>
+                  ) : (
+                    <p className="portal-muted">No CV was attached to this application.</p>
+                  )}
+                  <div className="tutor-action-group" aria-label={`Review ${app.applicantName}'s application`}>
+                    {[
+                      { status: 'Rejected', label: 'Reject' },
+                      { status: 'Reserved', label: 'Reserve' },
+                      { status: 'Approved', label: 'Approve' },
+                    ].map((decision) => (
+                      <button
+                        key={decision.status}
+                        type="button"
+                        className={decision.status === 'Approved' ? 'btn btn-purple' : 'btn portal-quiet-button'}
+                        disabled={reviewingApplicationId === app.id || app.status === decision.status}
+                        onClick={() => handleReviewApplication(app.id, decision.status)}
+                      >
+                        {reviewingApplicationId === app.id ? 'Saving…' : decision.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      )}
+
+      {sectionTab === 'upcoming' && (
+        <div className="portal-card">
+          <h3 className="portal-section-title" style={{ fontSize: '1.1rem' }}>Reserved Space — Tutor Application Form &amp; Resource Vault</h3>
+          <p className="portal-muted">Space reserved for the public Tutor Application form and slide/notes upload manager.</p>
+        </div>
+      )}
+    </section>
+  );
+}

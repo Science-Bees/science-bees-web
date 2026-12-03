@@ -1,0 +1,10 @@
+{
+  "hs1Subject": 250,
+  "hs2Subjects": 500,
+  "hs3PlusSubjects": 750,
+  "uniPerModule": 250,
+  "discountActive": false,
+  "discountDivision": "HS",
+  "discountName": "Promo Special",
+  "discountPercent": 20
+}
