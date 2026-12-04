@@ -147,9 +147,6 @@ export default function WellnessWelfareView({ opsData, registrations }) {
           <p className="portal-muted">
             These are drafts only. Review each message and send it manually; this browser-only app does not contact families automatically.
           </p>
-          <p className="portal-form-error">
-            Demo privacy note: team PIN checks and student contact access are browser-only. Do not use real student contact details until server-side authentication and access controls are in place.
-          </p>
         </div>
       )}
 

@@ -55,6 +55,7 @@ export default function SupaDirectorView(props) {
         <OperationsManagerView
           registrations={props.registrations}
           opsData={props.opsData}
+          tutors={props.tutors}
           onSignSessionLog={props.onSignSessionLog}
           onToggleFeedbackReviewed={props.onToggleFeedbackReviewed}
         />
@@ -63,6 +64,7 @@ export default function SupaDirectorView(props) {
         <MarketingHeadView
           registrations={props.registrations}
           opsData={props.opsData}
+          tutors={props.tutors}
           onAddMarketingPromoDay={props.onAddMarketingPromoDay}
         />
       )}
@@ -71,6 +73,7 @@ export default function SupaDirectorView(props) {
         <FinancialOfficerView
           registrations={props.registrations}
           opsData={props.opsData}
+          tutors={props.tutors}
           onAllocateBudget={props.onAllocateBudget}
           onAddTransaction={props.onAddTransaction}
           onMarkPayoutPaid={props.onMarkPayoutPaid}
@@ -88,6 +91,7 @@ export default function SupaDirectorView(props) {
           onRetryEnrollment={props.onRetryEnrollment}
           onReplaceSubject={props.onReplaceSubject}
           onToggleScheduleClash={props.onToggleScheduleClash}
+          onSetTutorAssignment={props.onSetTutorAssignment}
         />
       )}
       {scope === 'promo_calendar' && (

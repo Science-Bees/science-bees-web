@@ -87,7 +87,7 @@ export async function requestWithOfflineFallback(path, options, fallback) {
   try {
     return await requestApi(path, options);
   } catch (error) {
-    if (!(error instanceof ApiUnavailableError)) throw error;
+    if (!(error instanceof ApiUnavailableError) || import.meta.env.PROD) throw error;
     return fallback(error);
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import demoOperations from '../../Data/operations.json';
+import { EMPTY_OPERATIONS } from '../data/operationsDefaults';
 import { createUniqueId } from '../services/apiClient';
 import { getOperations, saveOperations } from '../services/operations';
 
@@ -19,11 +19,21 @@ const operationArrays = [
 ];
 
 function normalizeOperations(data) {
-  const normalized = { ...demoOperations, ...data };
+  const source = data && typeof data === 'object' ? data : {};
+  const normalized = { ...EMPTY_OPERATIONS, ...source };
   operationArrays.forEach((key) => {
-    normalized[key] = Array.isArray(data[key]) ? data[key] : [];
+    normalized[key] = Array.isArray(source[key]) ? source[key] : [];
   });
-  normalized.budgets = { ...demoOperations.budgets, ...data.budgets };
+  normalized.budgets = { ...EMPTY_OPERATIONS.budgets, ...source.budgets };
+  const commissionPercent = source.tutorCommissionPercent;
+  const hasCommissionPercent =
+    commissionPercent !== null &&
+    commissionPercent !== undefined &&
+    commissionPercent !== '' &&
+    Number.isFinite(Number(commissionPercent));
+  normalized.tutorCommissionPercent = hasCommissionPercent
+    ? Number(commissionPercent)
+    : EMPTY_OPERATIONS.tutorCommissionPercent;
   return normalized;
 }
 
@@ -40,9 +50,9 @@ function serializableOperations(data) {
 }
 
 export function useOperationsData() {
-  const [opsData, setOpsData] = useState(demoOperations);
+  const [opsData, setOpsData] = useState(EMPTY_OPERATIONS);
   const [persistenceError, setPersistenceError] = useState('');
-  const dataRef = useRef(demoOperations);
+  const dataRef = useRef(EMPTY_OPERATIONS);
   const writeQueue = useRef(Promise.resolve());
   const activeActions = useRef(new Set());
 

@@ -3,11 +3,13 @@ import { AlertTriangle, Download, ExternalLink } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
 import TutorApplicationReview from './TutorApplicationReview';
+import TutorInterviewMeetingLinkManager from './TutorInterviewMeetingLinkManager';
 import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
 import RegistrationEnrollmentPanel from '../RegistrationEnrollmentPanel';
 import CourseGroupManager from '../CourseGroupManager';
 import {
   getTutorApplications,
+  completeTutorInterview,
   scheduleTutorInterview,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
@@ -96,6 +98,22 @@ export default function AcademicHeadView({
     }
   };
 
+  const handleCompleteInterview = async (applicationId) => {
+    setReviewingApplicationId(applicationId);
+    try {
+      const updatedApplication = await completeTutorInterview(applicationId);
+      if (!updatedApplication?.id) {
+        throw new Error('The completed interview was not returned. Refresh applications and try again.');
+      }
+      setSavedApplications((applications) => applications.map((application) =>
+        application.id === updatedApplication.id ? updatedApplication : application
+      ));
+      return updatedApplication;
+    } finally {
+      setReviewingApplicationId('');
+    }
+  };
+
   const filteredResources = opsData.academicResources.filter((r) => r.division === divisionTab);
   const filteredAppsCount = savedApplications.filter((application) => application.division === divisionTab).length;
   const filteredAvailability = opsData.tutorAvailability.filter((slot) => slot.division === divisionTab);
@@ -174,6 +192,9 @@ export default function AcademicHeadView({
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'applications'} onClick={() => setSectionTab('applications')}>
           Tutor Applications ({filteredAppsCount})
         </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'interview-links'} onClick={() => setSectionTab('interview-links')}>
+          Interview meeting rooms
+        </button>
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'assignments'} onClick={() => setSectionTab('assignments')}>
           Tutor assignments
         </button>
@@ -236,21 +257,21 @@ export default function AcademicHeadView({
             {assignmentTutors.length === 0 && (
               <p className="portal-form-error">There are no demo tutor accounts for this division yet.</p>
             )}
-
-            {sectionTab === 'registrations' && (
-              <RegistrationEnrollmentPanel
-                registrations={registrations}
-                onEnroll={onShiftToEnrolled}
-                onRetryEnrollment={onRetryEnrollment}
-                onReplaceSubject={onReplaceSubject}
-              />
-            )}
-
-            {sectionTab === 'offerings' && (
-              <CourseGroupManager tutors={tutors} division={divisionTab} />
-            )}
           </article>
         </div>
+      )}
+
+      {sectionTab === 'registrations' && (
+        <RegistrationEnrollmentPanel
+          registrations={registrations}
+          onEnroll={onShiftToEnrolled}
+          onRetryEnrollment={onRetryEnrollment}
+          onReplaceSubject={onReplaceSubject}
+        />
+      )}
+
+      {sectionTab === 'offerings' && (
+        <CourseGroupManager tutors={tutors} division={divisionTab} />
       )}
 
       {sectionTab === 'timetable' && (
@@ -359,8 +380,11 @@ export default function AcademicHeadView({
           onRefresh={refreshApplications}
           onReview={handleReviewApplication}
           onScheduleInterview={handleScheduleInterview}
+          onCompleteInterview={handleCompleteInterview}
         />
       )}
+
+      {sectionTab === 'interview-links' && <TutorInterviewMeetingLinkManager />}
 
       {sectionTab === 'upcoming' && (
         <div className="portal-card">

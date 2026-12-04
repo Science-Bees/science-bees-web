@@ -42,7 +42,7 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString();
 }
 
-export default function TutorAssessmentInbox() {
+export default function TutorAssessmentInbox({ onReviewed }) {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -123,9 +123,10 @@ export default function TutorAssessmentInbox() {
       });
       setSubmission(result.assignment);
       setReviewNotice(result.emailSent
-        ? 'Assessment reviewed and the applicant was emailed.'
-        : `Assessment review saved, but the result email failed: ${result.emailError}`);
+        ? 'Assessment reviewed. The application is now waiting for your final decision, and the applicant was emailed.'
+        : `Assessment review saved and the application is waiting for your final decision, but the result email failed: ${result.emailError}`);
       await refresh();
+      await onReviewed?.();
     } catch (requestError) {
       setReviewError(requestError.message);
     } finally {

@@ -1,4 +1,4 @@
-import demoOperations from '../../Data/operations.json';
+import { EMPTY_OPERATIONS } from '../data/operationsDefaults';
 import { readLocalJson, requestWithOfflineFallback, writeLocalJson } from './apiClient';
 
 const STORAGE_KEY = 'operations';
@@ -7,7 +7,7 @@ export async function getOperations(signal) {
   const result = await requestWithOfflineFallback(
     '/api/operations',
     { signal },
-    () => ({ data: readLocalJson(STORAGE_KEY, demoOperations), offline: true })
+    () => ({ data: readLocalJson(STORAGE_KEY, EMPTY_OPERATIONS), offline: true })
   );
   return result.data
     ? { ...result.data, offline: true }

@@ -7,6 +7,8 @@ import TutorAssessmentWorkflow from './TutorAssessmentWorkflow';
 const STATUS_FILTERS = [
   { id: 'under-review', label: 'Under Review' },
   { id: 'further-review', label: 'Further Review' },
+  { id: 'interview-scheduled', label: 'Interview Scheduled' },
+  { id: 'waiting-approval', label: 'Waiting Approval' },
   { id: 'reserved', label: 'Reserved' },
   { id: 'approved', label: 'Approved' },
   { id: 'rejected', label: 'Rejected' },
@@ -16,6 +18,8 @@ function getStatusKey(status) {
   const normalized = String(status || '').toLowerCase().replace(/[\s_-]/g, '');
   if (normalized === 'pending' || normalized === 'underreview') return 'under-review';
   if (normalized === 'furtherreview') return 'further-review';
+  if (normalized === 'interviewscheduled') return 'interview-scheduled';
+  if (normalized === 'waitingapproval') return 'waiting-approval';
   if (normalized === 'reserved') return 'reserved';
   if (normalized === 'approved') return 'approved';
   if (normalized === 'rejected') return 'rejected';
@@ -26,6 +30,8 @@ function getStatusLabel(status) {
   const labels = {
     'under-review': 'Under Review',
     'further-review': 'Further Review',
+    'interview-scheduled': 'Interview Scheduled',
+    'waiting-approval': 'Waiting Approval',
     reserved: 'Reserved',
     approved: 'Approved',
     rejected: 'Rejected',
@@ -49,7 +55,14 @@ function formatSubmittedDate(value) {
 function formatInterviewDateTime(value) {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? 'Time unavailable'
+    : date.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
+}
+
+function hasInterviewStarted(application) {
+  const interviewAt = Date.parse(application?.interviewAt || '');
+  return Number.isFinite(interviewAt) && interviewAt <= Date.now();
 }
 
 function escapeCsv(value) {
@@ -66,6 +79,7 @@ export default function TutorApplicationReview({
   onRefresh,
   onReview,
   onScheduleInterview,
+  onCompleteInterview,
 }) {
   const [division, setDivision] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -81,6 +95,11 @@ export default function TutorApplicationReview({
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const selectedApplication = applications.find((application) => application.id === selectedApplicationId);
+
+  const handleAssessmentReviewed = async () => {
+    await onRefresh();
+    setStatusFilter('waiting-approval');
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 300);
@@ -134,7 +153,15 @@ export default function TutorApplicationReview({
     .reduce((counts, application) => {
       counts[getStatusKey(application.status)] += 1;
       return counts;
-    }, { 'under-review': 0, 'further-review': 0, reserved: 0, approved: 0, rejected: 0 }), [applications, division]);
+    }, {
+      'under-review': 0,
+      'further-review': 0,
+      'interview-scheduled': 0,
+      'waiting-approval': 0,
+      reserved: 0,
+      approved: 0,
+      rejected: 0,
+    }), [applications, division]);
 
   const subjectCounts = useMemo(() => {
     const counts = new Map();
@@ -183,6 +210,20 @@ export default function TutorApplicationReview({
       }
     } catch (reviewError) {
       setActionError(reviewError.message || 'The application could not be updated.');
+    }
+  };
+
+  const handleCompleteInterview = async (application) => {
+    setActionError('');
+    try {
+      const updatedApplication = await onCompleteInterview(application.id);
+      if (!updatedApplication?.id) {
+        throw new Error('The completed interview was not returned. Refresh and try again.');
+      }
+      setNotice(`${application.applicantName} · Waiting Approval.`);
+      setSelectedApplicationId('');
+    } catch (completeError) {
+      setActionError(completeError.message || 'The interview could not be marked complete.');
     }
   };
 
@@ -306,7 +347,7 @@ export default function TutorApplicationReview({
       {actionError && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{actionError}</p>}
       {notice && <p className="tutor-review-alert tutor-review-alert--success" role="status">{notice}</p>}
 
-      <TutorAssessmentInbox />
+      <TutorAssessmentInbox onReviewed={handleAssessmentReviewed} />
 
       <div className="tutor-review-kpis" aria-label="Application review summary">
         <article className="tutor-review-kpi">
@@ -416,6 +457,8 @@ export default function TutorApplicationReview({
               {filteredApplications.map((application) => {
                 const status = getStatusKey(application.status);
                 const isReviewing = reviewingApplicationId === application.id;
+                const interviewInFurtherReview = status === 'further-review' && application.reviewPath === 'Interview';
+                const assessmentWaitingApproval = status === 'waiting-approval' && application.reviewPath === 'Assessment';
                 const subjects = application.subjects?.length ? application.subjects : [application.subject].filter(Boolean);
                 return (
                   <tr key={application.id}>
@@ -457,10 +500,18 @@ export default function TutorApplicationReview({
                       <span className={`tutor-review-status-pill tutor-review-status-pill--${status}`}>
                         {getStatusLabel(application.status)}
                       </span>
-                      {status === 'further-review' && application.reviewPath && (
+                      {(status === 'further-review' || status === 'interview-scheduled' || status === 'waiting-approval') && application.reviewPath && (
                         <small className="tutor-review-date">
                           Path: {application.reviewPath}
                           {application.interviewAt ? ` · ${formatInterviewDateTime(application.interviewAt)}` : ''}
+                        </small>
+                      )}
+                      {status === 'interview-scheduled' && application.interviewReminderSentAt && (
+                        <small className="tutor-review-date">Meeting details sent · {formatInterviewDateTime(application.interviewReminderSentAt)}</small>
+                      )}
+                      {status === 'interview-scheduled' && application.interviewReminderError && (
+                        <small className="tutor-review-date" role="status">
+                          Reminder delivery issue: {application.interviewReminderError}
                         </small>
                       )}
                     </td>
@@ -479,7 +530,7 @@ export default function TutorApplicationReview({
                         </div>
                       ) : (
                         <div className="tutor-review-row-actions tutor-review-row-actions--reviewed">
-                          {status === 'further-review' && application.reviewPath === 'Interview' && (
+                          {(status === 'further-review' || status === 'interview-scheduled') && application.reviewPath === 'Interview' && (
                             <button
                               type="button"
                               className="btn btn-purple"
@@ -489,21 +540,49 @@ export default function TutorApplicationReview({
                               {application.interviewAt ? 'Reschedule interview' : 'Schedule interview'}
                             </button>
                           )}
-                          {!application.reviewPath && (
+                          {status === 'interview-scheduled' && (
+                            <button
+                              type="button"
+                              className="btn btn-purple"
+                              disabled={Boolean(reviewingApplicationId) || !hasInterviewStarted(application)}
+                              title={hasInterviewStarted(application) ? undefined : 'Available after the scheduled interview start time.'}
+                              onClick={() => handleCompleteInterview(application)}
+                            >
+                              {isReviewing ? 'Saving…' : 'Mark interview complete'}
+                            </button>
+                          )}
+                          {status === 'waiting-approval' && (
+                            <>
+                              <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Approved')}>
+                                {isReviewing ? 'Saving…' : 'Approve'}
+                              </button>
+                              {!assessmentWaitingApproval && (
+                                <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Reserved')}>
+                                  {isReviewing ? 'Saving…' : 'Reserve'}
+                                </button>
+                              )}
+                              <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Rejected')}>
+                                {isReviewing ? 'Saving…' : assessmentWaitingApproval ? 'Cancel / Reject' : 'Reject'}
+                              </button>
+                            </>
+                          )}
+                          {!application.reviewPath && status !== 'waiting-approval' && (
                             <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Under Review')}>
                               {isReviewing ? 'Saving…' : 'Revert'}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn tutor-review-outline-button"
-                            aria-expanded={editingApplicationId === application.id}
-                            disabled={Boolean(reviewingApplicationId)}
-                            onClick={() => setEditingApplicationId((current) => current === application.id ? '' : application.id)}
-                          >
-                            Change
-                          </button>
-                          {editingApplicationId === application.id && (
+                          {status !== 'interview-scheduled' && status !== 'waiting-approval' && !interviewInFurtherReview && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn tutor-review-outline-button"
+                                aria-expanded={editingApplicationId === application.id}
+                                disabled={Boolean(reviewingApplicationId)}
+                                onClick={() => setEditingApplicationId((current) => current === application.id ? '' : application.id)}
+                              >
+                                Change
+                              </button>
+                              {editingApplicationId === application.id && (
                             <>
                               <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Reserved')}>
                                 {isReviewing ? 'Saving…' : 'Reserve'}
@@ -511,6 +590,8 @@ export default function TutorApplicationReview({
                               <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Rejected')}>
                                 {isReviewing ? 'Saving…' : 'Reject'}
                               </button>
+                            </>
+                          )}
                             </>
                           )}
                         </div>
@@ -588,7 +669,8 @@ export default function TutorApplicationReview({
                     Further Review
                   </button>
                 )}
-                {getStatusKey(selectedApplication.status) === 'further-review' &&
+                {(getStatusKey(selectedApplication.status) === 'further-review' ||
+                  getStatusKey(selectedApplication.status) === 'interview-scheduled') &&
                   selectedApplication.reviewPath === 'Interview' && (
                     <button
                       type="button"
@@ -602,12 +684,39 @@ export default function TutorApplicationReview({
                       {selectedApplication.interviewAt ? 'Reschedule interview' : 'Schedule interview'}
                     </button>
                   )}
-                <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Reserved')}>
-                  {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reserve'}
-                </button>
-                <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Rejected')}>
-                  {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reject'}
-                </button>
+                {getStatusKey(selectedApplication.status) === 'interview-scheduled' && (
+                  <button
+                    type="button"
+                    className="btn btn-purple"
+                    disabled={Boolean(reviewingApplicationId) || !hasInterviewStarted(selectedApplication)}
+                    title={hasInterviewStarted(selectedApplication) ? undefined : 'Available after the scheduled interview start time.'}
+                    onClick={() => handleCompleteInterview(selectedApplication)}
+                  >
+                    Mark interview complete
+                  </button>
+                )}
+                {getStatusKey(selectedApplication.status) === 'waiting-approval' && (
+                  <>
+                    <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Approved')}>Approve</button>
+                    {selectedApplication.reviewPath !== 'Assessment' && (
+                      <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Reserved')}>Reserve</button>
+                    )}
+                    <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Rejected')}>
+                      {selectedApplication.reviewPath === 'Assessment' ? 'Cancel / Reject' : 'Reject'}
+                    </button>
+                  </>
+                )}
+                {!['interview-scheduled', 'waiting-approval'].includes(getStatusKey(selectedApplication.status)) &&
+                  !(getStatusKey(selectedApplication.status) === 'further-review' && selectedApplication.reviewPath === 'Interview') && (
+                  <>
+                    <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Reserved')}>
+                      {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reserve'}
+                    </button>
+                    <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Rejected')}>
+                      {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reject'}
+                    </button>
+                  </>
+                )}
               </div>
             </footer>
           </section>
@@ -620,7 +729,7 @@ export default function TutorApplicationReview({
           onInterview={handleInterviewSchedule}
           onAssigned={onRefresh}
           interviewOnly={
-            getStatusKey(furtherReviewApplication.status) === 'further-review' &&
+            ['further-review', 'interview-scheduled'].includes(getStatusKey(furtherReviewApplication.status)) &&
             furtherReviewApplication.reviewPath === 'Interview'
           }
         />

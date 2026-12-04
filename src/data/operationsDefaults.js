@@ -1,0 +1,21 @@
+export const EMPTY_OPERATIONS = {
+  sessionLogs: [],
+  studentFeedback: [],
+  budgets: {
+    marketing_head: 2500,
+    academic_head: 3000,
+    wellness_welfare: 1500,
+  },
+  financeTransactions: [],
+  staffPayouts: [],
+  tutorCommissionPercent: 85,
+  tutorAvailability: [],
+  tutorPromotions: [],
+  approvedPromoDates: [],
+  marketingPromoDays: [],
+  resourceFiles: [],
+  issueReports: [],
+  academicResources: [],
+  tutorAssignments: [],
+  tutorApplications: [],
+};

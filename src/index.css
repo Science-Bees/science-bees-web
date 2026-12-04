@@ -4470,6 +4470,16 @@ a {
   color: #0369a1;
 }
 
+.tutor-review-status-pill--interview-scheduled {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.tutor-review-status-pill--waiting-approval {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .tutor-review-status-pill--reserved {
   background: #f0e8fc;
   color: #7c3aed;
@@ -4483,6 +4493,118 @@ a {
 .tutor-review-status-pill--rejected {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.tutor-interview-link-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(260px, 1.4fr) auto;
+  align-items: end;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.tutor-interview-link-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--portal-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.tutor-interview-link-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--portal-ink);
+  font: inherit;
+}
+
+.tutor-interview-link-heading,
+.tutor-interview-link-summary,
+.tutor-interview-link-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.tutor-interview-link-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.tutor-interview-link-card {
+  padding: 0.85rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 5px;
+}
+
+.tutor-interview-link-summary h4 {
+  margin: 0;
+  color: var(--portal-ink);
+}
+
+.tutor-interview-link-summary a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.tutor-interview-link-status {
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.tutor-interview-link-status.is-in-use {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tutor-interview-reservations {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--portal-border);
+  list-style: none;
+}
+
+.tutor-interview-reservations li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--portal-muted);
+  font-size: 0.82rem;
+}
+
+.portal-form-success {
+  margin: 0.75rem 0 0;
+  color: #047857;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .tutor-interview-link-form {
+    grid-template-columns: 1fr;
+  }
+
+  .tutor-interview-link-heading,
+  .tutor-interview-link-summary,
+  .tutor-interview-reservations li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .tutor-review-row-actions {

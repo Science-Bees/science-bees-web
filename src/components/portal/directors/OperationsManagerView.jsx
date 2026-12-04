@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, Mail, FileSignature } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
+import { ApiUnavailableError, requestApi } from '../../../services/apiClient';
 
 export default function OperationsManagerView({
   registrations,
@@ -10,9 +11,12 @@ export default function OperationsManagerView({
   onToggleFeedbackReviewed,
 }) {
   const [tab, setTab] = useState('loggers');
+  const [recipientName, setRecipientName] = useState('');
   const [parentEmail, setParentEmail] = useState('');
   const [emailSubject, setEmailSubject] = useState('Science Bees — Monthly Payment & Enrollment Follow-Up');
   const [emailBody, setEmailBody] = useState('Dear Parent/Guardian,\n\nPlease find your monthly Science Bees statement and payment instructions attached...');
+  const [sendingParentEmail, setSendingParentEmail] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState(null);
 
   const activeTutors = tutors;
   const unsignedSessionLogs = opsData.sessionLogs.filter((log) => !log.signedByOps).length;
@@ -35,9 +39,35 @@ export default function OperationsManagerView({
     ],
   };
 
-  const sendParentMailto = (e) => {
+  const sendParentEmail = async (e) => {
     e.preventDefault();
-    window.location.href = `mailto:${encodeURIComponent(parentEmail)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+    setSendingParentEmail(true);
+    setEmailFeedback(null);
+    try {
+      await requestApi('/api/operations/send-parent-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: parentEmail.trim(),
+          recipientName: recipientName.trim(),
+          subject: emailSubject.trim(),
+          body: emailBody,
+        }),
+      });
+      setEmailFeedback({ type: 'success', message: 'Email sent to the parent or guardian.' });
+    } catch (error) {
+      if (error instanceof ApiUnavailableError) {
+        window.location.href = `mailto:${encodeURIComponent(parentEmail.trim())}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+        setEmailFeedback({
+          type: 'warning',
+          message: 'The email service is unavailable. Your email app was opened; send the draft there to complete delivery.',
+        });
+      } else {
+        setEmailFeedback({ type: 'error', message: error.message || 'The parent email could not be sent.' });
+      }
+    } finally {
+      setSendingParentEmail(false);
+    }
   };
 
   return (
@@ -175,21 +205,43 @@ export default function OperationsManagerView({
       )}
 
       {tab === 'parent_email' && (
-        <form onSubmit={sendParentMailto} className="portal-card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '640px' }}>
+        <form onSubmit={sendParentEmail} className="portal-card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '640px' }}>
           <h3 className="portal-section-title" style={{ fontSize: '1.15rem', marginBottom: 0 }}>Email Parent / Guardian</h3>
           <label className="form-field">
+            <span>Parent / Guardian name</span>
+            <input
+              type="text"
+              required
+              maxLength={200}
+              className="form-control"
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="Parent or guardian"
+            />
+          </label>
+          <label className="form-field">
             <span>Parent / Student Invoice Email</span>
-            <input type="email" required className="form-control" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} placeholder="parent@example.com" />
+            <input type="email" required maxLength={320} className="form-control" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} placeholder="parent@example.com" />
           </label>
           <label className="form-field">
             <span>Subject</span>
-            <input type="text" required className="form-control" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+            <input type="text" required maxLength={250} className="form-control" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
           </label>
           <label className="form-field">
             <span>Message</span>
-            <textarea rows="4" required className="form-control" value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+            <textarea rows="4" required maxLength={10000} className="form-control" value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
           </label>
-          <button type="submit" className="btn btn-purple"><Mail size={16} /> Open &amp; Send Email</button>
+          {emailFeedback && (
+            <p
+              className={emailFeedback.type === 'error' ? 'portal-form-error' : 'portal-form-message'}
+              role={emailFeedback.type === 'error' ? 'alert' : 'status'}
+            >
+              {emailFeedback.message}
+            </p>
+          )}
+          <button type="submit" className="btn btn-purple" disabled={sendingParentEmail}>
+            <Mail size={16} /> {sendingParentEmail ? 'Sending…' : 'Send Email'}
+          </button>
         </form>
       )}
 
