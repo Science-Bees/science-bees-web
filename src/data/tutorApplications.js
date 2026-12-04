@@ -12,11 +12,19 @@ export function submitTutorApplication(application) {
   });
 }
 
-export function updateTutorApplicationStatus(id, status) {
+export function updateTutorApplicationStatus(id, status, reviewPath) {
   return requestApi(`/api/tutor-applications/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, reviewPath }),
+  });
+}
+
+export function scheduleTutorInterview(id, interviewAt) {
+  return requestApi(`/api/tutor-applications/${encodeURIComponent(id)}/interview`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ interviewAt }),
   });
 }
 

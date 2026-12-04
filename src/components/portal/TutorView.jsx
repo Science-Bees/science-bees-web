@@ -21,7 +21,6 @@ import {
 
 const SESSION_LIMIT_PER_MONTH = 8;
 const MAX_PDF_SIZE = 10 * 1024 * 1024;
-const OPERATIONS_EMAIL = 'ops@sciencebees.co.za';
 
 function getPayoutPeriod(payout) {
   if (payout.period) return payout.period;
@@ -31,6 +30,7 @@ function getPayoutPeriod(payout) {
 
 export default function TutorView({
   currentUser,
+  companyProfile,
   registrations,
   opsData,
   onToggleTutorConfirm,
@@ -292,7 +292,7 @@ export default function TutorView({
   };
 
   const issueMailto = savedIssue
-    ? `mailto:${OPERATIONS_EMAIL}?subject=${encodeURIComponent(`Tutor issue: ${savedIssue.title}`)}&body=${encodeURIComponent(
+    ? `mailto:${companyProfile?.operationsEmail || ''}?subject=${encodeURIComponent(`Tutor issue: ${savedIssue.title}`)}&body=${encodeURIComponent(
         `Tutor: ${savedIssue.tutorName}\nSubject: ${savedIssue.subject} (${savedIssue.division})\n\n${savedIssue.details}`
       )}`
     : '';
@@ -615,7 +615,7 @@ export default function TutorView({
             <article className="portal-card">
               <h3 className="portal-section-title">Contact Science Bees</h3>
               <p className="portal-muted">Open an email draft to report a general tutor or platform concern.</p>
-              <a className="btn portal-quiet-button" href={`mailto:${OPERATIONS_EMAIL}?subject=${encodeURIComponent('Science Bees tutor support')}`}>
+              <a className="btn portal-quiet-button" href={`mailto:${companyProfile?.operationsEmail || ''}?subject=${encodeURIComponent('Science Bees tutor support')}`}>
                 <Mail size={16} /> Email Operations
               </a>
             </article>

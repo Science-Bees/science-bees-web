@@ -2,7 +2,10 @@ import { useCallback, useRef, useState } from 'react';
 import { INITIAL_REGISTRATIONS } from '../data/mockStudents';
 import {
   createRegistration,
+  enrollRegistration,
   getRegistrationPage,
+  replaceRegistrationSubject,
+  retryRegistrationEnrollment,
   updateRegistration,
 } from '../services/registrations';
 
@@ -52,7 +55,9 @@ export function useRegistrations() {
 
   const addRegistration = useCallback(async (formData) => {
     const registration = await createRegistration(formData);
-    replaceRegistrations([registration, ...registrationsRef.current.filter((item) => item.id !== registration.id)]);
+    const registrationRecord = { ...registration };
+    delete registrationRecord.invoicePdf;
+    replaceRegistrations([registrationRecord, ...registrationsRef.current.filter((item) => item.id !== registration.id)]);
     return registration;
   }, [replaceRegistrations]);
 
@@ -75,16 +80,34 @@ export function useRegistrations() {
     }
   }, [replaceRegistrations]);
 
-  const markAlertRead = useCallback((id) => updateOne(id, { directorRead: true }), [updateOne]);
+  const applyEnrollmentResult = useCallback((result) => {
+    if (result?.registration) {
+      replaceRegistrations(registrationsRef.current.map((record) =>
+        record.id === result.registration.id ? { ...record, ...result.registration } : record
+      ));
+    }
+    return result;
+  }, [replaceRegistrations]);
 
-  const markAllAlertsRead = useCallback(async () => {
-    const unreadIds = registrationsRef.current
-      .filter((record) => !record.directorRead)
-      .map((record) => record.id);
-    await Promise.all(unreadIds.map((id) => updateOne(id, { directorRead: true })));
-  }, [updateOne]);
+  const shiftToEnrolled = useCallback(async (id) => {
+    const result = await enrollRegistration(id);
+    return applyEnrollmentResult(result);
+  }, [applyEnrollmentResult]);
 
-  const shiftToEnrolled = useCallback((id) => updateOne(id, { status: 'Enrolled' }), [updateOne]);
+  const retryEnrollment = useCallback(async (id) => {
+    const result = await retryRegistrationEnrollment(id);
+    return applyEnrollmentResult(result);
+  }, [applyEnrollmentResult]);
+
+  const replaceSubject = useCallback(async (id, currentSubject, replacementSubject) => {
+    const result = await replaceRegistrationSubject(id, currentSubject, replacementSubject);
+    if (result?.registration) {
+      replaceRegistrations(registrationsRef.current.map((record) =>
+        record.id === result.registration.id ? { ...record, ...result.registration } : record
+      ));
+    }
+    return result;
+  }, [replaceRegistrations]);
 
   const toggleTutorConfirm = useCallback((id) => {
     const record = registrationsRef.current.find((item) => item.id === id);
@@ -102,7 +125,7 @@ export function useRegistrations() {
     loadMoreRegistrations,
     shiftToEnrolled,
     toggleTutorConfirm,
-    markAllAlertsRead,
-    markAlertRead,
+    retryEnrollment,
+    replaceSubject,
   };
 }

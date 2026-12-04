@@ -2,6 +2,7 @@ import { INITIAL_REGISTRATIONS } from '../data/mockStudents';
 import {
   readLocalJson,
   requestApi,
+  requestApiBlob,
   requestWithOfflineFallback,
   writeLocalJson,
 } from './apiClient';
@@ -67,10 +68,19 @@ export async function createRegistration(payload) {
       body: JSON.stringify(payload),
     }
   );
+  const invoicePdf = typeof result.invoicePdf === 'string' && result.invoicePdf.length > 0
+    ? new Blob([
+        Uint8Array.from(
+          window.atob(result.invoicePdf),
+          (character) => character.charCodeAt(0),
+        ),
+      ], { type: 'application/pdf' })
+    : null;
   return {
     ...result.registration,
     emailSent: result.emailSent,
     emailError: result.emailError,
+    invoicePdf,
   };
 }
 
@@ -91,5 +101,60 @@ export async function updateRegistration(id, update) {
     }
   );
   return registration;
+}
+
+export async function enrollRegistration(id) {
+  return requestApi(`/api/registrations/${encodeURIComponent(id)}/enroll`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmedPayment: true }),
+  });
+}
+
+export async function retryRegistrationEnrollment(id) {
+  return requestApi(`/api/registrations/${encodeURIComponent(id)}/retry-enrollment`, {
+    method: 'POST',
+  });
+}
+
+export async function replaceRegistrationSubject(id, currentSubject, replacementSubject) {
+  return requestApi(`/api/registrations/${encodeURIComponent(id)}/replace-subject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentSubject, replacementSubject }),
+  });
+}
+
+export function getRegistrationDocument(id, documentType = 'invoice') {
+  return requestApiBlob(
+    `/api/registrations/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentType)}`
+  );
+}
+
+export async function getAvailableCourseOptions(division, gradeOrYear, signal) {
+  const params = new URLSearchParams({ division });
+  if (gradeOrYear) params.set('gradeOrYear', gradeOrYear);
+  const options = await requestApi(
+    `/api/course-offerings/available?${params.toString()}`,
+    { signal }
+  );
+  if (!Array.isArray(options) || options.some((option) => !Array.isArray(option?.groups))) {
+    throw new Error(
+      'The API returned an invalid course-offering response. Refresh and try again; if the problem persists, contact Science Bees Admin.'
+    );
+  }
+  return options;
+}
+
+export async function getTutorGroups(signal) {
+  return requestApi('/api/course-offerings/manage', { signal });
+}
+
+export async function saveTutorGroups(groups) {
+  return requestApi('/api/course-offerings/manage', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ groups }),
+  });
 }
 

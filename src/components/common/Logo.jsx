@@ -13,13 +13,13 @@ const LOGO_MAP = {
   },
 };
 
-export default function Logo({ variant = 'official', size = 48, className = '' }) {
+export default function Logo({ variant = 'official', size = 48, className = '', src, alt }) {
   const logo = LOGO_MAP[variant] || LOGO_MAP.official;
 
   return (
     <img
-      src={logo.src}
-      alt={logo.alt}
+      src={src || logo.src}
+      alt={alt || logo.alt}
       style={{ height: `${size}px`, width: 'auto' }}
       className={className}
     />

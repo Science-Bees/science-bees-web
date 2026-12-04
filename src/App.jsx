@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowUpRight, LockKeyhole, MessageCircle } from 'lucide-react';
 import { useRegistrations } from './hooks/useRegistrations';
 import { usePricing } from './hooks/usePricing';
-import { ADMIN_WHATSAPP } from './data/subjects';
+import { getCompanyProfile } from './services/companyProfile';
 import Navbar from './components/common/Navbar';
 import Logo from './components/common/Logo';
 import Hero from './components/public/Hero';
@@ -13,6 +13,7 @@ import FAQs from './components/public/FAQs';
 import RegisterForm from './components/public/RegisterForm';
 const PortalLayout = lazy(() => import('./components/portal/PortalLayout'));
 const TutorApplicationPage = lazy(() => import('./components/application/TutorApplicationPage'));
+const TutorAssessmentPage = lazy(() => import('./components/application/TutorAssessmentPage'));
 
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
@@ -20,13 +21,15 @@ function getPathname() {
 
 export default function App() {
   const [pathname, setPathname] = useState(getPathname);
+  const [companyProfile, setCompanyProfile] = useState(null);
+  const [companyProfileError, setCompanyProfileError] = useState('');
   const {
     registrations,
     addRegistration,
     shiftToEnrolled,
+    retryEnrollment,
+    replaceSubject,
     toggleTutorConfirm,
-    markAlertRead,
-    markAllAlertsRead,
     loadRegistrations,
     loadMoreRegistrations,
     hasMoreRegistrations,
@@ -41,6 +44,16 @@ export default function App() {
     const handlePopState = () => setPathname(getPathname());
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getCompanyProfile(controller.signal)
+      .then(setCompanyProfile)
+      .catch((error) => {
+        if (!controller.signal.aborted) setCompanyProfileError(error.message);
+      });
+    return () => controller.abort();
   }, []);
 
   const navigateTo = (path) => {
@@ -65,10 +78,11 @@ export default function App() {
           loadingMoreRegistrations={loadingMoreRegistrations}
           registrationError={registrationError}
           onShiftToEnrolled={shiftToEnrolled}
+          onRetryEnrollment={retryEnrollment}
+          onReplaceSubject={replaceSubject}
           onToggleTutorConfirm={toggleTutorConfirm}
-          onMarkAlertRead={markAlertRead}
-          onMarkAllAlertsRead={markAllAlertsRead}
           pricing={pricing}
+          companyProfile={companyProfile}
           onUpdatePricing={updatePricing}
           onToggleDiscount={toggleDiscount}
           onClose={() => navigateTo('/')}
@@ -81,6 +95,14 @@ export default function App() {
     return (
       <Suspense fallback={<div className="application-page" role="status">Loading application form…</div>}>
         <TutorApplicationPage onBack={() => navigateTo('/')} />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/tutor-assessment') {
+    return (
+      <Suspense fallback={<div className="candidate-assessment-shell" role="status">Loading assessment…</div>}>
+        <TutorAssessmentPage token={new URLSearchParams(window.location.search).get('token') || ''} />
       </Suspense>
     );
   }
@@ -103,7 +125,12 @@ export default function App() {
         </p>
       )}
       {pricingError && <p className="portal-form-error" role="alert">{pricingError}</p>}
-      <Navbar onOpenPortal={() => navigateTo('/team')} />
+      {companyProfileError && (
+        <p className="portal-form-error" role="alert">
+          Company contact details could not be loaded: {companyProfileError}
+        </p>
+      )}
+      <Navbar companyProfile={companyProfile} onOpenPortal={() => navigateTo('/team')} />
       <main>
         <Hero pricing={pricing} />
         <section className="credibility-strip" aria-label="Science Bees at a glance">
@@ -134,7 +161,7 @@ export default function App() {
         />
         <HowItWorks />
         <AboutHive />
-        <FAQs pricing={pricing} />
+        <FAQs pricing={pricing} companyProfile={companyProfile} />
         <RegisterForm
           division={division}
           setDivision={setDivision}
@@ -143,6 +170,7 @@ export default function App() {
           pricing={pricing}
           calculateTotal={calculateTotal}
           onRegister={addRegistration}
+          companyProfile={companyProfile}
         />
       </main>
 
@@ -150,50 +178,48 @@ export default function App() {
         <div className="container site-footer-inner">
           <div className="site-footer-brand-block">
             <a href="#top" className="site-footer-brand">
-              <span className="site-footer-logo"><Logo variant="official" size={34} /></span>
+              <span className="site-footer-logo">
+                <Logo
+                  variant="official"
+                  size={34}
+                  src={companyProfile?.logoDataUrl}
+                  alt={companyProfile?.companyName ? `${companyProfile.companyName} logo` : undefined}
+                />
+              </span>
               <span>
-                <strong>Science Bees</strong>
-                <small>Smart study. Sweet results.</small>
+                <strong>{companyProfile?.companyName || 'Science Bees'}</strong>
+                <small>{companyProfile?.tagline}</small>
               </span>
             </a>
             <p>Subject-focused tutoring for Grade 10–12 learners and first-year university students.</p>
-            <a
-              href={`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent('Hi Science Bees, I would like to ask about tutoring.')}`}
-              className="footer-contact-link"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MessageCircle size={16} /> WhatsApp the team · +27 61 370 3836 <ArrowUpRight size={14} />
-            </a>
-            <div className="footer-socials">
-              <span className="footer-socials-label">Follow Science Bees</span>
-              <nav className="footer-social-links" aria-label="Science Bees social media">
-                <a
-                  href="https://www.tiktok.com/@sciencebeestuts"
-                  className="footer-social-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  TikTok · @sciencebeestuts <ArrowUpRight size={13} />
-                </a>
-                <a
-                  href="https://www.instagram.com/sciencebeestuts/"
-                  className="footer-social-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Instagram · @sciencebeestuts <ArrowUpRight size={13} />
-                </a>
-                <a
-                  href="https://www.facebook.com/profile.php?id=61584868630589"
-                  className="footer-social-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Facebook · Science Bees Tuts <ArrowUpRight size={13} />
-                </a>
-              </nav>
-            </div>
+            {companyProfile?.adminWhatsapp && (
+              <a
+                href={`https://wa.me/${companyProfile.adminWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${companyProfile.companyName}, I would like to ask about tutoring.`)}`}
+                className="footer-contact-link"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle size={16} /> WhatsApp the team · {companyProfile.adminWhatsapp} <ArrowUpRight size={14} />
+              </a>
+            )}
+            {companyProfile?.socialLinks?.length > 0 && (
+              <div className="footer-socials">
+                <span className="footer-socials-label">Follow {companyProfile.companyName}</span>
+                <nav className="footer-social-links" aria-label={`${companyProfile.companyName} social media`}>
+                  {companyProfile.socialLinks.map((link) => (
+                    <a
+                      key={link.name}
+                      href={link.url}
+                      className="footer-social-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {link.name} <ArrowUpRight size={13} />
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )}
           </div>
           <div className="site-footer-navigation">
             <nav className="site-footer-nav" aria-label="Explore Science Bees">

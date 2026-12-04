@@ -1,12 +1,11 @@
 import { ArrowUpRight, CircleHelp } from 'lucide-react';
 import {
-  ADMIN_WHATSAPP,
   DEFAULT_PRICING,
   HS_EXTRA_SUBJECT_PRICE,
   HS_PROMOTION_PRICES,
 } from '../../data/subjects';
 
-export default function FAQs({ pricing }) {
+export default function FAQs({ pricing, companyProfile }) {
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
   const hsTwoSubjectPromotionPrice = Math.min(
     Number(pricing.hs2Subjects),
@@ -26,14 +25,16 @@ export default function FAQs({ pricing }) {
           <p>
             Still unsure whether the programme fits? Ask the team before sending a registration request.
           </p>
-          <a
-            href={`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent('Hi Science Bees, I have a question about tutoring.')}`}
-            className="faq-contact-link"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Ask on WhatsApp <ArrowUpRight size={15} />
-          </a>
+          {companyProfile?.adminWhatsapp && (
+            <a
+              href={`https://wa.me/${companyProfile.adminWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${companyProfile.companyName}, I have a question about tutoring.`)}`}
+              className="faq-contact-link"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Ask on WhatsApp <ArrowUpRight size={15} />
+            </a>
+          )}
         </header>
 
         <div className="faq-list">

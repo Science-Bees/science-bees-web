@@ -5,6 +5,7 @@ import MarketingHeadView from './MarketingHeadView';
 import WellnessWelfareView from './WellnessWelfareView';
 import FinancialOfficerView from './FinancialOfficerView';
 import AcademicHeadView from './AcademicHeadView';
+import CompanyProfileSettings from './CompanyProfileSettings';
 
 export default function SupaDirectorView(props) {
   const [scope, setScope] = useState('master');
@@ -43,9 +44,13 @@ export default function SupaDirectorView(props) {
         <button type="button" className="btn portal-tab" aria-pressed={scope === 'promo_calendar'} onClick={() => setScope('promo_calendar')}>
           Promo calendar dates
         </button>
+        <button type="button" className="btn portal-tab" aria-pressed={scope === 'company'} onClick={() => setScope('company')}>
+          Company profile
+        </button>
       </div>
 
       {scope === 'master' && <DirectorView {...props} />}
+      {scope === 'company' && <CompanyProfileSettings />}
       {scope === 'ops' && (
         <OperationsManagerView
           registrations={props.registrations}
@@ -77,6 +82,11 @@ export default function SupaDirectorView(props) {
       {scope === 'academics' && (
         <AcademicHeadView
           opsData={props.opsData}
+          tutors={props.tutors}
+          registrations={props.registrations}
+          onShiftToEnrolled={props.onShiftToEnrolled}
+          onRetryEnrollment={props.onRetryEnrollment}
+          onReplaceSubject={props.onReplaceSubject}
           onToggleScheduleClash={props.onToggleScheduleClash}
         />
       )}

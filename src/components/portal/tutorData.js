@@ -5,6 +5,9 @@ export const TUTOR_TIME_SLOTS = Array.from({ length: 28 }, (_, index) => {
 });
 
 export function registrationMatchesTutor(registration, tutor) {
+  if (registration.enrollmentAssignments?.length) {
+    return registration.enrollmentAssignments.some((assignment) => assignment.tutorId === tutor.id);
+  }
   return registration.division === tutor.division &&
     registration.subjects?.some((subject) =>
       typeof subject === 'string' &&
@@ -34,7 +37,9 @@ export function getTutorRoster(registrations, tutor, tutorAssignments = []) {
     (registration) =>
       registration.status === 'Enrolled' &&
       registrationMatchesTutor(registration, tutor) &&
-      (!hasSubjectAssignments || registrationMatchesAssignedLevel(registration, assignedLevels))
+      (registration.enrollmentAssignments?.length > 0 ||
+        !hasSubjectAssignments ||
+        registrationMatchesAssignedLevel(registration, assignedLevels))
   );
 }
 
@@ -44,7 +49,12 @@ export function getTutorMonthlyShare(registrations, tutor, commissionPercent, tu
     const subjectCount = student.subjects?.length ?? 0;
     const monthlyTotal = Number(student.totalAmount);
     if (subjectCount === 0 || !Number.isFinite(monthlyTotal)) return total;
-    return total + (monthlyTotal / subjectCount) * commissionRate;
+    const assignedSubjectCount = student.enrollmentAssignments?.length
+      ? student.enrollmentAssignments.filter((assignment) => assignment.tutorId === tutor.id).length
+      : Math.max(1, student.subjects.filter((subject) =>
+        subject === tutor.subject || subject.startsWith(`${tutor.subject} `)
+      ).length);
+    return total + (monthlyTotal / subjectCount) * assignedSubjectCount * commissionRate;
   }, 0);
 }
 

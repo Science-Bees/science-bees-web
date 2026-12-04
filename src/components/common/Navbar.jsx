@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LockKeyhole, Menu, X } from 'lucide-react';
 import Logo from './Logo';
 
-export default function Navbar({ onOpenPortal }) {
+export default function Navbar({ onOpenPortal, companyProfile }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -10,8 +10,13 @@ export default function Navbar({ onOpenPortal }) {
     <header className="site-header">
       <div className="container site-header-inner">
         <a href="#top" className="site-brand">
-          <Logo variant="official" size={44} />
-          <span>Science Bees</span>
+          <Logo
+            variant="official"
+            size={44}
+            src={companyProfile?.logoDataUrl}
+            alt={companyProfile?.companyName ? `${companyProfile.companyName} logo` : undefined}
+          />
+          <span>{companyProfile?.companyName || 'Science Bees'}</span>
         </a>
 
         <nav className="nav-links-desktop" aria-label="Main navigation">

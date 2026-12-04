@@ -1,16 +1,89 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, MessageCircle, Printer } from 'lucide-react';
 import {
   DEFAULT_PRICING,
-  SUBJECTS,
   HS_GRADES,
   HS_FREQUENCIES,
   HS_GOALS,
-  HS_AVAILABILITY,
-  ADMIN_WHATSAPP,
   HS_EXTRA_SUBJECT_PRICE,
   HS_PROMOTION_PRICES,
 } from '../../data/subjects';
+import { getAvailableCourseOptions } from '../../services/registrations';
+
+const EMPTY_COURSE_OPTIONS = [];
+
+function schedulesOverlap(first, second) {
+  return first.some((left) => second.some((right) => {
+    if (left.day.toLowerCase() !== right.day.toLowerCase()) return false;
+    const toMinutes = (time) => {
+      const [hours, minutes] = time.split(':').map(Number);
+      return hours * 60 + minutes;
+    };
+    return toMinutes(left.startTime) < toMinutes(right.endTime) &&
+      toMinutes(right.startTime) < toMinutes(left.endTime);
+  }));
+}
+
+function SelectedGroupPicker({
+  selectedSubjects,
+  optionsForLevel,
+  selectedGroupIds,
+  onSelectGroup,
+  groupConflictsWithAnotherSelection,
+  selectedGroupsOverlap,
+}) {
+  if (selectedSubjects.length === 0) return null;
+
+  return (
+    <fieldset className="registration-group-selection">
+      <legend>Choose one class group for each selected subject/module</legend>
+      <p className="portal-muted">
+        Each group keeps the same tutor and recurring class times. Your request cannot be submitted until a group is selected for every subject.
+      </p>
+      {selectedSubjects.map((subject) => {
+        const option = optionsForLevel.find((item) => item.subject === subject);
+        return (
+          <div key={subject} className="registration-subject-groups">
+            <h4>{subject}</h4>
+            {(option?.groups || []).map((group) => (
+              <label
+                key={group.id}
+                className={`registration-group-option${selectedGroupIds[subject] === group.id ? ' is-selected' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name={`group-${subject}`}
+                  value={group.id}
+                  checked={selectedGroupIds[subject] === group.id}
+                  disabled={
+                    selectedGroupIds[subject] !== group.id &&
+                    groupConflictsWithAnotherSelection(subject, group)
+                  }
+                  onChange={() => onSelectGroup(subject, group.id)}
+                />
+                <span>
+                  <strong>{group.isDemo ? 'DEMO · ' : ''}Group {group.tier}</strong>
+                  {' · '}{group.tutorName} · {group.remainingCapacity} place{group.remainingCapacity === 1 ? '' : 's'} left
+                  <span className="registration-group-schedule">
+                    {group.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(' · ')}
+                  </span>
+                </span>
+              </label>
+            ))}
+            {(option?.groups || []).length === 0 && (
+              <p className="portal-form-error">No available groups remain for this subject. Remove it or refresh the offerings.</p>
+            )}
+          </div>
+        );
+      })}
+      {selectedGroupsOverlap && (
+        <p className="portal-form-error" role="alert">
+          Selected class groups overlap. Choose groups with non-conflicting times.
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
 export default function RegisterForm({
   division,
@@ -18,6 +91,7 @@ export default function RegisterForm({
   selectedSubjects,
   setSelectedSubjects,
   pricing,
+  companyProfile,
   calculateTotal,
   onRegister,
 }) {
@@ -35,30 +109,120 @@ export default function RegisterForm({
   const [currentLevel, setCurrentLevel] = useState('4');
   const [schoolName, setSchoolName] = useState('');
   const [primaryGoal, setPrimaryGoal] = useState(HS_GOALS[1]);
-  const [availability, setAvailability] = useState([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState({});
   const [guarantorName, setGuarantorName] = useState('');
   const [guarantorEmail, setGuarantorEmail] = useState('');
 
   // University Specific Fields
-  const [moduleCode, setModuleCode] = useState('');
+  const [universityLevel, setUniversityLevel] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(false);
+  const [courseOptionsResult, setCourseOptionsResult] = useState({ key: '', options: [], error: '' });
 
   const [confirmedInvoice, setConfirmedInvoice] = useState(null);
+  const [invoicePrintError, setInvoicePrintError] = useState('');
+
+  const handlePrintInvoice = () => {
+    if (!confirmedInvoice?.invoicePdf) {
+      setInvoicePrintError('The invoice PDF is unavailable. Please contact Science Bees Admin.');
+      return;
+    }
+
+    const invoiceUrl = URL.createObjectURL(confirmedInvoice.invoicePdf);
+    const printWindow = window.open(invoiceUrl, '_blank');
+    if (!printWindow) {
+      URL.revokeObjectURL(invoiceUrl);
+      setInvoicePrintError('Allow pop-ups to open and print your invoice.');
+      return;
+    }
+
+    setInvoicePrintError('');
+    printWindow.addEventListener('load', () => {
+      printWindow.focus();
+      printWindow.print();
+    }, { once: true });
+    window.setTimeout(() => URL.revokeObjectURL(invoiceUrl), 60_000);
+  };
 
   const handleDivisionChange = (newDiv) => {
     setDivision(newDiv);
     setSelectedSubjects([]);
+    setSelectedGroupIds({});
   };
 
-  const toggleItem = (setList, item) => {
-    setList((currentList) =>
-      currentList.includes(item)
-        ? currentList.filter((currentItem) => currentItem !== item)
-        : [...currentList, item],
-    );
+  const handleSubjectToggle = (subject) => {
+    const removing = selectedSubjects.includes(subject);
+    setSelectedSubjects((current) => removing
+      ? current.filter((item) => item !== subject)
+      : [...current, subject]);
+    setSelectedGroupIds((current) => {
+      if (!removing) return current;
+      return Object.fromEntries(Object.entries(current).filter(([key]) => key !== subject));
+    });
+  };
+
+  const handleGroupSelect = (subject, groupId) => {
+    setSelectedGroupIds((current) => ({ ...current, [subject]: groupId }));
   };
 
   const billing = calculateTotal(division, selectedSubjects.length);
+  const optionsKey = `${division}:${division === 'HS' ? grade : ''}`;
+  const courseOptionsLoading = courseOptionsResult.key !== optionsKey;
+  const courseOptions = courseOptionsResult.key === optionsKey
+    ? courseOptionsResult.options
+    : EMPTY_COURSE_OPTIONS;
+  const courseOptionsError = courseOptionsResult.key === optionsKey ? courseOptionsResult.error : '';
+  const availableLevels = useMemo(
+    () => [...new Set(courseOptions.map((option) => option.gradeOrYear))].sort(),
+    [courseOptions],
+  );
+  const selectedLevel = division === 'HS'
+    ? grade
+    : availableLevels.includes(universityLevel) ? universityLevel : availableLevels[0] || '';
+  const optionsForLevel = useMemo(
+    () => courseOptions.filter((option) => option.gradeOrYear === selectedLevel),
+    [courseOptions, selectedLevel],
+  );
+  const chosenGroups = selectedSubjects
+    .map((subject) => ({
+      subject,
+      group: optionsForLevel
+        .find((option) => option.subject === subject)
+        ?.groups.find((group) => group.id === selectedGroupIds[subject]),
+    }))
+    .filter((choice) => choice.group);
+  const selectedGroupsOverlap = chosenGroups.some((choice, index) =>
+    chosenGroups.slice(index + 1).some((other) =>
+      schedulesOverlap(choice.group.schedule, other.group.schedule)
+    )
+  );
+  const eligibleSubjects = useMemo(
+    () => new Set(optionsForLevel.map((option) => option.subject)),
+    [optionsForLevel],
+  );
+  const allGroupsSelected = selectedSubjects.length > 0 && selectedSubjects.every((subject) =>
+    optionsForLevel
+      .find((option) => option.subject === subject)
+      ?.groups.some((group) => group.id === selectedGroupIds[subject])
+  ) && !selectedGroupsOverlap;
+
+  const groupConflictsWithAnotherSelection = (subject, group) =>
+    chosenGroups.some((choice) =>
+      choice.subject !== subject && schedulesOverlap(group.schedule, choice.group.schedule)
+    );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const key = `${division}:${division === 'HS' ? grade : ''}`;
+    getAvailableCourseOptions(division, division === 'HS' ? grade : '', controller.signal)
+      .then((options) => setCourseOptionsResult({ key, options, error: '' }))
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setCourseOptionsResult({ key, options: [], error: error.message });
+        }
+      })
+    return () => controller.abort();
+  }, [division, grade]);
+
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
   const promotionAppliesToDivision =
     pricing.discountActive && discountDivision === division;
@@ -70,8 +234,20 @@ export default function RegisterForm({
       setSubmitError('Please select at least one subject/module.');
       return;
     }
-    if (division === 'HS' && availability.length === 0) {
-      setSubmitError('Please select at least one general availability slot.');
+    if (courseOptionsLoading || courseOptionsError) {
+      setSubmitError('Active subjects could not be verified. Please wait for the offering list to load or try again.');
+      return;
+    }
+    if (selectedSubjects.some((subject) => !eligibleSubjects.has(subject))) {
+      setSubmitError('One of your selected subjects is no longer available. Review your selections.');
+      return;
+    }
+    if (!allGroupsSelected) {
+      setSubmitError('Choose one available group per subject/module and avoid overlapping class times.');
+      return;
+    }
+    if (!companyProfile?.adminWhatsapp) {
+      setSubmitError('Company contact details are unavailable. Please refresh the page and try again.');
       return;
     }
     if (division === 'UNI' && !agreedTerms) {
@@ -81,33 +257,23 @@ export default function RegisterForm({
     setSubmitError('');
     setIsSubmitting(true);
 
-    const payload =
-      division === 'HS'
-        ? {
-            division: 'HS',
-            studentName,
-            studentEmail,
-            whatsapp,
-            gradeOrYear: grade,
-            subjects: selectedSubjects,
-            frequency,
-            currentLevel,
-            schoolName,
-            primaryGoal,
-            availability,
-            guarantorName,
-            invoiceEmail: guarantorEmail,
-          }
-        : {
-            division: 'UNI',
-            studentName,
-            studentEmail,
-            guarantorName,
-            invoiceEmail: guarantorEmail,
-            whatsapp,
-            gradeOrYear: moduleCode || 'First-Year Module',
-            subjects: selectedSubjects,
-          };
+    const payload = {
+      division,
+      studentName,
+      studentEmail,
+      guarantorName,
+      invoiceEmail: guarantorEmail,
+      whatsapp,
+      gradeOrYear: selectedLevel,
+      subjects: selectedSubjects,
+      selectedTutorGroups: selectedSubjects.map((subject) => ({
+        subject,
+        tutorGroupId: selectedGroupIds[subject],
+      })),
+      ...(division === 'HS'
+        ? { frequency, currentLevel, schoolName, primaryGoal }
+        : {}),
+    };
 
     try {
       const record = await onRegister(payload);
@@ -116,11 +282,10 @@ export default function RegisterForm({
       setStudentEmail('');
       setWhatsapp('');
       setSelectedSubjects([]);
+      setSelectedGroupIds({});
       setSchoolName('');
       setGuarantorName('');
       setGuarantorEmail('');
-      setAvailability([]);
-      setModuleCode('');
       setAgreedTerms(false);
     } catch (error) {
       setSubmitError(error.message);
@@ -129,10 +294,9 @@ export default function RegisterForm({
     }
   };
 
-  // The customer reviews and sends this request directly to Science Bees Admin.
   const buildAdminRequestLink = (inv) => {
     const msg =
-      `Hi Science Bees Admin, I would like to request tutoring. Please confirm availability and next steps before I make payment.\n\n` +
+      `Hi ${companyProfile?.companyName || 'Science Bees'} Admin, I would like to request tutoring. Please confirm availability and next steps before I make payment.\n\n` +
       `• Request reference: ${inv.id}\n` +
       `• Student: ${inv.studentName}\n` +
       `• Student email: ${inv.studentEmail}\n` +
@@ -141,10 +305,12 @@ export default function RegisterForm({
       `• Division and level: ${inv.division} · ${inv.gradeOrYear}\n` +
       `• Subjects: ${inv.subjects.join(', ')}\n` +
       (inv.frequency ? `• Preferred frequency: ${inv.frequency}\n` : '') +
-      (inv.availability?.length ? `• Availability: ${inv.availability.join(', ')}\n` : '') +
+      (inv.selectedTutorGroups?.length
+        ? `• Selected classes: ${inv.selectedTutorGroups.map((selection) => `${selection.subject} with ${selection.tutorName} (${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}-${slot.endTime}`).join(', ')})`).join('; ')}\n`
+        : '') +
       `• Monthly quote: R${inv.totalAmount}\n` +
       `Please confirm the payment instructions. I will send proof of payment after I have paid.`;
-    return `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(msg)}`;
+    return `https://wa.me/${companyProfile.adminWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`;
   };
 
   return (
@@ -167,15 +333,15 @@ export default function RegisterForm({
             <p className={confirmedInvoice.emailSent ? 'registration-email-status' : 'registration-email-status is-error'} role={confirmedInvoice.emailSent ? 'status' : 'alert'}>
               {confirmedInvoice.emailSent
                 ? `Your agreement and invoice were emailed to ${confirmedInvoice.studentEmail} and ${confirmedInvoice.invoiceEmail}.`
-                : confirmedInvoice.emailError || 'Your registration was saved, but we could not send the invoice email. Please contact Science Bees Admin.'}
+                : confirmedInvoice.emailError || `Your registration was saved, but we could not send the invoice email. Please contact ${companyProfile?.companyName || 'Science Bees'} Admin.`}
             </p>
 
             <div className="registration-print-invoice">
               <header className="registration-invoice-header">
                 <div>
-                  <p className="registration-invoice-brand">SCIENCE BEES</p>
-                  <p>KHULAMAKHUBO AND SONS TRADING (PTY) LTD.</p>
-                  <p>Reg: 2024/220741/07 · WhatsApp: +27 61 370 3836</p>
+                  <p className="registration-invoice-brand">{companyProfile?.companyName || 'Science Bees'}</p>
+                  <p>{companyProfile?.legalName || ''}</p>
+                  <p>Reg: {companyProfile?.registrationNumber || ''} · WhatsApp: {companyProfile?.adminWhatsapp || ''}</p>
                 </div>
                 <h3>TAX INVOICE</h3>
               </header>
@@ -188,6 +354,9 @@ export default function RegisterForm({
               <p><strong>Student:</strong> {confirmedInvoice.studentName} · {confirmedInvoice.studentEmail}</p>
               <p><strong>Division / level:</strong> {confirmedInvoice.division} · {confirmedInvoice.gradeOrYear}</p>
               <p><strong>Subjects / modules:</strong> {confirmedInvoice.subjects.join(', ')}</p>
+              <p><strong>Selected class times:</strong> {(confirmedInvoice.selectedTutorGroups || [])
+                .map((selection) => `${selection.subject} · ${selection.tutorName} · ${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`)
+                .join('; ')}</p>
               <table className="registration-invoice-lines">
                 <tbody>
                   <tr><td>Monthly {confirmedInvoice.division === 'HS' ? 'group session' : 'module'} subscription</td><td>R{Number(confirmedInvoice.packageAmount).toFixed(2)}</td></tr>
@@ -201,22 +370,25 @@ export default function RegisterForm({
                 </tbody>
               </table>
               <h4>Banking details for EFT</h4>
-              <p>TymeBank · Account Name: Science Bees · Account No: 53003575089 · Branch Code: 678910</p>
+              <p>{companyProfile?.bankName} · Account Name: {companyProfile?.bankAccountName} · Account No: {companyProfile?.bankAccountNumber} · Branch Code: {companyProfile?.bankBranchCode}</p>
               <p><strong>Payment reference:</strong> {confirmedInvoice.studentName} - {confirmedInvoice.division}</p>
-              <p>Please send proof of payment to +27 61 370 3836 to activate your subscription and receive your class links.</p>
+              <p>Please send proof of payment to {companyProfile?.adminWhatsapp} to activate your subscription and receive your class links.</p>
             </div>
 
             <div className="registration-print-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <a href={buildAdminRequestLink(confirmedInvoice)} target="_blank" rel="noreferrer" className="btn" style={{ background: '#25D366', color: '#ffffff' }}>
-                <MessageCircle size={18} /> Send request to Admin WhatsApp
-              </a>
-              <button type="button" onClick={() => window.print()} className="btn btn-outline">
+              {companyProfile?.adminWhatsapp && (
+                <a href={buildAdminRequestLink(confirmedInvoice)} target="_blank" rel="noreferrer" className="btn" style={{ background: '#25D366', color: '#ffffff' }}>
+                  <MessageCircle size={18} /> Send request to Admin WhatsApp
+                </a>
+              )}
+              <button type="button" onClick={handlePrintInvoice} className="btn btn-outline">
                 <Printer size={18} /> Print invoice
               </button>
               <button type="button" onClick={() => setConfirmedInvoice(null)} className="btn btn-gold">
                 Start another request
               </button>
             </div>
+            {invoicePrintError && <p className="registration-email-status is-error" role="alert">{invoicePrintError}</p>}
             <p className="registration-whatsapp-note">
               The WhatsApp message opens as a draft. Check its details and press Send to contact the team. Confirm availability with Admin before paying.
             </p>
@@ -257,7 +429,11 @@ export default function RegisterForm({
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Grade *</label>
-                      <select value={grade} onChange={(e) => setGrade(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}>
+                      <select value={grade} onChange={(e) => {
+                        setGrade(e.target.value);
+                        setSelectedSubjects([]);
+                        setSelectedGroupIds({});
+                      }} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}>
                         {HS_GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
                       </select>
                     </div>
@@ -280,14 +456,31 @@ export default function RegisterForm({
                       </p>
                     )}
                     <div className="grid-2" style={{ gap: '0.45rem' }}>
-                      {SUBJECTS.HS.map((sub) => (
-                        <label key={sub} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>
-                          <input type="checkbox" checked={selectedSubjects.includes(sub)} onChange={() => toggleItem(setSelectedSubjects, sub)} />
-                          <span>{sub}</span>
+                      {optionsForLevel.map((option) => (
+                        <label key={option.subject} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: eligibleSubjects.has(option.subject) ? 'pointer' : 'not-allowed', fontSize: '0.9rem', opacity: eligibleSubjects.has(option.subject) ? 1 : 0.55 }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjects.includes(option.subject)}
+                            disabled={!eligibleSubjects.has(option.subject)}
+                            onChange={() => handleSubjectToggle(option.subject)}
+                          />
+                          <span>{option.subject}</span>
                         </label>
                       ))}
                     </div>
+                    {optionsForLevel.length === 0 && !courseOptionsLoading && (
+                      <p className="portal-muted">No active tutor groups are currently available for this grade.</p>
+                    )}
                   </div>
+
+                  <SelectedGroupPicker
+                    selectedSubjects={selectedSubjects}
+                    optionsForLevel={optionsForLevel}
+                    selectedGroupIds={selectedGroupIds}
+                    onSelectGroup={handleGroupSelect}
+                    groupConflictsWithAnotherSelection={groupConflictsWithAnotherSelection}
+                    selectedGroupsOverlap={selectedGroupsOverlap}
+                  />
 
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
@@ -318,18 +511,6 @@ export default function RegisterForm({
                     </div>
                   </div>
 
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>General Availability *</label>
-                    <div className="grid-2" style={{ gap: '0.45rem' }}>
-                      {HS_AVAILABILITY.map((slot) => (
-                        <label key={slot} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>
-                          <input type="checkbox" checked={availability.includes(slot)} onChange={() => toggleItem(setAvailability, slot)} />
-                          <span>{slot}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Full Name (first and surname) *</label>
@@ -345,24 +526,53 @@ export default function RegisterForm({
                 <>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
-                      Select First-Year Modules * (R{pricing.uniPerModule} / module per month — 8 sessions/mo)
+                      University level *
                     </label>
-                    <div className="grid-2" style={{ gap: '0.5rem' }}>
-                      {SUBJECTS.UNI.map((mod) => (
-                        <label key={mod} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                          <input type="checkbox" checked={selectedSubjects.includes(mod)} onChange={() => toggleItem(setSelectedSubjects, mod)} />
-                          <span>{mod}</span>
-                        </label>
-                      ))}
-                    </div>
+                    <select
+                      required
+                      value={universityLevel}
+                      onChange={(event) => {
+                        setUniversityLevel(event.target.value);
+                        setSelectedSubjects([]);
+                        setSelectedGroupIds({});
+                      }}
+                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}
+                    >
+                      {availableLevels.map((level) => <option key={level} value={level}>{level}</option>)}
+                    </select>
+                    <p className="portal-muted">Only levels and modules with an active tutor group and available capacity are listed.</p>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
-                      Specific Module Code(s) (Optional)
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
+                      Select available modules * (R{pricing.uniPerModule} per module/month)
                     </label>
-                    <input type="text" placeholder="e.g. IFM01A1, CSC01A1, MAT01A1" value={moduleCode} onChange={(e) => setModuleCode(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                    <div className="grid-2" style={{ gap: '0.5rem' }}>
+                      {optionsForLevel.map((option) => (
+                        <label key={option.subject} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: eligibleSubjects.has(option.subject) ? 'pointer' : 'not-allowed', opacity: eligibleSubjects.has(option.subject) ? 1 : 0.55 }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedSubjects.includes(option.subject)}
+                            disabled={!eligibleSubjects.has(option.subject)}
+                            onChange={() => handleSubjectToggle(option.subject)}
+                          />
+                          <span>{option.subject}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {optionsForLevel.length === 0 && !courseOptionsLoading && (
+                      <p className="portal-muted">No active tutor groups are currently available for this level.</p>
+                    )}
                   </div>
+
+                  <SelectedGroupPicker
+                    selectedSubjects={selectedSubjects}
+                    optionsForLevel={optionsForLevel}
+                    selectedGroupIds={selectedGroupIds}
+                    onSelectGroup={handleGroupSelect}
+                    groupConflictsWithAnotherSelection={groupConflictsWithAnotherSelection}
+                    selectedGroupsOverlap={selectedGroupsOverlap}
+                  />
 
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
@@ -384,9 +594,17 @@ export default function RegisterForm({
                 </>
               )}
 
+              {courseOptionsLoading && <p className="portal-muted" role="status">Loading active subjects and modules…</p>}
+              {courseOptionsError && <p className="portal-form-error" role="alert">{courseOptionsError}</p>}
+              {courseOptions.some((option) => option.groups.some((group) => group.isDemo)) && (
+                <p className="portal-form-error" role="note">
+                  Demo tutor groups are for testing only. Do not pay for a demo group; it cannot be enrolled until replaced with a real tutor and WhatsApp invite.
+                </p>
+              )}
+
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
-              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting}>
-                {isSubmitting ? 'Saving request…' : 'Save my request'}
+              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || !allGroupsSelected}>
+                {isSubmitting ? 'Saving request…' : courseOptionsLoading ? 'Loading available groups…' : 'Save my request'}
               </button>
             </form>
 

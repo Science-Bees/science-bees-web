@@ -4,19 +4,26 @@ import DirectorChart from '../DirectorChart';
 import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
 import TutorApplicationReview from './TutorApplicationReview';
 import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
+import RegistrationEnrollmentPanel from '../RegistrationEnrollmentPanel';
+import CourseGroupManager from '../CourseGroupManager';
 import {
   getTutorApplications,
+  scheduleTutorInterview,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
 
 export default function AcademicHeadView({
   opsData,
   tutors = [],
+  registrations = [],
+  onShiftToEnrolled,
+  onRetryEnrollment,
+  onReplaceSubject,
   onToggleScheduleClash,
   onSetTutorAssignment,
 }) {
   const [divisionTab, setDivisionTab] = useState('HS'); // 'HS' | 'UNI'
-  const [sectionTab, setSectionTab] = useState('timetable'); // 'timetable' | 'applications' | 'upcoming'
+  const [sectionTab, setSectionTab] = useState('timetable');
   const [fileError, setFileError] = useState('');
   const [savedApplications, setSavedApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
@@ -55,14 +62,35 @@ export default function AcademicHeadView({
     }
   };
 
-  const handleReviewApplication = async (applicationId, status) => {
+  const handleReviewApplication = async (applicationId, status, reviewPath) => {
     setReviewingApplicationId(applicationId);
     try {
-      const updatedApplication = await updateTutorApplicationStatus(applicationId, status);
+      const reviewResult = await updateTutorApplicationStatus(applicationId, status, reviewPath);
+      if (!reviewResult?.application) {
+        throw new Error('The review request returned no application result. Refresh applications and try again.');
+      }
+      const updatedApplication = reviewResult.application;
       setSavedApplications((applications) => applications.map((application) =>
         application.id === updatedApplication.id ? updatedApplication : application
       ));
-      return updatedApplication;
+      return reviewResult;
+    } finally {
+      setReviewingApplicationId('');
+    }
+  };
+
+  const handleScheduleInterview = async (applicationId, interviewAt) => {
+    setReviewingApplicationId(applicationId);
+    try {
+      const result = await scheduleTutorInterview(applicationId, interviewAt);
+      if (!result?.application) {
+        throw new Error('The interview schedule was not returned. Refresh applications and try again.');
+      }
+      const updatedApplication = result.application;
+      setSavedApplications((applications) => applications.map((application) =>
+        application.id === updatedApplication.id ? updatedApplication : application
+      ));
+      return result;
     } finally {
       setReviewingApplicationId('');
     }
@@ -149,6 +177,12 @@ export default function AcademicHeadView({
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'assignments'} onClick={() => setSectionTab('assignments')}>
           Tutor assignments
         </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'registrations'} onClick={() => setSectionTab('registrations')}>
+          Registrations &amp; enrollment
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'offerings'} onClick={() => setSectionTab('offerings')}>
+          Active course groups
+        </button>
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'upcoming'} onClick={() => setSectionTab('upcoming')}>
           + Future Academic Pages
         </button>
@@ -201,6 +235,19 @@ export default function AcademicHeadView({
             ))}
             {assignmentTutors.length === 0 && (
               <p className="portal-form-error">There are no demo tutor accounts for this division yet.</p>
+            )}
+
+            {sectionTab === 'registrations' && (
+              <RegistrationEnrollmentPanel
+                registrations={registrations}
+                onEnroll={onShiftToEnrolled}
+                onRetryEnrollment={onRetryEnrollment}
+                onReplaceSubject={onReplaceSubject}
+              />
+            )}
+
+            {sectionTab === 'offerings' && (
+              <CourseGroupManager tutors={tutors} division={divisionTab} />
             )}
           </article>
         </div>
@@ -311,6 +358,7 @@ export default function AcademicHeadView({
           reviewingApplicationId={reviewingApplicationId}
           onRefresh={refreshApplications}
           onReview={handleReviewApplication}
+          onScheduleInterview={handleScheduleInterview}
         />
       )}
 

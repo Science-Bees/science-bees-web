@@ -1,18 +1,21 @@
 import { HS_PROMOTION_PRICES } from '../../data/subjects';
 import DirectorChart from './DirectorChart';
+import RegistrationEnrollmentPanel from './RegistrationEnrollmentPanel';
 
 export default function DirectorView({
   registrations,
   onShiftToEnrolled,
+  onRetryEnrollment,
+  onReplaceSubject,
   pricing,
   onUpdatePricing,
   onToggleDiscount,
 }) {
-  const registeredCount = registrations.filter((student) => student.status === 'Registered').length;
+  const registeredCount = registrations.filter((student) => student.status !== 'Enrolled').length;
   const enrolledCount = registrations.filter((student) => student.status === 'Enrolled').length;
   const countsByDivision = registrations.reduce((counts, student) => {
     const division = student.division === 'HS' ? 'highSchool' : 'university';
-    if (student.status === 'Registered') counts[division].registered += 1;
+    if (student.status !== 'Enrolled') counts[division].registered += 1;
     if (student.status === 'Enrolled') counts[division].enrolled += 1;
     return counts;
   }, {
@@ -163,43 +166,12 @@ export default function DirectorView({
         />
       </div>
 
-      <h2 className="portal-section-title">Student registrations</h2>
-      {registrations.length === 0 ? (
-        <div className="portal-card">
-          <p className="portal-muted">There are no student registrations yet.</p>
-        </div>
-      ) : (
-        <div className="portal-student-list">
-          {registrations.map((student) => (
-            <article
-              key={student.id}
-              className="portal-card portal-student-card"
-            >
-              <div>
-                <span className={`badge ${student.status === 'Enrolled' ? 'badge-enrolled' : 'badge-registered'}`}>
-                  {student.status}
-                </span>
-                <h3>{student.studentName}</h3>
-                <p className="portal-muted">
-                  {student.division === 'HS' ? 'High School' : 'University'} · {student.gradeOrYear}
-                </p>
-                <p className="portal-muted">
-                  {student.subjects.join(', ')} · R{student.totalAmount}
-                </p>
-              </div>
-              {student.status === 'Registered' && (
-                <button
-                  type="button"
-                  onClick={() => onShiftToEnrolled(student.id)}
-                  className="btn btn-purple"
-                >
-                  Enroll Student
-                </button>
-              )}
-            </article>
-          ))}
-        </div>
-      )}
+      <RegistrationEnrollmentPanel
+        registrations={registrations}
+        onEnroll={onShiftToEnrolled}
+        onRetryEnrollment={onRetryEnrollment}
+        onReplaceSubject={onReplaceSubject}
+      />
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Bug, Bell, LogOut, X } from 'lucide-react';
 import { getTeamSession, getTeamTutors, logoutTeam } from '../../data/teamAuth';
 import { useOperationsData } from '../../hooks/useOperationsData';
+import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../../services/notifications';
 import TeamLogin from './TeamLogin';
 const TutorView = lazy(() => import('./TutorView'));
 const SupaDirectorView = lazy(() => import('./directors/SupaDirectorView'));
@@ -19,10 +20,11 @@ export default function PortalLayout({
   loadingMoreRegistrations,
   registrationError,
   onShiftToEnrolled,
+  onRetryEnrollment,
+  onReplaceSubject,
   onToggleTutorConfirm,
-  onMarkAlertRead,
-  onMarkAllAlertsRead,
   pricing,
+  companyProfile,
   onUpdatePricing,
   onToggleDiscount,
   onClose,
@@ -37,6 +39,8 @@ export default function PortalLayout({
   const [registrationSearch, setRegistrationSearch] = useState('');
   const [debouncedRegistrationSearch, setDebouncedRegistrationSearch] = useState('');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsError, setNotificationsError] = useState('');
   const workspaceLoading = Boolean(currentUser && teamTutors === null);
 
   useEffect(() => {
@@ -121,11 +125,48 @@ export default function PortalLayout({
     return () => controller.abort();
   }, [currentUser?.id, debouncedRegistrationSearch, onLoadRegistrations]);
 
-  const unreadRegistrations = registrations.filter(
-    (registration) =>
-      registration.directorRead === false ||
-      (registration.directorRead == null && registration.status === 'Registered')
-  );
+  useEffect(() => {
+    if (!currentUser?.id) return undefined;
+    const controller = new AbortController();
+    const loadNotifications = () => getNotifications(controller.signal)
+      .then((items) => {
+        setNotifications(items);
+        setNotificationsError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setNotificationsError(error.message);
+      });
+
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(intervalId);
+    };
+  }, [currentUser?.id]);
+
+  const unreadNotifications = notifications.filter((notification) => !notification.readAt);
+
+  const handleMarkNotificationRead = async (id) => {
+    try {
+      await markNotificationRead(id);
+      setNotifications((items) => items.map((item) =>
+        item.id === id ? { ...item, readAt: new Date().toISOString() } : item
+      ));
+    } catch (error) {
+      setNotificationsError(error.message);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    try {
+      await markAllNotificationsRead();
+      const readAt = new Date().toISOString();
+      setNotifications((items) => items.map((item) => ({ ...item, readAt: item.readAt || readAt })));
+    } catch (error) {
+      setNotificationsError(error.message);
+    }
+  };
 
   const handleLoginSuccess = (user) => {
     setAuthError('');
@@ -142,6 +183,8 @@ export default function PortalLayout({
       await logoutTeam();
       setCurrentUser(null);
       setTeamTutors(null);
+      setNotifications([]);
+      setNotificationsError('');
       setWorkspaceError('');
       setRegistrationSearch('');
       setDebouncedRegistrationSearch('');
@@ -160,7 +203,10 @@ export default function PortalLayout({
         return (
           <SupaDirectorView
             registrations={registrations}
+            tutors={teamTutors}
             onShiftToEnrolled={onShiftToEnrolled}
+            onRetryEnrollment={onRetryEnrollment}
+            onReplaceSubject={onReplaceSubject}
             pricing={pricing}
             onUpdatePricing={onUpdatePricing}
             onToggleDiscount={onToggleDiscount}
@@ -219,6 +265,10 @@ export default function PortalLayout({
           <AcademicHeadView
             opsData={opsData}
             tutors={teamTutors}
+            registrations={registrations}
+            onShiftToEnrolled={onShiftToEnrolled}
+            onRetryEnrollment={onRetryEnrollment}
+            onReplaceSubject={onReplaceSubject}
             onToggleScheduleClash={toggleScheduleClash}
             onSetTutorAssignment={setTutorAssignment}
           />
@@ -235,6 +285,7 @@ export default function PortalLayout({
             onSetTutorPromotion={setTutorPromotion}
             onAddResourceFile={addResourceFile}
             onAddIssueReport={addIssueReport}
+            companyProfile={companyProfile}
           />
         );
     }
@@ -272,24 +323,22 @@ export default function PortalLayout({
                 </div>
               </div>
 
-              {currentUser.role !== 'tutor' && (
-                <nav className="portal-header-nav" aria-label="Director workspace navigation">
+              <nav className="portal-header-nav" aria-label="Portal notifications">
                   <button
                     type="button"
                     onClick={() => setAlertsOpen((o) => !o)}
                     className="btn portal-notification-button"
-                    aria-label={`Notifications, ${unreadRegistrations.length} unread`}
+                    aria-label={`Notifications, ${unreadNotifications.length} unread`}
                     aria-expanded={alertsOpen}
                     aria-controls="portal-alerts"
                   >
                     <Bell size={16} />
                     <span>Notifications</span>
                     <span className="portal-notification-count" aria-live="polite">
-                      {unreadRegistrations.length}
+                      {unreadNotifications.length}
                     </span>
                   </button>
-                </nav>
-              )}
+              </nav>
 
               <div className="portal-header-actions">
                 <button type="button" onClick={handleLogout} className="btn portal-logout-button" disabled={logoutPending}>
@@ -305,6 +354,7 @@ export default function PortalLayout({
           <div className="container">
             {logoutError && <p className="portal-error" role="alert">{logoutError}</p>}
             {workspaceError && <p className="portal-error" role="alert">{workspaceError}</p>}
+            {notificationsError && <p className="portal-error" role="alert">{notificationsError}</p>}
             {persistenceError && <p className="portal-error" role="alert">{persistenceError}</p>}
             {registrationError && <p className="portal-error" role="alert">{registrationError}</p>}
             {opsData.offline && (
@@ -324,8 +374,7 @@ export default function PortalLayout({
                 />
               </label>
             )}
-            {currentUser.role !== 'tutor' && (
-              <section
+            <section
                 id="portal-alerts"
                 className="portal-card portal-alerts-panel"
                 aria-labelledby="portal-alerts-title"
@@ -333,42 +382,48 @@ export default function PortalLayout({
               >
                 <div className="portal-alerts-heading">
                   <h2 id="portal-alerts-title" className="portal-section-title">
-                    Registration notifications
+                    Your notifications
                   </h2>
-                  {unreadRegistrations.length > 0 && (
+                  {unreadNotifications.length > 0 && (
                     <button
                       type="button"
                       className="btn portal-quiet-button"
-                      onClick={() => onMarkAllAlertsRead().catch((error) => setWorkspaceError(error.message))}
+                      onClick={handleMarkAllNotificationsRead}
                     >
                       Mark all read
                     </button>
                   )}
                 </div>
-                {unreadRegistrations.length === 0 ? (
-                  <p className="portal-muted">You’re all caught up. New registration alerts will appear here.</p>
+                {notifications.length === 0 ? (
+                  <p className="portal-muted">You’re all caught up. Notifications addressed to your account will appear here.</p>
                 ) : (
                   <div className="portal-alert-list">
-                    {unreadRegistrations.map((reg) => (
-                      <article key={reg.id} className="portal-alert-item">
+                    {notifications.map((notification) => (
+                      <article key={notification.id} className={`portal-alert-item${notification.readAt ? ' is-read' : ''}`}>
                         <p>
-                          <strong>{reg.studentName}</strong> registered for{' '}
-                          {reg.division === 'HS' ? 'High School' : reg.division === 'UNI' ? 'University' : reg.division}
-                          {' '}({reg.subjects?.join(', ') || 'subjects'}) — R{reg.totalAmount}
+                          <strong>{notification.title}</strong>
+                          <br />
+                          {notification.message}
+                          <br />
+                          <small>{new Date(notification.createdAt).toLocaleString()}</small>
+                          {!notification.emailSent && notification.emailError && (
+                            <small className="portal-form-error"> · {notification.emailError}</small>
+                          )}
                         </p>
-                        <button
-                          type="button"
-                          className="btn btn-purple"
-                          onClick={() => onMarkAlertRead(reg.id)}
-                        >
-                          Mark read
-                        </button>
+                        {!notification.readAt && (
+                          <button
+                            type="button"
+                            className="btn btn-purple"
+                            onClick={() => handleMarkNotificationRead(notification.id)}
+                          >
+                            Mark read
+                          </button>
+                        )}
                       </article>
                     ))}
                   </div>
                 )}
               </section>
-            )}
 
             <Suspense fallback={<div className="portal-card" role="status">Loading this workspace…</div>}>
               {renderRoleWorkspace()}
