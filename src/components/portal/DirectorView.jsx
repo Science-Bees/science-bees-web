@@ -25,12 +25,12 @@ export default function DirectorView({
       {
         label: 'Registered',
         data: [countsByDivision.highSchool.registered, countsByDivision.university.registered],
-        backgroundColor: '#e6c976',
+        backgroundColor: '#9a6700',
       },
       {
         label: 'Enrolled',
         data: [countsByDivision.highSchool.enrolled, countsByDivision.university.enrolled],
-        backgroundColor: '#8c52ff',
+        backgroundColor: '#047857',
       },
     ],
   };

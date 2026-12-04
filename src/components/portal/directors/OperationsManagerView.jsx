@@ -25,12 +25,12 @@ export default function OperationsManagerView({
       {
         label: 'Needs review',
         data: [unsignedSessionLogs, pendingFeedback],
-        backgroundColor: '#e6c976',
+        backgroundColor: '#9a6700',
       },
       {
         label: 'Reviewed',
         data: [reviewedSessionLogs, reviewedFeedback],
-        backgroundColor: '#8c52ff',
+        backgroundColor: '#8c50fc',
       },
     ],
   };

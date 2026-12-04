@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Download, ExternalLink } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
+import TutorApplicationReview from './TutorApplicationReview';
 import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
 import {
-  getTutorApplicationCvUrl,
   getTutorApplications,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
@@ -25,12 +25,13 @@ export default function AcademicHeadView({
 
   useEffect(() => {
     let active = true;
-    getTutorApplications()
+    const controller = new AbortController();
+    getTutorApplications({ signal: controller.signal })
       .then((applications) => {
         if (active) setSavedApplications(applications);
       })
       .catch((error) => {
-        if (active) setApplicationsError(error.message);
+        if (active && !controller.signal.aborted) setApplicationsError(error.message);
       })
       .finally(() => {
         if (active) setApplicationsLoading(false);
@@ -38,26 +39,37 @@ export default function AcademicHeadView({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
+  const refreshApplications = async () => {
+    setApplicationsLoading(true);
+    setApplicationsError('');
+    try {
+      setSavedApplications(await getTutorApplications());
+    } catch (error) {
+      setApplicationsError(error.message);
+    } finally {
+      setApplicationsLoading(false);
+    }
+  };
+
   const handleReviewApplication = async (applicationId, status) => {
     setReviewingApplicationId(applicationId);
-    setApplicationsError('');
     try {
       const updatedApplication = await updateTutorApplicationStatus(applicationId, status);
       setSavedApplications((applications) => applications.map((application) =>
         application.id === updatedApplication.id ? updatedApplication : application
       ));
-    } catch (error) {
-      setApplicationsError(error.message);
+      return updatedApplication;
     } finally {
       setReviewingApplicationId('');
     }
   };
 
   const filteredResources = opsData.academicResources.filter((r) => r.division === divisionTab);
-  const filteredApps = savedApplications.filter((application) => application.division === divisionTab);
+  const filteredAppsCount = savedApplications.filter((application) => application.division === divisionTab).length;
   const filteredAvailability = opsData.tutorAvailability.filter((slot) => slot.division === divisionTab);
   const filteredPromoDays = opsData.marketingPromoDays.filter((promo) => promo.division === divisionTab);
   const filteredFiles = opsData.resourceFiles.filter((file) => file.division === divisionTab);
@@ -72,21 +84,21 @@ export default function AcademicHeadView({
         data: ['HS', 'UNI'].map(
           (division) => opsData.academicResources.filter((resource) => resource.division === division).length
         ),
-        backgroundColor: '#8c52ff',
+        backgroundColor: '#8c50fc',
       },
       {
         label: 'Timetable clashes',
         data: ['HS', 'UNI'].map(
           (division) => opsData.academicResources.filter((resource) => resource.division === division && resource.clashFlag).length
         ),
-        backgroundColor: '#e6c976',
+        backgroundColor: '#9a6700',
       },
       {
         label: 'Tutor applications',
         data: ['HS', 'UNI'].map(
           (division) => savedApplications.filter((application) => application.division === division).length
         ),
-        backgroundColor: '#68c6a5',
+        backgroundColor: '#047857',
       },
     ],
   };
@@ -132,7 +144,7 @@ export default function AcademicHeadView({
           Notes, Slides, Timetable &amp; Live Links
         </button>
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'applications'} onClick={() => setSectionTab('applications')}>
-          Tutor Applications ({filteredApps.length})
+          Tutor Applications ({filteredAppsCount})
         </button>
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'assignments'} onClick={() => setSectionTab('assignments')}>
           Tutor assignments
@@ -202,11 +214,13 @@ export default function AcademicHeadView({
             {filteredAvailability.length === 0 ? (
               <p className="portal-muted">Tutors have not added availability for this division yet.</p>
             ) : (
-              <TutorAvailabilityGrid
-                tutor={{ id: 'academic-head', name: 'Academic Head', division: divisionTab, subject: '' }}
-                availability={filteredAvailability}
-                readOnly
-              />
+              <div className="academic-head-availability-grid">
+                <TutorAvailabilityGrid
+                  tutor={{ id: 'academic-head', name: 'Academic Head', division: divisionTab, subject: '' }}
+                  availability={filteredAvailability}
+                  readOnly
+                />
+              </div>
             )}
           </article>
 
@@ -290,57 +304,14 @@ export default function AcademicHeadView({
       )}
 
       {sectionTab === 'applications' && (
-        <div className="portal-student-list">
-          {applicationsLoading && <div className="portal-card"><p className="portal-muted">Loading saved applications…</p></div>}
-          {applicationsError && <div className="portal-card"><p className="portal-form-error" role="alert">{applicationsError}</p></div>}
-          {!applicationsLoading && !applicationsError && filteredApps.length === 0 ? (
-            <div className="portal-card"><p className="portal-muted">No {divisionTab} tutor applications yet.</p></div>
-          ) : (
-            filteredApps.map((app) => (
-              <article key={app.id} className="portal-card portal-student-card">
-                <div>
-                  <span className="badge badge-purple">{app.status}</span>
-                  <h3>{app.applicantName} — {app.subjects?.join(', ') || app.subject}</h3>
-                  <p className="portal-muted">Qualification: {app.qualification}</p>
-                  {app.email && <p className="portal-muted">Email: <a href={`mailto:${app.email}`}>{app.email}</a></p>}
-                  {app.phone && <p className="portal-muted">Phone: <a href={`tel:${app.phone}`}>{app.phone}</a></p>}
-                  {app.submittedAt && (
-                    <p className="portal-muted">Submitted: {new Date(app.submittedAt).toLocaleString()}</p>
-                  )}
-                  {app.cv ? (
-                    <a
-                      className="btn portal-quiet-button"
-                      href={getTutorApplicationCvUrl(app.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      View CV · {app.cv.fileName} <ExternalLink size={15} />
-                    </a>
-                  ) : (
-                    <p className="portal-muted">No CV was attached to this application.</p>
-                  )}
-                  <div className="tutor-action-group" aria-label={`Review ${app.applicantName}'s application`}>
-                    {[
-                      { status: 'Rejected', label: 'Reject' },
-                      { status: 'Reserved', label: 'Reserve' },
-                      { status: 'Approved', label: 'Approve' },
-                    ].map((decision) => (
-                      <button
-                        key={decision.status}
-                        type="button"
-                        className={decision.status === 'Approved' ? 'btn btn-purple' : 'btn portal-quiet-button'}
-                        disabled={reviewingApplicationId === app.id || app.status === decision.status}
-                        onClick={() => handleReviewApplication(app.id, decision.status)}
-                      >
-                        {reviewingApplicationId === app.id ? 'Saving…' : decision.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            ))
-          )}
-        </div>
+        <TutorApplicationReview
+          applications={savedApplications}
+          loading={applicationsLoading}
+          error={applicationsError}
+          reviewingApplicationId={reviewingApplicationId}
+          onRefresh={refreshApplications}
+          onReview={handleReviewApplication}
+        />
       )}
 
       {sectionTab === 'upcoming' && (

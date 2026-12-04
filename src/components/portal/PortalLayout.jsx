@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowLeft, Bell, LogOut } from 'lucide-react';
+import { Bug, Bell, LogOut, X } from 'lucide-react';
 import { getTeamSession, getTeamTutors, logoutTeam } from '../../data/teamAuth';
 import { useOperationsData } from '../../hooks/useOperationsData';
-import Logo from '../common/Logo';
 import TeamLogin from './TeamLogin';
 const TutorView = lazy(() => import('./TutorView'));
 const SupaDirectorView = lazy(() => import('./directors/SupaDirectorView'));
@@ -256,14 +255,20 @@ export default function PortalLayout({
           <header className="portal-header">
             <div className="container portal-header-inner">
               <div className="portal-header-brand">
-                <Logo variant="team" size={44} />
+                <span className="portal-header-mark" aria-hidden="true">
+                  <Bug size={23} strokeWidth={2.2} />
+                </span>
                 <div>
                   <span className="portal-header-kicker">
-                    {currentUser.role === 'tutor'
-                      ? `Tutor • ${currentUser.subject}`
-                      : currentUser.title || 'Director Workspace'}
+                    Science Bees Internal Team Portal — Restricted Access
                   </span>
-                  <h2>{currentUser.name}</h2>
+                  <h2>
+                    {currentUser.role === 'tutor'
+                      ? `Tutor Operations · ${currentUser.subject}`
+                      : currentUser.role === 'supa_director'
+                        ? 'Director & Tutor Operations'
+                        : currentUser.title || 'Director & Tutor Operations'}
+                  </h2>
                 </div>
               </div>
 
@@ -290,8 +295,8 @@ export default function PortalLayout({
                 <button type="button" onClick={handleLogout} className="btn portal-logout-button" disabled={logoutPending}>
                   <LogOut size={16} /> {logoutPending ? 'Logging out…' : 'Log Out'}
                 </button>
-                <button type="button" onClick={onClose} className="btn portal-quiet-button">
-                  <ArrowLeft size={16} /> Public Site
+                <button type="button" onClick={onClose} className="btn portal-exit-button" aria-label="Exit team portal" title="Exit team portal">
+                  <X size={18} />
                 </button>
               </div>
             </div>

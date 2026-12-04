@@ -114,14 +114,14 @@ export default function TutorView({
         data: months.map((_, index) => yearPayouts
           .filter((payout) => Number(getPayoutPeriod(payout).slice(5, 7)) === index + 1 && payout.status === 'Paid')
           .reduce((sum, payout) => sum + Number(payout.amount || 0), 0)),
-        backgroundColor: '#68c6a5',
+        backgroundColor: '#047857',
       },
       {
         label: 'Pending (R)',
         data: months.map((_, index) => yearPayouts
           .filter((payout) => Number(getPayoutPeriod(payout).slice(5, 7)) === index + 1 && payout.status === 'Pending')
           .reduce((sum, payout) => sum + Number(payout.amount || 0), 0)),
-        backgroundColor: '#e6c976',
+        backgroundColor: '#9a6700',
       },
     ],
   };

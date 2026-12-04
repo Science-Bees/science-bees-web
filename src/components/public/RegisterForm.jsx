@@ -36,7 +36,8 @@ export default function RegisterForm({
   const [schoolName, setSchoolName] = useState('');
   const [primaryGoal, setPrimaryGoal] = useState(HS_GOALS[1]);
   const [availability, setAvailability] = useState([]);
-  const [parentEmail, setParentEmail] = useState('');
+  const [guarantorName, setGuarantorName] = useState('');
+  const [guarantorEmail, setGuarantorEmail] = useState('');
 
   // University Specific Fields
   const [moduleCode, setModuleCode] = useState('');
@@ -94,34 +95,30 @@ export default function RegisterForm({
             schoolName,
             primaryGoal,
             availability,
-            invoiceEmail: parentEmail,
+            guarantorName,
+            invoiceEmail: guarantorEmail,
           }
         : {
             division: 'UNI',
             studentName,
             studentEmail,
+            guarantorName,
+            invoiceEmail: guarantorEmail,
             whatsapp,
             gradeOrYear: moduleCode || 'First-Year Module',
             subjects: selectedSubjects,
-            invoiceEmail: studentEmail,
           };
 
     try {
-      const record = await onRegister(payload, {
-        ...billing,
-        discountApplied: billing.discountAmount > 0
-          ? division === 'HS'
-            ? `${pricing.discountName} (HS bundle saving)`
-            : `${pricing.discountName} (${pricing.discountPercent}% OFF · ${division})`
-          : 'None',
-      });
+      const record = await onRegister(payload);
       setConfirmedInvoice(record);
       setStudentName('');
       setStudentEmail('');
       setWhatsapp('');
       setSelectedSubjects([]);
       setSchoolName('');
-      setParentEmail('');
+      setGuarantorName('');
+      setGuarantorEmail('');
       setAvailability([]);
       setModuleCode('');
       setAgreedTerms(false);
@@ -157,7 +154,7 @@ export default function RegisterForm({
           <p className="section-kicker">05 / Your next step</p>
           <h2 className="section-title">Build a plan that starts with your goals.</h2>
           <p>
-            Choose a division and subjects to see a live monthly quote. Submitting saves your request for the team when the API is available. If it is offline, a local browser-only copy is used instead.
+            Choose a division and subjects to see a live monthly quote. After registration, your invoice and agreement are emailed to the student and guarantor.
           </p>
         </div>
 
@@ -165,45 +162,63 @@ export default function RegisterForm({
           <div style={{ background: '#ffffff', border: '1px solid var(--border-hairline)', padding: '2rem', maxWidth: '660px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', color: 'var(--hive-green-dark)' }}>
               <CheckCircle size={28} />
-              <h3 style={{ fontSize: '1.4rem', color: 'var(--text-dark)' }}>Your request is ready to review</h3>
+              <h3 style={{ fontSize: '1.4rem', color: 'var(--text-dark)' }}>Your invoice is ready</h3>
             </div>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-              {confirmedInvoice.offline
-                ? 'The API is unavailable. This request is saved only in this browser and is not visible to the team. Contact Admin using the WhatsApp draft below.'
-                : 'Your request is saved for the team. No email or WhatsApp message is sent automatically. Use the WhatsApp button to review and send your request to Admin, then confirm availability and payment instructions before paying.'}
+            <p className={confirmedInvoice.emailSent ? 'registration-email-status' : 'registration-email-status is-error'} role={confirmedInvoice.emailSent ? 'status' : 'alert'}>
+              {confirmedInvoice.emailSent
+                ? `Your agreement and invoice were emailed to ${confirmedInvoice.studentEmail} and ${confirmedInvoice.invoiceEmail}.`
+                : confirmedInvoice.emailError || 'Your registration was saved, but we could not send the invoice email. Please contact Science Bees Admin.'}
             </p>
 
-            <div style={{ background: 'var(--bg-subtle)', padding: '1.25rem', marginBottom: '1.5rem', fontSize: '0.95rem' }}>
-              <p><strong>Request reference:</strong> {confirmedInvoice.id}</p>
-              <p><strong>Student:</strong> {confirmedInvoice.studentName}</p>
-              <p><strong>Division:</strong> {confirmedInvoice.division} — {confirmedInvoice.gradeOrYear}</p>
-              <p><strong>Subjects:</strong> {confirmedInvoice.subjects.join(', ')}</p>
-              <p><strong>Package/modules:</strong> R{confirmedInvoice.packageAmount}</p>
-              {confirmedInvoice.additionalAmount > 0 && (
-                <p><strong>Additional subjects:</strong> R{confirmedInvoice.additionalAmount}</p>
-              )}
-              {confirmedInvoice.discountAmount > 0 && (
-                <p><strong>{confirmedInvoice.discountApplied}:</strong> −R{confirmedInvoice.discountAmount}</p>
-              )}
-              {confirmedInvoice.discountAmount > 0 && (
-                <p><strong>You save:</strong> R{confirmedInvoice.discountAmount} / month</p>
-              )}
-              <p style={{ marginTop: '0.5rem', fontSize: '1.1rem' }}><strong>Quoted monthly total: R{confirmedInvoice.totalAmount}</strong></p>
+            <div className="registration-print-invoice">
+              <header className="registration-invoice-header">
+                <div>
+                  <p className="registration-invoice-brand">SCIENCE BEES</p>
+                  <p>KHULAMAKHUBO AND SONS TRADING (PTY) LTD.</p>
+                  <p>Reg: 2024/220741/07 · WhatsApp: +27 61 370 3836</p>
+                </div>
+                <h3>TAX INVOICE</h3>
+              </header>
+              <div className="registration-invoice-meta">
+                <p><strong>Invoice No:</strong> {confirmedInvoice.id}</p>
+                <p><strong>Date:</strong> {new Date(confirmedInvoice.createdAt).toLocaleDateString('en-ZA')}</p>
+              </div>
+              <h4>Billed to</h4>
+              <p><strong>Guarantor:</strong> {confirmedInvoice.guarantorName} · {confirmedInvoice.invoiceEmail}</p>
+              <p><strong>Student:</strong> {confirmedInvoice.studentName} · {confirmedInvoice.studentEmail}</p>
+              <p><strong>Division / level:</strong> {confirmedInvoice.division} · {confirmedInvoice.gradeOrYear}</p>
+              <p><strong>Subjects / modules:</strong> {confirmedInvoice.subjects.join(', ')}</p>
+              <table className="registration-invoice-lines">
+                <tbody>
+                  <tr><td>Monthly {confirmedInvoice.division === 'HS' ? 'group session' : 'module'} subscription</td><td>R{Number(confirmedInvoice.packageAmount).toFixed(2)}</td></tr>
+                  {confirmedInvoice.additionalAmount > 0 && (
+                    <tr><td>Additional subjects</td><td>R{Number(confirmedInvoice.additionalAmount).toFixed(2)}</td></tr>
+                  )}
+                  {confirmedInvoice.discountAmount > 0 && (
+                    <tr><td>{confirmedInvoice.discountApplied}</td><td>−R{Number(confirmedInvoice.discountAmount).toFixed(2)}</td></tr>
+                  )}
+                  <tr className="registration-invoice-total"><th>Total due</th><th>R{Number(confirmedInvoice.totalAmount).toFixed(2)}</th></tr>
+                </tbody>
+              </table>
+              <h4>Banking details for EFT</h4>
+              <p>TymeBank · Account Name: Science Bees · Account No: 53003575089 · Branch Code: 678910</p>
+              <p><strong>Payment reference:</strong> {confirmedInvoice.studentName} - {confirmedInvoice.division}</p>
+              <p>Please send proof of payment to +27 61 370 3836 to activate your subscription and receive your class links.</p>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="registration-print-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
               <a href={buildAdminRequestLink(confirmedInvoice)} target="_blank" rel="noreferrer" className="btn" style={{ background: '#25D366', color: '#ffffff' }}>
                 <MessageCircle size={18} /> Send request to Admin WhatsApp
               </a>
               <button type="button" onClick={() => window.print()} className="btn btn-outline">
-                <Printer size={18} /> Print quote
+                <Printer size={18} /> Print invoice
               </button>
               <button type="button" onClick={() => setConfirmedInvoice(null)} className="btn btn-gold">
                 Start another request
               </button>
             </div>
             <p className="registration-whatsapp-note">
-              The WhatsApp message opens as a draft. Check its details and press Send to contact the team.
+              The WhatsApp message opens as a draft. Check its details and press Send to contact the team. Confirm availability with Admin before paying.
             </p>
           </div>
         ) : (
@@ -315,11 +330,15 @@ export default function RegisterForm({
                     </div>
                   </div>
 
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
-                      Parent/Guardian Email Address * <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(Include this in your request)</span>
-                    </label>
-                    <input type="email" required value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                  <div className="grid-2" style={{ gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Full Name (first and surname) *</label>
+                      <input type="text" required autoComplete="name" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Email Address *</label>
+                      <input type="email" required autoComplete="email" value={guarantorEmail} onChange={(e) => setGuarantorEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                    </div>
                   </div>
                 </>
               ) : (
@@ -343,6 +362,17 @@ export default function RegisterForm({
                       Specific Module Code(s) (Optional)
                     </label>
                     <input type="text" placeholder="e.g. IFM01A1, CSC01A1, MAT01A1" value={moduleCode} onChange={(e) => setModuleCode(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                  </div>
+
+                  <div className="grid-2" style={{ gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Full Name (first and surname) *</label>
+                      <input type="text" required autoComplete="name" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Email Address *</label>
+                      <input type="email" required autoComplete="email" value={guarantorEmail} onChange={(e) => setGuarantorEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                    </div>
                   </div>
 
                   <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.85rem', color: 'var(--text-muted)', cursor: 'pointer' }}>

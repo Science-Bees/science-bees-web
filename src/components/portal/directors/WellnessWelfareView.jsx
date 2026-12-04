@@ -17,7 +17,7 @@ export default function WellnessWelfareView({ opsData, registrations }) {
       {
         label: 'Average feedback rating (out of 5)',
         data: feedbackRatings,
-        backgroundColor: ['#e6c976', '#8c52ff'],
+        backgroundColor: ['#9a6700', '#8c50fc'],
       },
     ],
   };

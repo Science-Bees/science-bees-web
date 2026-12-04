@@ -1,7 +1,7 @@
 import { INITIAL_REGISTRATIONS } from '../data/mockStudents';
 import {
-  createUniqueId,
   readLocalJson,
+  requestApi,
   requestWithOfflineFallback,
   writeLocalJson,
 } from './apiClient';
@@ -58,33 +58,20 @@ export async function getRegistrationPage(query = {}, signal) {
   return { ...page, offline: page.offline === true };
 }
 
-export async function createRegistration(payload, billing) {
-  return requestWithOfflineFallback(
+export async function createRegistration(payload) {
+  const result = await requestApi(
     '/api/registrations',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    },
-    () => {
-      const registration = {
-        ...payload,
-        id: createUniqueId('SB'),
-        baseAmount: billing.baseTotal,
-        packageAmount: billing.packageTotal,
-        additionalAmount: billing.addOnTotal || 0,
-        discountAmount: billing.discountAmount || 0,
-        totalAmount: billing.finalTotal,
-        discountApplied: billing.discountApplied || 'None',
-        status: 'Registered',
-        tutorConfirmed: false,
-        directorRead: false,
-        createdAt: new Date().toISOString(),
-      };
-      writeLocalJson(STORAGE_KEY, [registration, ...getLocalRegistrations()]);
-      return { ...registration, offline: true };
     }
   );
+  return {
+    ...result.registration,
+    emailSent: result.emailSent,
+    emailError: result.emailError,
+  };
 }
 
 export async function updateRegistration(id, update) {

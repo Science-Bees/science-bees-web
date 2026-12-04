@@ -18,6 +18,9 @@ export function getApiBaseUrl() {
 export async function requestApi(path, options = {}) {
   const controller = new AbortController();
   const externalSignal = options.signal;
+  const responseType = options.responseType || 'json';
+  const fetchOptions = { ...options };
+  delete fetchOptions.responseType;
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const abortFromCaller = () => controller.abort();
   externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
@@ -30,7 +33,7 @@ export async function requestApi(path, options = {}) {
     }
 
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
       signal: controller.signal,
       credentials: 'include',
@@ -53,6 +56,7 @@ export async function requestApi(path, options = {}) {
       throw error;
     }
 
+    if (responseType === 'blob') return response.blob();
     if (body === null) {
       throw new Error('The API service returned an unexpected response.');
     }
@@ -73,6 +77,10 @@ export async function requestApi(path, options = {}) {
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener('abort', abortFromCaller);
   }
+}
+
+export function requestApiBlob(path, options = {}) {
+  return requestApi(path, { ...options, responseType: 'blob' });
 }
 
 export async function requestWithOfflineFallback(path, options, fallback) {

@@ -50,8 +50,8 @@ export function useRegistrations() {
     }
   }, [loadingMoreRegistrations, replaceRegistrations]);
 
-  const addRegistration = useCallback(async (formData, billing) => {
-    const registration = await createRegistration(formData, billing);
+  const addRegistration = useCallback(async (formData) => {
+    const registration = await createRegistration(formData);
     replaceRegistrations([registration, ...registrationsRef.current.filter((item) => item.id !== registration.id)]);
     return registration;
   }, [replaceRegistrations]);

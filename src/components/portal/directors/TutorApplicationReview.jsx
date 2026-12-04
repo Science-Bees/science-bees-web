@@ -1,0 +1,507 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download, FileText, RefreshCw, Search, X } from 'lucide-react';
+import { getTutorApplicationCv } from '../../../data/tutorApplications';
+
+const STATUS_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'under-review', label: 'Under Review' },
+  { id: 'reserved', label: 'Reserved' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'rejected', label: 'Rejected' },
+];
+
+function getStatusKey(status) {
+  const normalized = String(status || '').toLowerCase().replace(/[\s_-]/g, '');
+  if (normalized === 'pending' || normalized === 'underreview') return 'under-review';
+  if (normalized === 'reserved') return 'reserved';
+  if (normalized === 'approved') return 'approved';
+  if (normalized === 'rejected') return 'rejected';
+  return 'under-review';
+}
+
+function getStatusLabel(status) {
+  const labels = {
+    'under-review': 'Under Review',
+    reserved: 'Reserved',
+    approved: 'Approved',
+    rejected: 'Rejected',
+  };
+  return labels[getStatusKey(status)];
+}
+
+function formatFileSize(sizeBytes) {
+  const sizeKb = Number(sizeBytes || 0) / 1024;
+  return `${sizeKb < 10 ? sizeKb.toFixed(1) : Math.round(sizeKb)} KB`;
+}
+
+function formatSubmittedDate(value) {
+  if (!value) return 'Date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function escapeCsv(value) {
+  const normalized = String(value ?? '');
+  const safeValue = /^[=+\-@\t\r]/.test(normalized) ? `'${normalized}` : normalized;
+  return `"${safeValue.replaceAll('"', '""')}"`;
+}
+
+export default function TutorApplicationReview({
+  applications,
+  loading,
+  error,
+  reviewingApplicationId,
+  onRefresh,
+  onReview,
+}) {
+  const [division, setDivision] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [subjectFilter, setSubjectFilter] = useState('');
+  const [editingApplicationId, setEditingApplicationId] = useState('');
+  const [selectedApplicationId, setSelectedApplicationId] = useState('');
+  const [cvUrl, setCvUrl] = useState('');
+  const [cvLoading, setCvLoading] = useState(false);
+  const [cvError, setCvError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const selectedApplication = applications.find((application) => application.id === selectedApplicationId);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!selectedApplicationId) return undefined;
+    let active = true;
+    let objectUrl = '';
+
+    getTutorApplicationCv(selectedApplicationId)
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) {
+          setCvUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      })
+      .catch((requestError) => {
+        if (active) setCvError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setCvLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedApplicationId]);
+
+  useEffect(() => {
+    if (!selectedApplicationId) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setSelectedApplicationId('');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedApplicationId]);
+
+  const statusCounts = useMemo(() => applications.reduce((counts, application) => {
+    counts[getStatusKey(application.status)] += 1;
+    return counts;
+  }, { 'under-review': 0, reserved: 0, approved: 0, rejected: 0 }), [applications]);
+
+  const subjectCounts = useMemo(() => {
+    const counts = new Map();
+    applications
+      .filter((application) => division === 'ALL' || application.division === division)
+      .forEach((application) => {
+        (application.subjects?.length ? application.subjects : [application.subject])
+          .filter(Boolean)
+          .forEach((subject) => counts.set(subject, (counts.get(subject) || 0) + 1));
+      });
+    return [...counts.entries()].sort(([first], [second]) => first.localeCompare(second));
+  }, [applications, division]);
+
+  const filteredApplications = useMemo(() => applications.filter((application) => {
+    if (division !== 'ALL' && application.division !== division) return false;
+    if (statusFilter !== 'all' && getStatusKey(application.status) !== statusFilter) return false;
+    const subjects = application.subjects?.length ? application.subjects : [application.subject];
+    if (subjectFilter && !subjects.includes(subjectFilter)) return false;
+    if (!debouncedSearch) return true;
+    const searchableText = [
+      application.applicantName,
+      application.email,
+      application.phone,
+      application.qualification,
+      ...subjects,
+    ].filter(Boolean).join(' ').toLowerCase();
+    return searchableText.includes(debouncedSearch);
+  }), [applications, debouncedSearch, division, statusFilter, subjectFilter]);
+
+  const handleReview = async (application, status) => {
+    setActionError('');
+    try {
+      const updatedApplication = await onReview(application.id, status);
+      setEditingApplicationId('');
+      setNotice(`${application.applicantName} · ${getStatusLabel(updatedApplication.status)}.`);
+    } catch (reviewError) {
+      setActionError(reviewError.message);
+    }
+  };
+
+  const openCvPreview = (application) => {
+    setCvUrl('');
+    setCvError('');
+    setCvLoading(true);
+    setSelectedApplicationId(application.id);
+  };
+
+  const exportCsv = () => {
+    const columns = ['Applicant', 'Application ID', 'Division', 'Qualification', 'Subjects', 'Email', 'Phone', 'Status', 'Submitted'];
+    const rows = filteredApplications.map((application) => [
+      application.applicantName,
+      application.id,
+      application.division,
+      application.qualification,
+      (application.subjects || []).join('; '),
+      application.email,
+      application.phone,
+      getStatusLabel(application.status),
+      application.submittedAt,
+    ]);
+    const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+    const downloadUrl = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = 'science-bees-tutor-applicants.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+  };
+
+  const highSchoolCount = applications.filter((application) => application.division === 'HS').length;
+  const universityCount = applications.filter((application) => application.division === 'UNI').length;
+
+  return (
+    <section className="tutor-review" aria-labelledby="tutor-review-title">
+      <div className="tutor-review-heading">
+        <div>
+          <p className="tutor-review-eyebrow">Academic recruitment</p>
+          <h2 id="tutor-review-title">Tutor application review</h2>
+        </div>
+        <span className="tutor-review-reference">RECRUITMENT · {applications.length} RECORDS</span>
+      </div>
+
+      <div className="tutor-review-actions">
+        <div className="tutor-review-division-tabs" role="group" aria-label="Filter applicants by division">
+          {[
+            { id: 'ALL', label: 'All divisions' },
+            { id: 'HS', label: 'High School (HS)' },
+            { id: 'UNI', label: 'University (UNI)' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="btn tutor-review-division-button"
+              aria-pressed={division === item.id}
+              onClick={() => {
+                setDivision(item.id);
+                setSubjectFilter('');
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="tutor-review-utility-actions">
+          <button
+            type="button"
+            className="btn tutor-review-outline-button"
+            onClick={onRefresh}
+            disabled={loading || Boolean(reviewingApplicationId)}
+          >
+            <RefreshCw size={15} className={loading ? 'is-spinning' : ''} />
+            {loading ? 'Refreshing…' : 'Refresh applications'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-purple tutor-review-export-button"
+            onClick={exportCsv}
+            disabled={filteredApplications.length === 0}
+          >
+            <Download size={15} /> Export applicants (.csv)
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{error}</p>}
+      {actionError && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{actionError}</p>}
+      {notice && <p className="tutor-review-alert tutor-review-alert--success" role="status">{notice}</p>}
+
+      <div className="tutor-review-kpis" aria-label="Application review summary">
+        <article className="tutor-review-kpi">
+          <span>Under review</span>
+          <strong className="is-amber">{statusCounts['under-review']}</strong>
+        </article>
+        <article className="tutor-review-kpi">
+          <span>Reserved pool</span>
+          <strong className="is-purple">{statusCounts.reserved}</strong>
+        </article>
+        <article className="tutor-review-kpi">
+          <span>Approved tutors</span>
+          <strong className="is-green">{statusCounts.approved}</strong>
+        </article>
+        <article className="tutor-review-kpi tutor-review-kpi--featured">
+          <span>Total applications</span>
+          <strong>{applications.length}</strong>
+          <small>HS {highSchoolCount} <i /> UNI {universityCount}</small>
+        </article>
+      </div>
+
+      <section className="tutor-review-coverage" aria-labelledby="tutor-review-coverage-title">
+        <div className="tutor-review-section-heading">
+          <div>
+            <h3 id="tutor-review-coverage-title">Subject coverage</h3>
+            <p>Applicants grouped by subject or module.</p>
+          </div>
+          {subjectFilter && (
+            <button type="button" className="tutor-review-clear-filter" onClick={() => setSubjectFilter('')}>
+              Clear subject filter
+            </button>
+          )}
+        </div>
+        {subjectCounts.length === 0 ? (
+          <p className="tutor-review-empty-inline">Subject coverage will appear when applications arrive.</p>
+        ) : (
+          <div className="tutor-review-subject-strip">
+            {subjectCounts.map(([subject, count]) => (
+              <button
+                type="button"
+                key={subject}
+                className={`tutor-review-subject-card${subjectFilter === subject ? ' is-selected' : ''}`}
+                aria-pressed={subjectFilter === subject}
+                onClick={() => setSubjectFilter((current) => current === subject ? '' : subject)}
+              >
+                <span className="tutor-review-subject-pill">{subject}</span>
+                <strong>{count} {count === 1 ? 'applicant' : 'applicants'}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="tutor-review-table-section" aria-label="Tutor applicants">
+        <div className="tutor-review-toolbar">
+          <label className="tutor-review-search">
+            <Search size={17} aria-hidden="true" />
+            <span className="visually-hidden">Search applications</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search applicant name, email, qualification, or subject..."
+            />
+          </label>
+          <div className="tutor-review-status-filters" role="group" aria-label="Filter by application status">
+            {STATUS_FILTERS.map((filter) => (
+              <button
+                type="button"
+                key={filter.id}
+                className="tutor-review-status-button"
+                aria-pressed={statusFilter === filter.id}
+                onClick={() => setStatusFilter(filter.id)}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="tutor-review-table-scroll">
+          <table className="tutor-review-table">
+            <caption className="visually-hidden">Tutor applications and director review actions</caption>
+            <thead>
+              <tr>
+                <th scope="col">Applicant</th>
+                <th scope="col">Division &amp; qualification</th>
+                <th scope="col">Subjects / modules</th>
+                <th scope="col">Contact</th>
+                <th scope="col">CV document</th>
+                <th scope="col">Status</th>
+                <th scope="col">Director action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredApplications.map((application) => {
+                const status = getStatusKey(application.status);
+                const isReviewing = reviewingApplicationId === application.id;
+                const subjects = application.subjects?.length ? application.subjects : [application.subject].filter(Boolean);
+                return (
+                  <tr key={application.id}>
+                    <td>
+                      <strong className="tutor-review-applicant-name">{application.applicantName}</strong>
+                      <code className="tutor-review-app-id">{application.id}</code>
+                      <span className="tutor-review-date">{formatSubmittedDate(application.submittedAt)}</span>
+                    </td>
+                    <td>
+                      <span className={`tutor-review-division-badge tutor-review-division-badge--${application.division?.toLowerCase()}`}>
+                        {application.division}
+                      </span>
+                      <span className="tutor-review-qualification">{application.qualification || 'Qualification not provided'}</span>
+                    </td>
+                    <td>
+                      <div className="tutor-review-subject-tags">
+                        {subjects.map((subject) => <span className="tutor-review-subject-pill" key={subject}>{subject}</span>)}
+                      </div>
+                    </td>
+                    <td>
+                      <a className="tutor-review-contact" href={`mailto:${application.email}`}>{application.email}</a>
+                      <a className="tutor-review-contact" href={`tel:${application.phone}`}>{application.phone}</a>
+                    </td>
+                    <td>
+                      {application.cv ? (
+                        <div className="tutor-review-cv-cell">
+                          <button
+                            type="button"
+                            className="btn tutor-review-outline-button tutor-review-view-pdf"
+                            onClick={() => openCvPreview(application)}
+                          >
+                            <FileText size={14} /> View PDF
+                          </button>
+                          <small>{formatFileSize(application.cv.sizeBytes)}</small>
+                        </div>
+                      ) : <span className="tutor-review-no-cv">No CV attached</span>}
+                    </td>
+                    <td>
+                      <span className={`tutor-review-status-pill tutor-review-status-pill--${status}`}>
+                        {getStatusLabel(application.status)}
+                      </span>
+                    </td>
+                    <td>
+                      {status === 'under-review' ? (
+                        <div className="tutor-review-row-actions">
+                          <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Approved')}>
+                            {isReviewing ? 'Saving…' : 'Approve'}
+                          </button>
+                          <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Reserved')}>
+                            {isReviewing ? 'Saving…' : 'Reserve'}
+                          </button>
+                          <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Rejected')}>
+                            {isReviewing ? 'Saving…' : 'Reject'}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="tutor-review-row-actions tutor-review-row-actions--reviewed">
+                          <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Under Review')}>
+                            {isReviewing ? 'Saving…' : 'Revert'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn tutor-review-outline-button"
+                            aria-expanded={editingApplicationId === application.id}
+                            disabled={Boolean(reviewingApplicationId)}
+                            onClick={() => setEditingApplicationId((current) => current === application.id ? '' : application.id)}
+                          >
+                            Change
+                          </button>
+                          {editingApplicationId === application.id && (
+                            <>
+                              <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Approved')}>Approve</button>
+                              <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Reserved')}>
+                                {isReviewing ? 'Saving…' : 'Reserve'}
+                              </button>
+                              <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Rejected')}>
+                                {isReviewing ? 'Saving…' : 'Reject'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!loading && filteredApplications.length === 0 && (
+                <tr>
+                  <td colSpan="7" className="tutor-review-empty-cell">
+                    {applications.length === 0
+                      ? 'No tutor applications have been submitted yet.'
+                      : 'No applications match these filters.'}
+                  </td>
+                </tr>
+              )}
+              {loading && applications.length === 0 && (
+                <tr><td colSpan="7" className="tutor-review-empty-cell">Loading tutor applications…</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="tutor-review-result-count">
+          Showing {filteredApplications.length} of {applications.length} applications
+        </p>
+      </section>
+
+      {selectedApplication && (
+        <div
+          className="tutor-review-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedApplicationId('');
+          }}
+        >
+          <section className="tutor-review-modal" role="dialog" aria-modal="true" aria-labelledby="tutor-review-modal-title">
+            <header className="tutor-review-modal-header">
+              <div>
+                <p className="tutor-review-eyebrow">Applicant CV</p>
+                <h2 id="tutor-review-modal-title">{selectedApplication.applicantName}</h2>
+                <span>{selectedApplication.cv.fileName} · {formatFileSize(selectedApplication.cv.sizeBytes)}</span>
+              </div>
+              <button type="button" className="tutor-review-modal-close" aria-label="Close CV preview" onClick={() => setSelectedApplicationId('')}>
+                <X size={20} />
+              </button>
+            </header>
+            <div className="tutor-review-pdf-preview">
+              {cvLoading && <p role="status">Loading secure PDF preview…</p>}
+              {cvError && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{cvError}</p>}
+              {cvUrl && <iframe src={cvUrl} title={`${selectedApplication.applicantName} CV preview`} />}
+            </div>
+            <footer className="tutor-review-modal-footer">
+              {cvUrl && (
+                <a className="btn tutor-review-outline-button" href={cvUrl} download={selectedApplication.cv.fileName}>
+                  <Download size={15} /> Download PDF
+                </a>
+              )}
+              <div className="tutor-review-row-actions">
+                {getStatusKey(selectedApplication.status) !== 'under-review' && (
+                  <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Under Review')}>
+                    {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Revert'}
+                  </button>
+                )}
+                <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Approved')}>
+                  {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Approve'}
+                </button>
+                <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Reserved')}>
+                  {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reserve'}
+                </button>
+                <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Rejected')}>
+                  {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reject'}
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}

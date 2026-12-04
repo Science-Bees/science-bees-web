@@ -44,7 +44,7 @@ export default function FinancialOfficerView({
       {
         label: 'Amount (R)',
         data: [transactionTotals.income, transactionTotals.expenses],
-        backgroundColor: ['#8c52ff', '#e6c976'],
+        backgroundColor: ['#8c50fc', '#9a6700'],
       },
     ],
   };
@@ -58,7 +58,7 @@ export default function FinancialOfficerView({
           Number(opsData.budgets.academic_head || 0),
           Number(opsData.budgets.wellness_welfare || 0),
         ],
-        backgroundColor: ['#8c52ff', '#e6c976', '#68c6a5'],
+        backgroundColor: ['#8c50fc', '#9a6700', '#047857'],
       },
     ],
   };

@@ -1,7 +1,7 @@
-import { getApiBaseUrl, requestApi } from '../services/apiClient';
+import { requestApi, requestApiBlob } from '../services/apiClient';
 
-export function getTutorApplications() {
-  return requestApi('/api/tutor-applications');
+export function getTutorApplications(options = {}) {
+  return requestApi('/api/tutor-applications', options);
 }
 
 export function submitTutorApplication(application) {
@@ -20,6 +20,6 @@ export function updateTutorApplicationStatus(id, status) {
   });
 }
 
-export function getTutorApplicationCvUrl(id) {
-  return `${getApiBaseUrl()}/api/tutor-applications/${encodeURIComponent(id)}/cv`;
+export function getTutorApplicationCv(id, options = {}) {
+  return requestApiBlob(`/api/tutor-applications/${encodeURIComponent(id)}/cv`, options);
 }

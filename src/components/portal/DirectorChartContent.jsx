@@ -46,7 +46,7 @@ export default function DirectorChartContent({ title, description, type = 'bar',
       legend: {
         position: 'bottom',
         labels: {
-          color: '#e6e1ef',
+          color: '#140c28',
           boxWidth: 12,
           padding: 16,
         },
@@ -55,13 +55,13 @@ export default function DirectorChartContent({ title, description, type = 'bar',
     ...(type !== 'doughnut' && {
       scales: {
         x: {
-          ticks: { color: '#b5afc1' },
+          ticks: { color: '#716a7e' },
           grid: { display: false },
         },
         y: {
           beginAtZero: true,
-          ticks: { color: '#b5afc1', precision: 0 },
-          grid: { color: 'rgba(196, 181, 253, 0.12)' },
+          ticks: { color: '#716a7e', precision: 0 },
+          grid: { color: 'rgba(20, 12, 40, 0.12)' },
         },
       },
     }),
