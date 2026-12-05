@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible defect in the Science Bees web application.
+title: "[Bug]: "
+body:
+  - type: dropdown
+    id: workstream
+    attributes:
+      label: Workstream
+      options:
+        - Frontend UI
+        - Backend API
+        - Database & Storage
+        - Security & POPIA
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P0
+        - P1
+        - P2
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include visible error details, but remove personal data and secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: List the observable conditions that will make this defect fixed.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true

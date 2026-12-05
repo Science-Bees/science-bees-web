@@ -7,12 +7,19 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+node_modules/
+dist/
+dist-ssr/
+.build-check/
 *.local
 coverage
 .vite
+bin/
+obj/
+Properties/launchSettings.json
+Data/*.json
+!Data/*.example.json
+!Data/*.template.json
 
 # Local environment variables
 .env
