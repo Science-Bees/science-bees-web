@@ -1,4 +1,4 @@
-export const TUTOR_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const TUTOR_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const TUTOR_TIME_SLOTS = Array.from({ length: 28 }, (_, index) => {
   const totalMinutes = 8 * 60 + index * 30;
   return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
@@ -6,7 +6,9 @@ export const TUTOR_TIME_SLOTS = Array.from({ length: 28 }, (_, index) => {
 
 export function registrationMatchesTutor(registration, tutor) {
   if (registration.enrollmentAssignments?.length) {
-    return registration.enrollmentAssignments.some((assignment) => assignment.tutorId === tutor.id);
+    return registration.enrollmentAssignments.some((assignment) =>
+      assignment.tutorId === tutor.id && assignment.status !== 'Completed'
+    );
   }
   return registration.division === tutor.division &&
     registration.subjects?.some((subject) =>
@@ -31,16 +33,15 @@ export function getTutorRoster(registrations, tutor, tutorAssignments = []) {
   );
   const assignedLevels = subjectAssignments.filter((assignment) => assignment.tutorId === tutor.id);
   const hasSubjectAssignments = subjectAssignments.length > 0;
-  if (hasSubjectAssignments && assignedLevels.length === 0) return [];
 
-  return registrations.filter(
-    (registration) =>
-      registration.status === 'Enrolled' &&
+  return registrations.filter((registration) => {
+    const hasEnrollmentAssignments = registration.enrollmentAssignments?.length > 0;
+    return registration.status === 'Enrolled' &&
       registrationMatchesTutor(registration, tutor) &&
-      (registration.enrollmentAssignments?.length > 0 ||
+      (hasEnrollmentAssignments ||
         !hasSubjectAssignments ||
-        registrationMatchesAssignedLevel(registration, assignedLevels))
-  );
+        (assignedLevels.length > 0 && registrationMatchesAssignedLevel(registration, assignedLevels)));
+  });
 }
 
 export function getTutorMonthlyShare(registrations, tutor, commissionPercent, tutorAssignments = []) {
@@ -50,7 +51,9 @@ export function getTutorMonthlyShare(registrations, tutor, commissionPercent, tu
     const monthlyTotal = Number(student.totalAmount);
     if (subjectCount === 0 || !Number.isFinite(monthlyTotal)) return total;
     const assignedSubjectCount = student.enrollmentAssignments?.length
-      ? student.enrollmentAssignments.filter((assignment) => assignment.tutorId === tutor.id).length
+      ? student.enrollmentAssignments.filter((assignment) =>
+        assignment.tutorId === tutor.id && assignment.status !== 'Completed'
+      ).length
       : Math.max(1, student.subjects.filter((subject) =>
         subject === tutor.subject || subject.startsWith(`${tutor.subject} `)
       ).length);

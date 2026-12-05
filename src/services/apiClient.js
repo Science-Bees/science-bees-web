@@ -19,9 +19,11 @@ export async function requestApi(path, options = {}) {
   const controller = new AbortController();
   const externalSignal = options.signal;
   const responseType = options.responseType || 'json';
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const fetchOptions = { ...options };
   delete fetchOptions.responseType;
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  delete fetchOptions.timeoutMs;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const abortFromCaller = () => controller.abort();
   externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
 
@@ -65,7 +67,7 @@ export async function requestApi(path, options = {}) {
     if (externalSignal?.aborted || error instanceof ApiUnavailableError) throw error;
     if (controller.signal.aborted) {
       throw new ApiUnavailableError(
-        `The API request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds.`,
+        `The API request timed out after ${timeoutMs / 1000} seconds.`,
         { cause: error }
       );
     }

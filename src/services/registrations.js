@@ -1,5 +1,6 @@
 import { INITIAL_REGISTRATIONS } from '../data/mockStudents';
 import {
+  ApiUnavailableError,
   readLocalJson,
   requestApi,
   requestApiBlob,
@@ -59,15 +60,37 @@ export async function getRegistrationPage(query = {}, signal) {
   return { ...page, offline: page.offline === true };
 }
 
-export async function createRegistration(payload) {
-  const result = await requestApi(
-    '/api/registrations',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }
+export function getRegistrationById(id, signal) {
+  return requestApi(`/api/registrations/${encodeURIComponent(id)}`, { signal });
+}
+
+export function getRegistrationRenewalSource(id, signal) {
+  return requestApi(
+    `/api/registrations/${encodeURIComponent(id)}/renewal-source`,
+    { signal }
   );
+}
+
+export async function createRegistration(payload) {
+  let result;
+  try {
+    result = await requestApi(
+      '/api/registrations',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
+  } catch (error) {
+    if (error instanceof ApiUnavailableError && error.message.includes('timed out')) {
+      throw new ApiUnavailableError(
+        'We could not confirm the registration response. It may already be saved; please contact Science Bees Admin before submitting again.',
+        { cause: error }
+      );
+    }
+    throw error;
+  }
   const invoicePdf = typeof result.invoicePdf === 'string' && result.invoicePdf.length > 0
     ? new Blob([
         Uint8Array.from(
@@ -79,6 +102,7 @@ export async function createRegistration(payload) {
   return {
     ...result.registration,
     emailSent: result.emailSent,
+    emailPending: result.emailPending,
     emailError: result.emailError,
     invoicePdf,
   };
@@ -131,9 +155,10 @@ export function getRegistrationDocument(id, documentType = 'invoice') {
   );
 }
 
-export async function getAvailableCourseOptions(division, gradeOrYear, signal) {
+export async function getAvailableCourseOptions(division, gradeOrYear, intake, signal) {
   const params = new URLSearchParams({ division });
   if (gradeOrYear) params.set('gradeOrYear', gradeOrYear);
+  if (intake) params.set('intake', intake);
   const options = await requestApi(
     `/api/course-offerings/available?${params.toString()}`,
     { signal }
@@ -144,6 +169,14 @@ export async function getAvailableCourseOptions(division, gradeOrYear, signal) {
     );
   }
   return options;
+}
+
+export function rollOverSemester(academicYear, sendRenewalEmails) {
+  return requestApi('/api/registrations/rollover-semester', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ academicYear, sendRenewalEmails }),
+  });
 }
 
 export async function getTutorGroups(signal) {

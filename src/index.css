@@ -3110,8 +3110,15 @@ a {
   gap: 0.5rem;
 }
 
+.registration-subject-group-options {
+  display: grid;
+  gap: 0.5rem;
+  --subject-color: rgb(var(--program-art-rgb));
+}
+
 .registration-subject-groups h4 {
   margin: 0;
+  color: var(--subject-color);
 }
 
 .registration-group-option {
@@ -3119,14 +3126,14 @@ a {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.75rem;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid color-mix(in srgb, var(--subject-color) 25%, var(--border-hairline));
   border-radius: 0.35rem;
   cursor: pointer;
 }
 
 .registration-group-option.is-selected {
-  border-color: var(--hive-green-dark);
-  background: #f3faf6;
+  border-color: var(--subject-color);
+  background: color-mix(in srgb, var(--subject-color) 10%, white);
 }
 
 .registration-group-option input {
@@ -3212,6 +3219,161 @@ a {
 .registration-detail-card {
   display: grid;
   gap: 1rem;
+}
+
+.tutor-review-table.registration-list-table {
+  min-width: 880px;
+}
+
+.registration-list-table tbody tr.is-selected {
+  background: #f7f3ff;
+}
+
+.registration-row-name {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--portal-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 850;
+  text-align: left;
+  cursor: pointer;
+}
+
+.registration-row-name:hover,
+.registration-row-name:focus-visible {
+  color: #7c3aed;
+  text-decoration: underline;
+}
+
+.registration-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.61rem;
+  font-weight: 850;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.registration-status-pill.is-registered {
+  background: #fcf0c4;
+  color: #9a6700;
+}
+
+.registration-status-pill.is-enrolled {
+  background: #d0f8e4;
+  color: #047857;
+}
+
+.registration-processing-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid #d9c8fb;
+  border-radius: 5px;
+  background: #f7f3ff;
+  color: var(--portal-ink);
+  font-size: 0.82rem;
+}
+
+.registration-processing-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #d9c8fb;
+  border-top-color: #7c3aed;
+  border-radius: 50%;
+  animation: registration-processing-spin 0.8s linear infinite;
+}
+
+.registration-expanded-details {
+  margin-top: 1rem;
+}
+
+.registration-details-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+  background: rgba(20, 12, 40, 0.48);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+
+.registration-details-modal {
+  display: flex;
+  width: min(100%, 1120px);
+  max-height: 94vh;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 24px 90px rgba(8, 3, 18, 0.35);
+}
+
+.registration-details-modal-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.registration-details-modal-header h2 {
+  margin: 0.2rem 0 0;
+  color: var(--portal-ink);
+  font-size: 1.05rem;
+}
+
+.registration-details-modal-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem 1rem;
+}
+
+.registration-details-modal-content .registration-expanded-details {
+  margin-top: 1rem;
+}
+
+.registration-empty-cell {
+  padding: 2rem !important;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@keyframes registration-processing-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .registration-details-backdrop {
+    padding: 0.4rem;
+  }
+
+  .registration-details-modal {
+    max-height: 98vh;
+  }
+
+  .registration-details-modal-header {
+    padding: 0.8rem;
+  }
+
+  .registration-details-modal-content {
+    padding-inline: 0.65rem;
+  }
 }
 
 .registration-detail-heading {

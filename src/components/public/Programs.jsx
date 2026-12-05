@@ -16,24 +16,25 @@ import {
   DEFAULT_PRICING,
   HS_EXTRA_SUBJECT_PRICE,
   HS_PROMOTION_PRICES,
+  SUBJECT_COLORS,
   SUBJECTS,
 } from '../../data/subjects';
 import BeeMeadow from './BeeMeadow';
 
 const SUBJECT_ART = {
   HS: {
-    Mathematics: { Icon: Sigma, color: '220 167 72' },
-    'Physical Sciences': { Icon: Atom, color: '77 139 194' },
-    'Life Sciences': { Icon: Dna, color: '82 153 112' },
-    Geography: { Icon: Globe, color: '60 145 151' },
-    Accounting: { Icon: Calculator, color: '132 107 177' },
-    'Business Studies': { Icon: ChartNoAxesCombined, color: '208 128 76' },
+    Mathematics: Sigma,
+    'Physical Sciences': Atom,
+    'Life Sciences': Dna,
+    Geography: Globe,
+    Accounting: Calculator,
+    'Business Studies': ChartNoAxesCombined,
   },
   UNI: {
-    Informatics: { Icon: LaptopMinimal, color: '215 160 68' },
-    'Computer Science': { Icon: Code2, color: '82 132 191' },
-    Mathematics: { Icon: Sigma, color: '220 167 72' },
-    Chemistry: { Icon: FlaskConical, color: '68 151 126' },
+    Informatics: LaptopMinimal,
+    'Computer Science': Code2,
+    Mathematics: Sigma,
+    Chemistry: FlaskConical,
   },
 };
 
@@ -212,7 +213,8 @@ export default function Programs({ onSelectProgram, pricing }) {
 
         <div className="grid-3">
           {SUBJECTS[activeTab].map((subject, index) => {
-            const { Icon: ArtIcon, color } = SUBJECT_ART[activeTab][subject];
+            const ArtIcon = SUBJECT_ART[activeTab][subject];
+            const color = SUBJECT_COLORS[activeTab][subject];
             return (
               <a
                 key={subject}

@@ -16,7 +16,9 @@ export function usePricing() {
     const controller = new AbortController();
     getPricing(controller.signal)
       .then(setPricing)
-      .catch((error) => setPricingError(error.message));
+      .catch((error) => {
+        if (!controller.signal.aborted) setPricingError(error.message);
+      });
     return () => {
       controller.abort();
       clearTimeout(saveTimer.current);

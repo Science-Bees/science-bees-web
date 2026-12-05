@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL_REGISTRATIONS } from '../data/mockStudents';
 import {
   createRegistration,
   enrollRegistration,
+  getRegistrationById,
   getRegistrationPage,
   replaceRegistrationSubject,
   retryRegistrationEnrollment,
@@ -22,6 +23,50 @@ export function useRegistrations() {
     registrationsRef.current = next;
     setRegistrations(next);
   }, []);
+
+  useEffect(() => {
+    const processing = registrations.filter((registration) => registration.enrollmentProcessing);
+    if (processing.length === 0) return undefined;
+
+    let active = true;
+    let polling = false;
+    const refresh = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const results = await Promise.all(processing.map(async (registration) => {
+          try {
+            return await getRegistrationById(registration.id);
+          } catch (error) {
+            return { pollingError: error };
+          }
+        }));
+        if (!active) return;
+
+        const refreshed = results.filter((result) => !result?.pollingError);
+        const failed = results.find((result) => result?.pollingError)?.pollingError;
+        if (refreshed.length > 0) {
+          const refreshedById = new Map(refreshed.map((registration) => [registration.id, registration]));
+          replaceRegistrations(registrationsRef.current.map((registration) =>
+            refreshedById.has(registration.id)
+              ? { ...registration, ...refreshedById.get(registration.id) }
+              : registration
+          ));
+          setRegistrationError('');
+        } else if (failed) {
+          setRegistrationError(`Enrollment is still processing; status refresh will retry. ${failed.message}`);
+        }
+      } finally {
+        polling = false;
+      }
+    };
+
+    const intervalId = window.setInterval(refresh, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [registrations, replaceRegistrations]);
 
   const loadRegistrations = useCallback(async (search = '', signal) => {
     const page = await getRegistrationPage({ limit: 50, search }, signal);

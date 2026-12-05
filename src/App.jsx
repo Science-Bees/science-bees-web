@@ -37,7 +37,11 @@ export default function App() {
     registrationError,
   } = useRegistrations();
   const { pricing, pricingError, calculateTotal, toggleDiscount, updatePricing } = usePricing();
-  const [division, setDivision] = useState('HS');
+  const [division, setDivision] = useState(() =>
+    new URLSearchParams(window.location.search).get('division')?.toUpperCase() === 'UNI'
+      ? 'UNI'
+      : 'HS'
+  );
   const [selectedSubjects, setSelectedSubjects] = useState([]);
 
   useEffect(() => {

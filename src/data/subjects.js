@@ -50,3 +50,20 @@ export const SUBJECTS = {
     'Chemistry',
   ],
 };
+
+export const SUBJECT_COLORS = {
+  HS: {
+    Mathematics: '220 167 72',
+    'Physical Sciences': '77 139 194',
+    'Life Sciences': '82 153 112',
+    Geography: '60 145 151',
+    Accounting: '132 107 177',
+    'Business Studies': '208 128 76',
+  },
+  UNI: {
+    Informatics: '215 160 68',
+    'Computer Science': '82 132 191',
+    Mathematics: '220 167 72',
+    Chemistry: '68 151 126',
+  },
+};

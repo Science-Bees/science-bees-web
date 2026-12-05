@@ -5,8 +5,10 @@ import TutorAvailabilityGrid from '../TutorAvailabilityGrid';
 import TutorApplicationReview from './TutorApplicationReview';
 import TutorInterviewMeetingLinkManager from './TutorInterviewMeetingLinkManager';
 import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
+import { getAcademicTermLabel } from '../../../data/academicTerms';
 import RegistrationEnrollmentPanel from '../RegistrationEnrollmentPanel';
 import CourseGroupManager from '../CourseGroupManager';
+import { getTutorGroups, rollOverSemester } from '../../../services/registrations';
 import {
   getTutorApplications,
   completeTutorInterview,
@@ -31,6 +33,14 @@ export default function AcademicHeadView({
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applicationsError, setApplicationsError] = useState('');
   const [reviewingApplicationId, setReviewingApplicationId] = useState('');
+  const [tutorGroups, setTutorGroups] = useState([]);
+  const [tutorGroupsLoading, setTutorGroupsLoading] = useState(true);
+  const [tutorGroupsError, setTutorGroupsError] = useState('');
+  const [rolloverYear, setRolloverYear] = useState(String(new Date().getFullYear()));
+  const [sendRenewalEmails, setSendRenewalEmails] = useState(false);
+  const [rolloverPending, setRolloverPending] = useState(false);
+  const [rolloverError, setRolloverError] = useState('');
+  const [rolloverResult, setRolloverResult] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +54,26 @@ export default function AcademicHeadView({
       })
       .finally(() => {
         if (active) setApplicationsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    getTutorGroups(controller.signal)
+      .then((groups) => {
+        if (active) setTutorGroups(groups);
+      })
+      .catch((error) => {
+        if (active && !controller.signal.aborted) setTutorGroupsError(error.message);
+      })
+      .finally(() => {
+        if (active) setTutorGroupsLoading(false);
       });
 
     return () => {
@@ -114,7 +144,35 @@ export default function AcademicHeadView({
     }
   };
 
+  const handleSemesterRollover = async (event) => {
+    event.preventDefault();
+    const academicYear = Number(rolloverYear);
+    if (!Number.isInteger(academicYear) || academicYear < 2000 || academicYear > 9999) {
+      setRolloverError('Enter a valid academic year.');
+      return;
+    }
+    if (!window.confirm(
+      `Complete active Semester 1 assignments for ${academicYear}? Full-Year assignments will stay active.`
+    )) {
+      return;
+    }
+
+    setRolloverPending(true);
+    setRolloverError('');
+    setRolloverResult(null);
+    try {
+      setRolloverResult(await rollOverSemester(academicYear, sendRenewalEmails));
+    } catch (error) {
+      setRolloverError(error.message);
+    } finally {
+      setRolloverPending(false);
+    }
+  };
+
   const filteredResources = opsData.academicResources.filter((r) => r.division === divisionTab);
+  const filteredTutorGroups = tutorGroups.filter((group) =>
+    group.division === divisionTab && group.isActive
+  );
   const filteredAppsCount = savedApplications.filter((application) => application.division === divisionTab).length;
   const filteredAvailability = opsData.tutorAvailability.filter((slot) => slot.division === divisionTab);
   const filteredPromoDays = opsData.marketingPromoDays.filter((promo) => promo.division === divisionTab);
@@ -204,6 +262,11 @@ export default function AcademicHeadView({
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'offerings'} onClick={() => setSectionTab('offerings')}>
           Active course groups
         </button>
+        {divisionTab === 'UNI' && (
+          <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'semester-rollover'} onClick={() => setSectionTab('semester-rollover')}>
+            Semester rollover
+          </button>
+        )}
         <button type="button" className="btn portal-tab" aria-pressed={sectionTab === 'upcoming'} onClick={() => setSectionTab('upcoming')}>
           + Future Academic Pages
         </button>
@@ -255,7 +318,7 @@ export default function AcademicHeadView({
               </section>
             ))}
             {assignmentTutors.length === 0 && (
-              <p className="portal-form-error">There are no demo tutor accounts for this division yet.</p>
+              <p className="portal-form-error">There are no tutor accounts for this division yet.</p>
             )}
           </article>
         </div>
@@ -274,11 +337,52 @@ export default function AcademicHeadView({
         <CourseGroupManager tutors={tutors} division={divisionTab} />
       )}
 
+      {sectionTab === 'semester-rollover' && divisionTab === 'UNI' && (
+        <div className="portal-student-list">
+          <article className="portal-card">
+            <h3 className="portal-section-title">University Semester 1 rollover</h3>
+            <p className="portal-muted">
+              Marks active Semester 1 module assignments for the selected academic year as completed. Active Full-Year modules keep their seats and remain on tutor rosters.
+            </p>
+            {rolloverError && <p className="portal-form-error" role="alert">{rolloverError}</p>}
+            {rolloverResult && (
+              <p className="portal-form-message" role="status">
+                Academic year {rolloverResult.academicYear}: {rolloverResult.completedAssignments} assignment(s) completed across {rolloverResult.affectedRegistrations} registration(s). {rolloverResult.renewalEmailsQueued} renewal email(s) queued.
+              </p>
+            )}
+            <form className="tutor-date-form" onSubmit={handleSemesterRollover}>
+              <label className="form-field">
+                <span>Academic year</span>
+                <input
+                  type="number"
+                  required
+                  min="2000"
+                  max="9999"
+                  value={rolloverYear}
+                  onChange={(event) => setRolloverYear(event.target.value)}
+                />
+              </label>
+              <label className="academic-assignment-field">
+                <input
+                  type="checkbox"
+                  checked={sendRenewalEmails}
+                  onChange={(event) => setSendRenewalEmails(event.target.checked)}
+                />
+                Queue Semester 2 renewal links for affected students and guarantors
+              </label>
+              <button type="submit" className="btn btn-purple" disabled={rolloverPending}>
+                {rolloverPending ? 'Processing rollover…' : 'Complete Semester 1 rollover'}
+              </button>
+            </form>
+          </article>
+        </div>
+      )}
+
       {sectionTab === 'timetable' && (
         <div className="portal-student-list">
           <article className="portal-card">
             <h3 className="portal-section-title">Tutor availability · {divisionTab === 'HS' ? 'High School' : 'University'}</h3>
-            <p className="portal-muted">Weekly availability submitted by tutors, Monday–Saturday, 08:00–22:00.</p>
+            <p className="portal-muted">Weekly availability submitted by tutors, Monday–Sunday, 08:00–22:00.</p>
             {filteredAvailability.length === 0 ? (
               <p className="portal-muted">Tutors have not added availability for this division yet.</p>
             ) : (
@@ -288,6 +392,43 @@ export default function AcademicHeadView({
                   availability={filteredAvailability}
                   readOnly
                 />
+              </div>
+            )}
+            <h3 className="portal-section-title">Tutor group schedules · {divisionTab === 'HS' ? 'High School' : 'University'}</h3>
+            {tutorGroupsLoading ? (
+              <p className="portal-muted" role="status">Loading tutor group schedules…</p>
+            ) : tutorGroupsError ? (
+              <p className="portal-form-error" role="alert">{tutorGroupsError}</p>
+            ) : filteredTutorGroups.length === 0 ? (
+              <p className="portal-muted">There are no active tutor group schedules for this division.</p>
+            ) : (
+              <div className="portal-timetable-scroll">
+                <table className="portal-timetable">
+                  <thead>
+                    <tr>
+                      <th scope="col">Level</th>
+                      <th scope="col">Subject / module</th>
+                      <th scope="col">Academic year / term</th>
+                      <th scope="col">Group</th>
+                      <th scope="col">Tutor</th>
+                      <th scope="col">Weekly sessions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTutorGroups.map((group) => (
+                      <tr key={group.id}>
+                        <th scope="row">{group.gradeOrYear}</th>
+                        <td>{group.subject}</td>
+                        <td>{getAcademicTermLabel(group.term)} · {group.academicYear}</td>
+                        <td>{group.tier}</td>
+                        <td>{group.tutorName}</td>
+                        <td>{group.schedule.map((slot) =>
+                          `${slot.day} ${slot.startTime}–${slot.endTime}`
+                        ).join(' · ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </article>

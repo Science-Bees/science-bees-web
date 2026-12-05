@@ -372,7 +372,7 @@ export default function TutorView({
             <div className="portal-student-card">
               <div>
                 <h3 className="portal-section-title">Weekly availability and classes</h3>
-                <p className="portal-muted">Set availability in 30-minute blocks, Monday–Saturday, 08:00–22:00.</p>
+                <p className="portal-muted">Set availability in 30-minute blocks, Monday–Sunday, 08:00–22:00.</p>
               </div>
               <button
                 type="button"

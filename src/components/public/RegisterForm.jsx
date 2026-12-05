@@ -7,10 +7,16 @@ import {
   HS_GOALS,
   HS_EXTRA_SUBJECT_PRICE,
   HS_PROMOTION_PRICES,
+  SUBJECT_COLORS,
 } from '../../data/subjects';
-import { getAvailableCourseOptions } from '../../services/registrations';
+import {
+  getAvailableCourseOptions,
+  getRegistrationRenewalSource,
+} from '../../services/registrations';
+import { getAcademicTermLabel } from '../../data/academicTerms';
 
 const EMPTY_COURSE_OPTIONS = [];
+const EMPTY_ACTIVE_MODULES = [];
 
 function schedulesOverlap(first, second) {
   return first.some((left) => second.some((right) => {
@@ -25,6 +31,7 @@ function schedulesOverlap(first, second) {
 }
 
 function SelectedGroupPicker({
+  division,
   selectedSubjects,
   optionsForLevel,
   selectedGroupIds,
@@ -38,41 +45,47 @@ function SelectedGroupPicker({
     <fieldset className="registration-group-selection">
       <legend>Choose one class group for each selected subject/module</legend>
       <p className="portal-muted">
-        Each group keeps the same tutor and recurring class times. Your request cannot be submitted until a group is selected for every subject.
+        Each group keeps the same tutor and recurring class times. Your request cannot be submitted until a group is selected for every subject. <strong>Please make sure that the times do not clash with one another if 2 or more are selected.</strong>
       </p>
       {selectedSubjects.map((subject) => {
         const option = optionsForLevel.find((item) => item.subject === subject);
         return (
           <div key={subject} className="registration-subject-groups">
-            <h4>{subject}</h4>
-            {(option?.groups || []).map((group) => (
-              <label
-                key={group.id}
-                className={`registration-group-option${selectedGroupIds[subject] === group.id ? ' is-selected' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name={`group-${subject}`}
-                  value={group.id}
-                  checked={selectedGroupIds[subject] === group.id}
-                  disabled={
-                    selectedGroupIds[subject] !== group.id &&
-                    groupConflictsWithAnotherSelection(subject, group)
-                  }
-                  onChange={() => onSelectGroup(subject, group.id)}
-                />
-                <span>
-                  <strong>{group.isDemo ? 'DEMO · ' : ''}Group {group.tier}</strong>
-                  {' · '}{group.tutorName} · {group.remainingCapacity} place{group.remainingCapacity === 1 ? '' : 's'} left
-                  <span className="registration-group-schedule">
-                    {group.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(' · ')}
+            <div
+              className="registration-subject-group-options"
+              style={{ '--program-art-rgb': SUBJECT_COLORS[division]?.[subject] || '132 107 177' }}
+            >
+              <h4>{subject}</h4>
+              {(option?.groups || []).map((group) => (
+                <label
+                  key={group.id}
+                  className={`registration-group-option${selectedGroupIds[subject] === group.id ? ' is-selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name={`group-${subject}`}
+                    value={group.id}
+                    checked={selectedGroupIds[subject] === group.id}
+                    disabled={
+                      selectedGroupIds[subject] !== group.id &&
+                      groupConflictsWithAnotherSelection(subject, group)
+                    }
+                    onChange={() => onSelectGroup(subject, group.id)}
+                  />
+                  <span>
+                    <strong>{subject} · Group {group.tier}</strong>
+                    {' · '}{getAcademicTermLabel(option?.term)} {option?.academicYear}
+                    {' · '}{group.remainingCapacity} place{group.remainingCapacity === 1 ? '' : 's'} left
+                    <span className="registration-group-schedule">
+                      {group.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(' · ')}
+                    </span>
                   </span>
-                </span>
-              </label>
-            ))}
-            {(option?.groups || []).length === 0 && (
-              <p className="portal-form-error">No available groups remain for this subject. Remove it or refresh the offerings.</p>
-            )}
+                </label>
+              ))}
+              {(option?.groups || []).length === 0 && (
+                <p className="portal-form-error">No available groups remain for this subject. Remove it or refresh the offerings.</p>
+              )}
+            </div>
           </div>
         );
       })}
@@ -115,6 +128,16 @@ export default function RegisterForm({
 
   // University Specific Fields
   const [universityLevel, setUniversityLevel] = useState('');
+  const [intake, setIntake] = useState(() => {
+    const requestedIntake = new URLSearchParams(window.location.search).get('intake')?.toUpperCase();
+    return requestedIntake === 'S2' ? 'S2' : 'S1';
+  });
+  const [renewalId] = useState(() =>
+    new URLSearchParams(window.location.search).get('renewFrom') || ''
+  );
+  const [renewalSource, setRenewalSource] = useState(null);
+  const [renewalLoading, setRenewalLoading] = useState(Boolean(renewalId));
+  const [renewalError, setRenewalError] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [courseOptionsResult, setCourseOptionsResult] = useState({ key: '', options: [], error: '' });
 
@@ -144,6 +167,7 @@ export default function RegisterForm({
   };
 
   const handleDivisionChange = (newDiv) => {
+    if (renewalId && newDiv !== 'UNI') return;
     setDivision(newDiv);
     setSelectedSubjects([]);
     setSelectedGroupIds({});
@@ -164,8 +188,33 @@ export default function RegisterForm({
     setSelectedGroupIds((current) => ({ ...current, [subject]: groupId }));
   };
 
+  useEffect(() => {
+    if (!renewalId) return undefined;
+    const controller = new AbortController();
+    getRegistrationRenewalSource(renewalId, controller.signal)
+      .then((source) => {
+        setRenewalSource(source);
+        setDivision('UNI');
+        setStudentName(source.studentName || '');
+        setStudentEmail(source.studentEmail || '');
+        setGuarantorName(source.guarantorName || '');
+        setGuarantorEmail(source.invoiceEmail || '');
+        setWhatsapp(source.whatsapp || '');
+        setUniversityLevel(source.gradeOrYear || '');
+        setIntake('S2');
+        setRenewalError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setRenewalError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRenewalLoading(false);
+      });
+    return () => controller.abort();
+  }, [renewalId, setDivision]);
+
   const billing = calculateTotal(division, selectedSubjects.length);
-  const optionsKey = `${division}:${division === 'HS' ? grade : ''}`;
+  const optionsKey = `${division}:${division === 'HS' ? grade : ''}:${division === 'UNI' ? intake : ''}`;
   const courseOptionsLoading = courseOptionsResult.key !== optionsKey;
   const courseOptions = courseOptionsResult.key === optionsKey
     ? courseOptionsResult.options
@@ -178,9 +227,15 @@ export default function RegisterForm({
   const selectedLevel = division === 'HS'
     ? grade
     : availableLevels.includes(universityLevel) ? universityLevel : availableLevels[0] || '';
+  const continuingFullYearModules = renewalSource?.activeFullYearModules || EMPTY_ACTIVE_MODULES;
   const optionsForLevel = useMemo(
-    () => courseOptions.filter((option) => option.gradeOrYear === selectedLevel),
-    [courseOptions, selectedLevel],
+    () => courseOptions.filter((option) =>
+      option.gradeOrYear === selectedLevel &&
+      !continuingFullYearModules.some((module) =>
+        module.subject === option.subject && module.academicYear === option.academicYear
+      )
+    ),
+    [courseOptions, continuingFullYearModules, selectedLevel],
   );
   const chosenGroups = selectedSubjects
     .map((subject) => ({
@@ -194,6 +249,10 @@ export default function RegisterForm({
     chosenGroups.slice(index + 1).some((other) =>
       schedulesOverlap(choice.group.schedule, other.group.schedule)
     )
+  );
+  const continuingFullYearSchedule = continuingFullYearModules.flatMap((module) => module.schedule || []);
+  const overlapsContinuingFullYear = chosenGroups.some((choice) =>
+    schedulesOverlap(choice.group.schedule, continuingFullYearSchedule)
   );
   const eligibleSubjects = useMemo(
     () => new Set(optionsForLevel.map((option) => option.subject)),
@@ -212,8 +271,13 @@ export default function RegisterForm({
 
   useEffect(() => {
     const controller = new AbortController();
-    const key = `${division}:${division === 'HS' ? grade : ''}`;
-    getAvailableCourseOptions(division, division === 'HS' ? grade : '', controller.signal)
+    const key = `${division}:${division === 'HS' ? grade : ''}:${division === 'UNI' ? intake : ''}`;
+    getAvailableCourseOptions(
+      division,
+      division === 'HS' ? grade : '',
+      division === 'UNI' ? intake : '',
+      controller.signal
+    )
       .then((options) => setCourseOptionsResult({ key, options, error: '' }))
       .catch((error) => {
         if (!controller.signal.aborted) {
@@ -221,7 +285,7 @@ export default function RegisterForm({
         }
       })
     return () => controller.abort();
-  }, [division, grade]);
+  }, [division, grade, intake]);
 
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
   const promotionAppliesToDivision =
@@ -230,6 +294,10 @@ export default function RegisterForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (renewalLoading || (renewalId && !renewalSource)) {
+      setSubmitError(renewalError || 'The returning-student registration is still being verified. Please wait.');
+      return;
+    }
     if (selectedSubjects.length === 0) {
       setSubmitError('Please select at least one subject/module.');
       return;
@@ -266,10 +334,19 @@ export default function RegisterForm({
       whatsapp,
       gradeOrYear: selectedLevel,
       subjects: selectedSubjects,
-      selectedTutorGroups: selectedSubjects.map((subject) => ({
-        subject,
-        tutorGroupId: selectedGroupIds[subject],
-      })),
+      ...(division === 'UNI' ? {
+        intake,
+        previousRegistrationId: renewalSource?.previousRegistrationId || null,
+      } : {}),
+      selectedTutorGroups: selectedSubjects.map((subject) => {
+        const option = optionsForLevel.find((item) => item.subject === subject);
+        return {
+          subject,
+          tutorGroupId: selectedGroupIds[subject],
+          academicYear: option?.academicYear,
+          term: option?.term,
+        };
+      }),
       ...(division === 'HS'
         ? { frequency, currentLevel, schoolName, primaryGoal }
         : {}),
@@ -306,7 +383,7 @@ export default function RegisterForm({
       `• Subjects: ${inv.subjects.join(', ')}\n` +
       (inv.frequency ? `• Preferred frequency: ${inv.frequency}\n` : '') +
       (inv.selectedTutorGroups?.length
-        ? `• Selected classes: ${inv.selectedTutorGroups.map((selection) => `${selection.subject} with ${selection.tutorName} (${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}-${slot.endTime}`).join(', ')})`).join('; ')}\n`
+        ? `• Selected classes: ${inv.selectedTutorGroups.map((selection) => `${selection.subject} · ${getAcademicTermLabel(selection.term)} ${selection.academicYear} (${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}-${slot.endTime}`).join(', ')})`).join('; ')}\n`
         : '') +
       `• Monthly quote: R${inv.totalAmount}\n` +
       `Please confirm the payment instructions. I will send proof of payment after I have paid.`;
@@ -320,7 +397,7 @@ export default function RegisterForm({
           <p className="section-kicker">05 / Your next step</p>
           <h2 className="section-title">Build a plan that starts with your goals.</h2>
           <p>
-            Choose a division and subjects to see a live monthly quote. After registration, your invoice and agreement are emailed to the student and guarantor.
+            Choose a division and subjects to see a live monthly quote. After registration, your invoice and agreement are emailed to the student and guarantor in the background.
           </p>
         </div>
 
@@ -330,9 +407,13 @@ export default function RegisterForm({
               <CheckCircle size={28} />
               <h3 style={{ fontSize: '1.4rem', color: 'var(--text-dark)' }}>Your invoice is ready</h3>
             </div>
-            <p className={confirmedInvoice.emailSent ? 'registration-email-status' : 'registration-email-status is-error'} role={confirmedInvoice.emailSent ? 'status' : 'alert'}>
+            <p className={confirmedInvoice.emailSent || confirmedInvoice.emailPending
+              ? 'registration-email-status'
+              : 'registration-email-status is-error'} role={confirmedInvoice.emailSent || confirmedInvoice.emailPending ? 'status' : 'alert'}>
               {confirmedInvoice.emailSent
                 ? `Your agreement and invoice were emailed to ${confirmedInvoice.studentEmail} and ${confirmedInvoice.invoiceEmail}.`
+                : confirmedInvoice.emailPending
+                  ? 'Your invoice is ready to print now. A copy is being emailed in the background.'
                 : confirmedInvoice.emailError || `Your registration was saved, but we could not send the invoice email. Please contact ${companyProfile?.companyName || 'Science Bees'} Admin.`}
             </p>
 
@@ -353,9 +434,11 @@ export default function RegisterForm({
               <p><strong>Guarantor:</strong> {confirmedInvoice.guarantorName} · {confirmedInvoice.invoiceEmail}</p>
               <p><strong>Student:</strong> {confirmedInvoice.studentName} · {confirmedInvoice.studentEmail}</p>
               <p><strong>Division / level:</strong> {confirmedInvoice.division} · {confirmedInvoice.gradeOrYear}</p>
-              <p><strong>Subjects / modules:</strong> {confirmedInvoice.subjects.join(', ')}</p>
+              <p><strong>Subjects / modules:</strong> {(confirmedInvoice.selectedTutorGroups || [])
+                .map((selection) => `${selection.subject} · ${getAcademicTermLabel(selection.term)} ${selection.academicYear}`)
+                .join('; ') || confirmedInvoice.subjects.join(', ')}</p>
               <p><strong>Selected class times:</strong> {(confirmedInvoice.selectedTutorGroups || [])
-                .map((selection) => `${selection.subject} · ${selection.tutorName} · ${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`)
+                .map((selection) => `${selection.subject} · ${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`)
                 .join('; ')}</p>
               <table className="registration-invoice-lines">
                 <tbody>
@@ -398,13 +481,23 @@ export default function RegisterForm({
             <form onSubmit={handleSubmit} style={{ background: '#ffffff', border: '1px solid var(--border-hairline)', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               {/* HS / UNI Division Switcher */}
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" onClick={() => handleDivisionChange('HS')} className={`btn ${division === 'HS' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
+                <button type="button" onClick={() => handleDivisionChange('HS')} disabled={Boolean(renewalId)} className={`btn ${division === 'HS' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
                   High School (Grades 10–12)
                 </button>
                 <button type="button" onClick={() => handleDivisionChange('UNI')} className={`btn ${division === 'UNI' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
                   University
                 </button>
               </div>
+
+              {renewalId && (
+                <p className={renewalError ? 'portal-form-error' : 'portal-form-message'} role={renewalError ? 'alert' : 'status'}>
+                  {renewalError
+                    ? `Returning-student details could not be loaded: ${renewalError}`
+                    : renewalLoading
+                      ? 'Verifying your previous registration…'
+                      : 'Returning student · details were pre-filled from your previous registration.'}
+                </p>
+              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
@@ -464,7 +557,7 @@ export default function RegisterForm({
                             disabled={!eligibleSubjects.has(option.subject)}
                             onChange={() => handleSubjectToggle(option.subject)}
                           />
-                          <span>{option.subject}</span>
+                          <span>{option.subject} <small className="badge badge-purple">{getAcademicTermLabel(option.term)} · {option.academicYear}</small></span>
                         </label>
                       ))}
                     </div>
@@ -474,6 +567,7 @@ export default function RegisterForm({
                   </div>
 
                   <SelectedGroupPicker
+                    division={division}
                     selectedSubjects={selectedSubjects}
                     optionsForLevel={optionsForLevel}
                     selectedGroupIds={selectedGroupIds}
@@ -481,7 +575,6 @@ export default function RegisterForm({
                     groupConflictsWithAnotherSelection={groupConflictsWithAnotherSelection}
                     selectedGroupsOverlap={selectedGroupsOverlap}
                   />
-
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Preferred Frequency *</label>
@@ -526,6 +619,46 @@ export default function RegisterForm({
                 <>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
+                      Intake *
+                    </label>
+                    <select
+                      required
+                      value={intake}
+                      disabled={Boolean(renewalId)}
+                      onChange={(event) => {
+                        setIntake(event.target.value);
+                        setSelectedSubjects([]);
+                        setSelectedGroupIds({});
+                      }}
+                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}
+                    >
+                      <option value="S1">Semester 1</option>
+                      <option value="S2">Semester 2</option>
+                    </select>
+                  </div>
+
+                  {continuingFullYearModules.length > 0 && (
+                    <div className="portal-card" role="status">
+                      <strong>Continuing Full-Year modules · not included in this invoice</strong>
+                      <ul className="invoice-items">
+                        {continuingFullYearModules.map((module) => (
+                          <li key={`${module.tutorGroupId}-${module.academicYear}`}>
+                            <span>
+                              {module.subject} · {getAcademicTermLabel(module.term)} {module.academicYear}
+                              {' · '}{module.tutorName}
+                              {module.schedule?.length
+                                ? ` · ${module.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`
+                                : ''}
+                            </span>
+                            <span>Active</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
                       University level *
                     </label>
                     <select
@@ -549,14 +682,14 @@ export default function RegisterForm({
                     </label>
                     <div className="grid-2" style={{ gap: '0.5rem' }}>
                       {optionsForLevel.map((option) => (
-                        <label key={option.subject} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: eligibleSubjects.has(option.subject) ? 'pointer' : 'not-allowed', opacity: eligibleSubjects.has(option.subject) ? 1 : 0.55 }}>
+                        <label key={`${option.subject}-${option.academicYear}-${option.term}`} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: eligibleSubjects.has(option.subject) ? 'pointer' : 'not-allowed', opacity: eligibleSubjects.has(option.subject) ? 1 : 0.55 }}>
                           <input
                             type="checkbox"
                             checked={selectedSubjects.includes(option.subject)}
                             disabled={!eligibleSubjects.has(option.subject)}
                             onChange={() => handleSubjectToggle(option.subject)}
                           />
-                          <span>{option.subject}</span>
+                          <span>{option.subject} <small className="badge badge-purple">{getAcademicTermLabel(option.term)} · {option.academicYear}</small></span>
                         </label>
                       ))}
                     </div>
@@ -566,6 +699,7 @@ export default function RegisterForm({
                   </div>
 
                   <SelectedGroupPicker
+                    division={division}
                     selectedSubjects={selectedSubjects}
                     optionsForLevel={optionsForLevel}
                     selectedGroupIds={selectedGroupIds}
@@ -573,6 +707,11 @@ export default function RegisterForm({
                     groupConflictsWithAnotherSelection={groupConflictsWithAnotherSelection}
                     selectedGroupsOverlap={selectedGroupsOverlap}
                   />
+                  {overlapsContinuingFullYear && (
+                    <p className="portal-form-error" role="status">
+                      One or more selected Semester 2 groups overlap with a continuing Full-Year module. Review the timetable before submitting.
+                    </p>
+                  )}
 
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
@@ -594,17 +733,11 @@ export default function RegisterForm({
                 </>
               )}
 
-              {courseOptionsLoading && <p className="portal-muted" role="status">Loading active subjects and modules…</p>}
+              {(courseOptionsLoading || renewalLoading) && <p className="portal-muted" role="status">Loading active subjects and modules…</p>}
               {courseOptionsError && <p className="portal-form-error" role="alert">{courseOptionsError}</p>}
-              {courseOptions.some((option) => option.groups.some((group) => group.isDemo)) && (
-                <p className="portal-form-error" role="note">
-                  Demo tutor groups are for testing only. Do not pay for a demo group; it cannot be enrolled until replaced with a real tutor and WhatsApp invite.
-                </p>
-              )}
-
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
-              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || !allGroupsSelected}>
-                {isSubmitting ? 'Saving request…' : courseOptionsLoading ? 'Loading available groups…' : 'Save my request'}
+              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected}>
+                {isSubmitting ? 'Saving request…' : courseOptionsLoading || renewalLoading ? 'Loading available groups…' : 'Save my request'}
               </button>
             </form>
 
