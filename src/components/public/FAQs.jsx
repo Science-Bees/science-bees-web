@@ -1,19 +1,17 @@
 import { ArrowUpRight, CircleHelp } from 'lucide-react';
 import {
   DEFAULT_PRICING,
-  HS_EXTRA_SUBJECT_PRICE,
-  HS_PROMOTION_PRICES,
 } from '../../data/subjects';
 
 export default function FAQs({ pricing, companyProfile }) {
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
   const hsTwoSubjectPromotionPrice = Math.min(
     Number(pricing.hs2Subjects),
-    HS_PROMOTION_PRICES.twoSubjects,
+    Number(pricing.hs2PromotionPrice),
   );
   const hsThreeSubjectPromotionPrice = Math.min(
     Number(pricing.hs3PlusSubjects),
-    HS_PROMOTION_PRICES.firstThreeSubjects,
+    Number(pricing.hs3PromotionPrice),
   );
 
   return (
@@ -47,7 +45,7 @@ export default function FAQs({ pricing, companyProfile }) {
           <details>
             <summary><span>How is the monthly price calculated?</span><CircleHelp size={17} aria-hidden="true" /></summary>
             <p>
-              High School standard prices are R{pricing.hs1Subject} for one subject, R{pricing.hs2Subjects} for two, and R{pricing.hs3PlusSubjects} for the first three. Each additional subject is R{HS_EXTRA_SUBJECT_PRICE}. University modules are R{pricing.uniPerModule} per module per month; the current plan lists eight sessions per month per module.
+              High School standard prices are R{pricing.hs1Subject} for one subject, R{pricing.hs2Subjects} for two, and R{pricing.hs3PlusSubjects} for the first three. Each additional subject is R{pricing.hsExtraSubjectPrice}. University modules are R{pricing.uniPerModule} per module per month; the current plan lists eight sessions per month per module.
             </p>
           </details>
           <details>

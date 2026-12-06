@@ -44,8 +44,8 @@ export function getTutorRoster(registrations, tutor, tutorAssignments = []) {
   });
 }
 
-export function getTutorMonthlyShare(registrations, tutor, commissionPercent, tutorAssignments = []) {
-  const commissionRate = Number(commissionPercent) / 100;
+export function getTutorMonthlyShare(registrations, tutor, companyCommissionPercent, tutorAssignments = []) {
+  const commissionRate = (100 - Number(companyCommissionPercent)) / 100;
   return getTutorRoster(registrations, tutor, tutorAssignments).reduce((total, student) => {
     const subjectCount = student.subjects?.length ?? 0;
     const monthlyTotal = Number(student.totalAmount);

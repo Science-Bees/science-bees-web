@@ -1,21 +1,47 @@
 import { DEFAULT_PRICING } from '../data/subjects';
-import { readLocalJson, requestWithOfflineFallback, writeLocalJson } from './apiClient';
+import {
+  readLocalJson,
+  requestApi,
+  requestWithOfflineFallback,
+  writeLocalJson,
+} from './apiClient';
 
 const STORAGE_KEY = 'pricing';
+
+function publicPricing(settings) {
+  return {
+    hs1Subject: settings.hs1Subject,
+    hs2Subjects: settings.hs2Subjects,
+    hs3PlusSubjects: settings.hs3PlusSubjects,
+    hsExtraSubjectPrice: settings.hsExtraSubjectPrice,
+    hs2PromotionPrice: settings.hs2PromotionPrice,
+    hs3PromotionPrice: settings.hs3PromotionPrice,
+    uniPerModule: settings.uniPerModule,
+    discountActive: settings.discountActive,
+    discountDivision: settings.discountDivision,
+    discountName: settings.discountName,
+    discountPercent: settings.discountPercent,
+    ...(settings.offline ? { offline: true } : {}),
+  };
+}
 
 export async function getPricing(signal) {
   return requestWithOfflineFallback(
     '/api/pricing',
     { signal },
-    () => ({ ...readLocalJson(STORAGE_KEY, DEFAULT_PRICING), offline: true })
+    () => publicPricing({ ...readLocalJson(STORAGE_KEY, DEFAULT_PRICING), offline: true })
   );
+}
+
+export function getPricingManagement(signal) {
+  return requestApi('/api/pricing/management', { signal });
 }
 
 export async function savePricing(pricing) {
   const settings = Object.fromEntries(
     Object.entries(pricing).filter(([key]) => key !== 'offline')
   );
-  return requestWithOfflineFallback(
+  const saved = await requestWithOfflineFallback(
     '/api/pricing',
     {
       method: 'PUT',
@@ -23,9 +49,10 @@ export async function savePricing(pricing) {
       body: JSON.stringify(settings),
     },
     () => {
-      const localPricing = { ...settings, offline: true };
+      const localPricing = publicPricing({ ...settings, offline: true });
       writeLocalJson(STORAGE_KEY, localPricing);
       return localPricing;
     }
   );
+  return publicPricing(saved);
 }

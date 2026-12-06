@@ -14,8 +14,6 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_PRICING,
-  HS_EXTRA_SUBJECT_PRICE,
-  HS_PROMOTION_PRICES,
   SUBJECT_COLORS,
   SUBJECTS,
 } from '../../data/subjects';
@@ -49,11 +47,11 @@ export default function Programs({ onSelectProgram, pricing }) {
     Number(amount) - Math.round(Number(amount) * discountPercent / 100);
   const hsTwoSubjectPromotionPrice = Math.min(
     Number(pricing.hs2Subjects),
-    HS_PROMOTION_PRICES.twoSubjects,
+    Number(pricing.hs2PromotionPrice),
   );
   const hsThreeSubjectPromotionPrice = Math.min(
     Number(pricing.hs3PlusSubjects),
-    HS_PROMOTION_PRICES.firstThreeSubjects,
+    Number(pricing.hs3PromotionPrice),
   );
 
   return (
@@ -143,13 +141,13 @@ export default function Programs({ onSelectProgram, pricing }) {
                   </div>
                   <div>
                     <span>{promotionApplies ? 'Each extra · full price' : 'Each additional subject'}</span>
-                    <strong>+R{HS_EXTRA_SUBJECT_PRICE}</strong>
+                    <strong>+R{pricing.hsExtraSubjectPrice}</strong>
                   </div>
                 </div>
                 <p className="program-pricing-note">
                   {promotionApplies
-                    ? `Save R${Math.max(0, Number(pricing.hs2Subjects) - hsTwoSubjectPromotionPrice)} on 2 subjects and R${Math.max(0, Number(pricing.hs3PlusSubjects) - hsThreeSubjectPromotionPrice)} on the first 3. Each extra subject remains R${HS_EXTRA_SUBJECT_PRICE} per month.`
-                    : `Additional subjects after the first three are charged at R${HS_EXTRA_SUBJECT_PRICE} each per month.`}
+                    ? `Save R${Math.max(0, Number(pricing.hs2Subjects) - hsTwoSubjectPromotionPrice)} on 2 subjects and R${Math.max(0, Number(pricing.hs3PlusSubjects) - hsThreeSubjectPromotionPrice)} on the first 3. Each extra subject remains R${pricing.hsExtraSubjectPrice} per month.`
+                    : `Additional subjects after the first three are charged at R${pricing.hsExtraSubjectPrice} each per month.`}
                 </p>
               </>
             ) : (

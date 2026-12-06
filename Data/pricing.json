@@ -2,9 +2,13 @@
   "hs1Subject": 250,
   "hs2Subjects": 500,
   "hs3PlusSubjects": 750,
+  "hsExtraSubjectPrice": 250,
+  "hs2PromotionPrice": 450,
+  "hs3PromotionPrice": 600,
   "uniPerModule": 250,
   "discountActive": false,
   "discountDivision": "HS",
   "discountName": "Promo Special",
-  "discountPercent": 20
+  "discountPercent": 20,
+  "monthlyFixedOverhead": 0
 }

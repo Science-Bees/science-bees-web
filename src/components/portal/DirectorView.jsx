@@ -1,4 +1,6 @@
-import { HS_PROMOTION_PRICES } from '../../data/subjects';
+import { useEffect, useState } from 'react';
+import { getPricingManagement } from '../../services/pricing';
+import { ApiUnavailableError } from '../../services/apiClient';
 import DirectorChart from './DirectorChart';
 import RegistrationEnrollmentPanel from './RegistrationEnrollmentPanel';
 
@@ -9,8 +11,56 @@ export default function DirectorView({
   onReplaceSubject,
   pricing,
   onUpdatePricing,
-  onToggleDiscount,
 }) {
+  const [managementSettings, setManagementSettings] = useState(null);
+  const [overheadLoading, setOverheadLoading] = useState(true);
+  const [overheadError, setOverheadError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPricingManagement(controller.signal)
+      .then((settings) => {
+        if (!controller.signal.aborted) {
+          setManagementSettings(settings);
+          setOverheadError('');
+        }
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiUnavailableError) {
+          setManagementSettings({
+            monthlyFixedOverhead: 0,
+            companyCommissionPercent: 15,
+            companyReserveBalance: 0,
+            valuationMultiple: 2,
+          });
+          setOverheadError('');
+          return;
+        }
+        setOverheadError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setOverheadLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const updatePricing = (updates) => {
+    if (managementSettings === null) {
+      setOverheadError('Internal overhead settings are not loaded; refresh before changing pricing.');
+      return;
+    }
+    const updatedSettings = {
+      ...managementSettings,
+      ...pricing,
+      ...updates,
+      monthlyFixedOverhead: updates.monthlyFixedOverhead ?? managementSettings.monthlyFixedOverhead,
+    };
+    setManagementSettings(updatedSettings);
+    onUpdatePricing(updatedSettings);
+  };
+  const pricingDisabled = overheadLoading || managementSettings === null;
+
   const registeredCount = registrations.filter((student) => student.status !== 'Enrolled').length;
   const enrolledCount = registrations.filter((student) => student.status === 'Enrolled').length;
   const countsByDivision = registrations.reduce((counts, student) => {
@@ -49,12 +99,13 @@ export default function DirectorView({
               {' · '}UNI: R{pricing.uniPerModule} per module
             </h3>
             <p className="portal-muted">
-              HS promotion caps: 2 subjects R{HS_PROMOTION_PRICES.twoSubjects}; first 3 R{HS_PROMOTION_PRICES.firstThreeSubjects}, never above the standard rate. One subject and extras stay at the standard rate.
+              HS promotion caps: 2 subjects R{pricing.hs2PromotionPrice}; first 3 R{pricing.hs3PromotionPrice}, never above the standard rate. One subject and extras stay at the standard rate.
             </p>
           </div>
           <button
             type="button"
-            onClick={onToggleDiscount}
+            onClick={() => updatePricing({ discountActive: !pricing.discountActive })}
+            disabled={pricingDisabled}
             className={`btn ${pricing.discountActive ? 'btn-enrollment-confirmed' : 'btn-purple'}`}
             aria-pressed={pricing.discountActive}
           >
@@ -69,7 +120,8 @@ export default function DirectorView({
             <span>Discount applies to</span>
             <select
               value={pricing.discountDivision || 'HS'}
-              onChange={(event) => onUpdatePricing({ discountDivision: event.target.value })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ discountDivision: event.target.value })}
             >
               <option value="HS">High School</option>
               <option value="UNI">University</option>
@@ -82,7 +134,8 @@ export default function DirectorView({
               min="0"
               step="1"
               value={pricing.hs1Subject}
-              onChange={(event) => onUpdatePricing({ hs1Subject: Math.max(0, Number(event.target.value)) })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hs1Subject: Math.max(0, Number(event.target.value)) })}
             />
           </label>
           <label className="portal-pricing-field">
@@ -92,7 +145,8 @@ export default function DirectorView({
               min="0"
               step="1"
               value={pricing.hs2Subjects}
-              onChange={(event) => onUpdatePricing({ hs2Subjects: Math.max(0, Number(event.target.value)) })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hs2Subjects: Math.max(0, Number(event.target.value)) })}
             />
           </label>
           <label className="portal-pricing-field">
@@ -102,7 +156,41 @@ export default function DirectorView({
               min="0"
               step="1"
               value={pricing.hs3PlusSubjects}
-              onChange={(event) => onUpdatePricing({ hs3PlusSubjects: Math.max(0, Number(event.target.value)) })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hs3PlusSubjects: Math.max(0, Number(event.target.value)) })}
+            />
+          </label>
+          <label className="portal-pricing-field">
+            <span>HS · extra subject (R)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={pricing.hsExtraSubjectPrice}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hsExtraSubjectPrice: Math.max(0, Number(event.target.value)) })}
+            />
+          </label>
+          <label className="portal-pricing-field">
+            <span>HS · 2-subject promotion cap (R)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={pricing.hs2PromotionPrice}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hs2PromotionPrice: Math.max(0, Number(event.target.value)) })}
+            />
+          </label>
+          <label className="portal-pricing-field">
+            <span>HS · first-3 promotion cap (R)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={pricing.hs3PromotionPrice}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ hs3PromotionPrice: Math.max(0, Number(event.target.value)) })}
             />
           </label>
           <label className="portal-pricing-field">
@@ -112,7 +200,22 @@ export default function DirectorView({
               min="0"
               step="1"
               value={pricing.uniPerModule}
-              onChange={(event) => onUpdatePricing({ uniPerModule: Math.max(0, Number(event.target.value)) })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ uniPerModule: Math.max(0, Number(event.target.value)) })}
+            />
+          </label>
+          <label className="portal-pricing-field">
+            <span>Monthly fixed overhead (R)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={managementSettings?.monthlyFixedOverhead ?? ''}
+              disabled={pricingDisabled}
+              onChange={(event) => {
+                const value = Math.max(0, Number(event.target.value));
+                updatePricing({ monthlyFixedOverhead: value });
+              }}
             />
           </label>
           {pricing.discountDivision === 'UNI' ? (
@@ -124,7 +227,8 @@ export default function DirectorView({
                 max="100"
                 step="1"
                 value={pricing.discountPercent}
-                onChange={(event) => onUpdatePricing({
+                disabled={pricingDisabled}
+                onChange={(event) => updatePricing({
                   discountPercent: Math.min(100, Math.max(0, Number(event.target.value))),
                 })}
               />
@@ -132,7 +236,7 @@ export default function DirectorView({
           ) : (
             <div className="portal-pricing-field portal-pricing-fixed">
               <span>HS promotion prices</span>
-              <strong>2 subjects R{HS_PROMOTION_PRICES.twoSubjects} · first 3 R{HS_PROMOTION_PRICES.firstThreeSubjects}</strong>
+              <strong>2 subjects R{pricing.hs2PromotionPrice} · first 3 R{pricing.hs3PromotionPrice}</strong>
               <small>Fixed bundle offer; no percentage is applied.</small>
             </div>
           )}
@@ -141,10 +245,13 @@ export default function DirectorView({
             <input
               type="text"
               value={pricing.discountName}
-              onChange={(event) => onUpdatePricing({ discountName: event.target.value })}
+              disabled={pricingDisabled}
+              onChange={(event) => updatePricing({ discountName: event.target.value })}
             />
           </label>
         </div>
+        {overheadLoading && <p className="portal-muted">Loading internal overhead setting…</p>}
+        {overheadError && <p className="portal-form-error" role="alert">{overheadError}</p>}
       </div>
 
       <div className="portal-kpi-grid">

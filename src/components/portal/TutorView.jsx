@@ -12,6 +12,7 @@ import {
 import DirectorChart from './DirectorChart';
 import TutorAvailabilityGrid from './TutorAvailabilityGrid';
 import { downloadTutorCalendar } from './calendarExport';
+import TutorSessionDeliveryCard from './TutorSessionDeliveryCard';
 import {
   getMonthPeriod,
   getTutorMonthlyShare,
@@ -72,7 +73,7 @@ export default function TutorView({
   const monthlyShare = getTutorMonthlyShare(
     registrations,
     currentUser,
-    opsData.tutorCommissionPercent ?? 85,
+    opsData.companyCommissionPercent,
     opsData.tutorAssignments
   );
   const sessionLogs = opsData.sessionLogs.filter(
@@ -213,7 +214,7 @@ export default function TutorView({
       });
       setPromoMessage(saved === false
         ? 'The promotion was not saved. Please try again.'
-        : price > 250
+        : price > Number(opsData.uniPerModule)
           ? 'Sent to Finance for approval. It will not be active until approved.'
           : `Your R${price.toFixed(2)} promotion is active.`);
     } catch (error) {
@@ -321,7 +322,7 @@ export default function TutorView({
             <p className="portal-kpi-label">Estimated monthly tutor share</p>
             <p className="tutor-earnings-value">R{monthlyShare.toFixed(2)}</p>
             <p className="portal-muted">
-              Finance-set {opsData.tutorCommissionPercent ?? 85}% share · {enrolledRoster.length} enrolled student(s)
+              Tutor share {100 - Number(opsData.companyCommissionPercent)}% after company commission of {opsData.companyCommissionPercent}% · {enrolledRoster.length} enrolled student(s)
             </p>
           </div>
           <Wallet size={34} aria-hidden="true" />
@@ -412,7 +413,7 @@ export default function TutorView({
             <form className="portal-card tutor-promo-form" onSubmit={handlePromotionSubmit}>
               <h3 className="portal-section-title">My University class promotion</h3>
               <p className="portal-muted">
-                Set R0 for a free class. Prices above R250 remain inactive until Finance approves them.
+                Set R0 for a free class. Prices above the current module price of R{opsData.uniPerModule} remain inactive until Finance approves them.
               </p>
               <label className="portal-pricing-field">
                 <span>Promotional price (R)</span>
@@ -443,7 +444,7 @@ export default function TutorView({
           ) : enrolledRoster.map((student) => {
             const subjectCount = student.subjects?.length ?? 0;
             const subjectShare = subjectCount > 0
-              ? (Number(student.totalAmount || 0) / subjectCount) * (Number(opsData.tutorCommissionPercent ?? 85) / 100)
+              ? (Number(student.totalAmount || 0) / subjectCount) * ((100 - Number(opsData.companyCommissionPercent)) / 100)
               : 0;
             return (
               <article key={student.id} className="portal-card portal-student-card">
@@ -468,7 +469,9 @@ export default function TutorView({
       )}
 
       {activeTab === 'logger' && (
-        <div className="grid-2 tutor-forms-grid">
+        <div className="portal-student-list">
+          <TutorSessionDeliveryCard />
+          <div className="grid-2 tutor-forms-grid">
           <form className="portal-card tutor-form" onSubmit={handleSessionSubmit}>
             <h3 className="portal-section-title">Tutor session log</h3>
             <p className="portal-muted">Complete the log within 24 hours. Mark the enrolled students who attended.</p>
@@ -544,6 +547,7 @@ export default function TutorView({
                 </a>
               )}
             </article>
+          </div>
           </div>
         </div>
       )}

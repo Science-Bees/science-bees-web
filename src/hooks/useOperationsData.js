@@ -34,6 +34,22 @@ function normalizeOperations(data) {
   normalized.tutorCommissionPercent = hasCommissionPercent
     ? Number(commissionPercent)
     : EMPTY_OPERATIONS.tutorCommissionPercent;
+  const companyCommissionPercent = source.companyCommissionPercent;
+  normalized.companyCommissionPercent =
+    companyCommissionPercent !== null &&
+    companyCommissionPercent !== undefined &&
+    companyCommissionPercent !== '' &&
+    Number.isFinite(Number(companyCommissionPercent))
+      ? Number(companyCommissionPercent)
+      : EMPTY_OPERATIONS.companyCommissionPercent;
+  const universityModulePrice = source.uniPerModule;
+  normalized.uniPerModule =
+    universityModulePrice !== null &&
+    universityModulePrice !== undefined &&
+    universityModulePrice !== '' &&
+    Number.isFinite(Number(universityModulePrice))
+      ? Number(universityModulePrice)
+      : EMPTY_OPERATIONS.uniPerModule;
   return normalized;
 }
 
@@ -124,14 +140,6 @@ export function useOperationsData() {
     };
   }, `availability:${slot.tutorId}:${slot.day}:${slot.startTime}`);
 
-  const setTutorCommissionPercent = (value) => {
-    const percent = Number(value);
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
-      throw new RangeError('Tutor commission must be between 0 and 100 percent.');
-    }
-    return updateOperations((prev) => ({ ...prev, tutorCommissionPercent: percent }));
-  };
-
   const setTutorPromotion = (promotion) => {
     const price = Number(promotion.price);
     if (!Number.isFinite(price) || price < 0) {
@@ -143,7 +151,7 @@ export function useOperationsData() {
         ...promotion,
         id: existing?.id || createUniqueId('PROMO'),
         price,
-        status: price > 250 ? 'Pending Finance Approval' : 'Active',
+        status: price > Number(prev.uniPerModule) ? 'Pending Finance Approval' : 'Active',
         updatedAt: new Date().toISOString(),
       };
       return {
@@ -206,10 +214,17 @@ export function useOperationsData() {
 
   const generateTutorPayouts = (payouts) => updateOperations((prev) => {
     const newPayouts = payouts.filter(
-      (payout) => !prev.staffPayouts.some((existing) =>
-        (existing.tutorId === payout.tutorId || existing.staffName === payout.staffName) &&
-        (existing.period === payout.period || existing.month === payout.month)
-      )
+      (payout) => !prev.staffPayouts.some((existing) => {
+        const samePayee = payout.tutorId
+          ? existing.tutorId === payout.tutorId
+          : payout.staffMemberId
+            ? existing.staffMemberId === payout.staffMemberId
+            : existing.staffName === payout.staffName;
+        const samePeriod = payout.period
+          ? existing.period === payout.period
+          : existing.month === payout.month;
+        return samePayee && samePeriod;
+      })
     );
     return { ...prev, staffPayouts: [...newPayouts, ...prev.staffPayouts] };
   }, `payouts-generate:${payouts.map((payout) => payout.period).join(',')}`);
@@ -226,17 +241,28 @@ export function useOperationsData() {
     budgets: { ...prev.budgets, [deptKey]: Number(amount) },
   }), `budget:${deptKey}`);
 
-  const addTransaction = (transaction) => updateOperations((prev) => ({
-    ...prev,
-    financeTransactions: [
-      {
-        ...transaction,
-        id: createUniqueId('TX'),
-        date: new Date().toISOString().split('T')[0],
-      },
-      ...prev.financeTransactions,
-    ],
-  }), `transaction:${transaction.type}:${transaction.category}:${transaction.amount}:${transaction.note}`);
+  const addTransaction = (transaction) => updateOperations((prev) => {
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+    const period = transaction.period || today.slice(0, 7);
+    const date = period === today.slice(0, 7) ? today : `${period}-01`;
+    return {
+      ...prev,
+      financeTransactions: [
+        {
+          ...transaction,
+          id: createUniqueId('TX'),
+          date,
+          period,
+        },
+        ...prev.financeTransactions,
+      ],
+    };
+  }, `transaction:${transaction.type}:${transaction.category}:${transaction.amount}:${transaction.note}`);
 
   const markPayoutPaid = (payId) => updateOperations((prev) => ({
     ...prev,
@@ -287,7 +313,6 @@ export function useOperationsData() {
     addSessionLog,
     addStudentFeedback,
     toggleTutorAvailability,
-    setTutorCommissionPercent,
     setTutorPromotion,
     reviewTutorPromotion,
     addApprovedPromoDate,

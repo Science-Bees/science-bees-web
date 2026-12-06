@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  DEFAULT_PRICING,
-  HS_EXTRA_SUBJECT_PRICE,
-  HS_PROMOTION_PRICES,
-} from '../data/subjects';
+import { DEFAULT_PRICING } from '../data/subjects';
 import { getPricing, savePricing } from '../services/pricing';
 
 export function usePricing() {
@@ -67,7 +63,7 @@ export function usePricing() {
       packageTotal = count * Number(pricing.uniPerModule);
     }
 
-    const addOnTotal = addOnCount * HS_EXTRA_SUBJECT_PRICE;
+    const addOnTotal = addOnCount * Number(pricing.hsExtraSubjectPrice);
     const baseTotal = packageTotal + addOnTotal;
     const discountDivision = pricing.discountDivision || 'HS';
     const discountApplied = pricing.discountActive && discountDivision === division;
@@ -75,9 +71,9 @@ export function usePricing() {
     let discountAmount = 0;
     if (discountApplied && division === 'HS') {
       const promotionalPackageTotal = count === 2
-        ? Math.min(Number(pricing.hs2Subjects), HS_PROMOTION_PRICES.twoSubjects)
+        ? Math.min(Number(pricing.hs2Subjects), Number(pricing.hs2PromotionPrice))
         : count >= 3
-          ? Math.min(Number(pricing.hs3PlusSubjects), HS_PROMOTION_PRICES.firstThreeSubjects)
+          ? Math.min(Number(pricing.hs3PlusSubjects), Number(pricing.hs3PromotionPrice))
           : packageTotal;
       discountAmount = Math.max(0, packageTotal - promotionalPackageTotal);
     } else if (discountApplied) {
@@ -101,6 +97,21 @@ export function usePricing() {
     setPricing((previous) => ({ ...previous, ...updates }));
   }, []);
 
+  const savePricingNow = useCallback(async (settings) => {
+    shouldPersist.current = false;
+    clearTimeout(saveTimer.current);
+    setPricing((previous) => ({ ...previous, ...settings }));
+    try {
+      const saved = await savePricing(settings);
+      setPricing(saved);
+      setPricingError('');
+      return saved;
+    } catch (error) {
+      setPricingError(error.message);
+      throw error;
+    }
+  }, []);
+
   const toggleDiscount = useCallback(() => {
     updatePricing({ discountActive: !pricing.discountActive });
   }, [pricing.discountActive, updatePricing]);
@@ -111,5 +122,6 @@ export function usePricing() {
     calculateTotal,
     toggleDiscount,
     updatePricing,
+    savePricingNow,
   };
 }

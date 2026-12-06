@@ -7,6 +7,7 @@ import {
   requestWithOfflineFallback,
   writeLocalJson,
 } from './apiClient';
+import { HS_GRADES, SUBJECTS } from '../data/subjects';
 
 const STORAGE_KEY = 'registrations';
 
@@ -159,16 +160,72 @@ export async function getAvailableCourseOptions(division, gradeOrYear, intake, s
   const params = new URLSearchParams({ division });
   if (gradeOrYear) params.set('gradeOrYear', gradeOrYear);
   if (intake) params.set('intake', intake);
-  const options = await requestApi(
-    `/api/course-offerings/available?${params.toString()}`,
-    { signal }
-  );
+  let options;
+  try {
+    options = await requestApi(
+      `/api/course-offerings/available?${params.toString()}`,
+      { signal }
+    );
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError) || signal?.aborted) throw error;
+    const levels = division === 'HS'
+      ? gradeOrYear ? [gradeOrYear] : HS_GRADES
+      : [gradeOrYear || 'First Year'];
+    return levels.flatMap((level) => (SUBJECTS[division] || []).map((subject) => ({
+      offeringId: '',
+      division,
+      gradeOrYear: level,
+      subject,
+      code: subject.replace(/\s+/g, '-').toUpperCase(),
+      name: subject,
+      academicYear: new Date().getFullYear(),
+      term: 'FULL_YEAR',
+      openForMidYearIntake: false,
+      isDemo: false,
+      isFallback: true,
+      groups: [],
+    })));
+  }
   if (!Array.isArray(options) || options.some((option) => !Array.isArray(option?.groups))) {
     throw new Error(
       'The API returned an invalid course-offering response. Refresh and try again; if the problem persists, contact Science Bees Admin.'
     );
   }
   return options;
+}
+
+export function getCourseOfferings(signal) {
+  return requestApi('/api/course-offerings', { signal });
+}
+
+export function createCourseOffering(payload) {
+  return requestApi('/api/course-offerings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCourseOffering(id, payload) {
+  return requestApi(`/api/course-offerings/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleCourseOfferingStatus(id, isActive) {
+  return requestApi(`/api/course-offerings/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export function deleteCourseOffering(id) {
+  return requestApi(`/api/course-offerings/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
 export function rollOverSemester(academicYear, sendRenewalEmails) {

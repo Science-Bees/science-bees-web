@@ -4,13 +4,6 @@ export const DEFAULT_PRICING = {
   ...demoPricing,
 };
 
-export const HS_EXTRA_SUBJECT_PRICE = 250;
-export const HS_PROMOTION_PRICES = {
-  twoSubjects: 450,
-  firstThreeSubjects: 600,
-};
-export const TUTOR_COMMISSION_RATE = 0.85;
-
 export const HS_GRADES = ['Grade 10', 'Grade 11', 'Grade 12'];
 
 export const HS_FREQUENCIES = [

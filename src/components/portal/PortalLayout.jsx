@@ -26,6 +26,7 @@ export default function PortalLayout({
   pricing,
   companyProfile,
   onUpdatePricing,
+  onSavePricing,
   onToggleDiscount,
   onClose,
 }) {
@@ -68,7 +69,6 @@ export default function PortalLayout({
     signSessionLog,
     addSessionLog,
     toggleTutorAvailability,
-    setTutorCommissionPercent,
     setTutorPromotion,
     reviewTutorPromotion,
     addApprovedPromoDate,
@@ -209,6 +209,7 @@ export default function PortalLayout({
             onReplaceSubject={onReplaceSubject}
             pricing={pricing}
             onUpdatePricing={onUpdatePricing}
+            onSavePricing={onSavePricing}
             onToggleDiscount={onToggleDiscount}
             opsData={opsData}
             onSignSessionLog={signSessionLog}
@@ -220,7 +221,6 @@ export default function PortalLayout({
             onAddApprovedPromoDate={addApprovedPromoDate}
             onRemoveApprovedPromoDate={removeApprovedPromoDate}
             onAddMarketingPromoDay={addMarketingPromoDay}
-            onSetTutorCommissionPercent={setTutorCommissionPercent}
             onReviewTutorPromotion={reviewTutorPromotion}
             onGenerateTutorPayouts={generateTutorPayouts}
           />
@@ -252,10 +252,10 @@ export default function PortalLayout({
             registrations={registrations}
             opsData={opsData}
             tutors={teamTutors}
+            onSavePricing={onSavePricing}
             onAllocateBudget={allocateBudget}
             onAddTransaction={addTransaction}
             onMarkPayoutPaid={markPayoutPaid}
-            onSetTutorCommissionPercent={setTutorCommissionPercent}
             onReviewTutorPromotion={reviewTutorPromotion}
             onGenerateTutorPayouts={generateTutorPayouts}
           />

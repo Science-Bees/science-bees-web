@@ -8,6 +8,7 @@ import { HS_GRADES, SUBJECTS } from '../../../data/subjects';
 import { getAcademicTermLabel } from '../../../data/academicTerms';
 import RegistrationEnrollmentPanel from '../RegistrationEnrollmentPanel';
 import CourseGroupManager from '../CourseGroupManager';
+import CourseOfferingManager from '../CourseOfferingManager';
 import { getTutorGroups, rollOverSemester } from '../../../services/registrations';
 import {
   getTutorApplications,
@@ -15,6 +16,7 @@ import {
   scheduleTutorInterview,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
+import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
 
 export default function AcademicHeadView({
   opsData,
@@ -25,6 +27,7 @@ export default function AcademicHeadView({
   onReplaceSubject,
   onToggleScheduleClash,
   onSetTutorAssignment,
+  showCourseOfferingManager = true,
 }) {
   const [divisionTab, setDivisionTab] = useState('HS'); // 'HS' | 'UNI'
   const [sectionTab, setSectionTab] = useState('timetable');
@@ -209,6 +212,7 @@ export default function AcademicHeadView({
 
   return (
     <section>
+      <AnalyticsBottleneckBadges />
       <div className="portal-kpi-grid">
         <div className="portal-card">
           <p className="portal-kpi-label">Active {divisionTab} Streams</p>
@@ -334,7 +338,10 @@ export default function AcademicHeadView({
       )}
 
       {sectionTab === 'offerings' && (
-        <CourseGroupManager tutors={tutors} division={divisionTab} />
+        <>
+          {showCourseOfferingManager && <CourseOfferingManager />}
+          <CourseGroupManager tutors={tutors} division={divisionTab} />
+        </>
       )}
 
       {sectionTab === 'semester-rollover' && divisionTab === 'UNI' && (

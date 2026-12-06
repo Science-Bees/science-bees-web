@@ -6,11 +6,14 @@ import WellnessWelfareView from './WellnessWelfareView';
 import FinancialOfficerView from './FinancialOfficerView';
 import AcademicHeadView from './AcademicHeadView';
 import CompanyProfileSettings from './CompanyProfileSettings';
+import CourseOfferingManager from '../CourseOfferingManager';
+import BusinessAnalyticsPanel from './BusinessAnalyticsPanel';
 
 export default function SupaDirectorView(props) {
   const [scope, setScope] = useState('master');
   const [promoDate, setPromoDate] = useState('');
   const [promoDateMessage, setPromoDateMessage] = useState('');
+  const [academicsView, setAcademicsView] = useState('workspace');
 
   const handlePromoDateSubmit = (event) => {
     event.preventDefault();
@@ -41,6 +44,9 @@ export default function SupaDirectorView(props) {
         <button type="button" className="btn portal-tab" aria-pressed={scope === 'academics'} onClick={() => setScope('academics')}>
           Academics
         </button>
+        <button type="button" className="btn portal-tab" aria-pressed={scope === 'analytics'} onClick={() => setScope('analytics')}>
+          Experiments &amp; bottlenecks
+        </button>
         <button type="button" className="btn portal-tab" aria-pressed={scope === 'promo_calendar'} onClick={() => setScope('promo_calendar')}>
           Promo calendar dates
         </button>
@@ -50,6 +56,7 @@ export default function SupaDirectorView(props) {
       </div>
 
       {scope === 'master' && <DirectorView {...props} />}
+      {scope === 'analytics' && <BusinessAnalyticsPanel />}
       {scope === 'company' && <CompanyProfileSettings />}
       {scope === 'ops' && (
         <OperationsManagerView
@@ -74,25 +81,40 @@ export default function SupaDirectorView(props) {
           registrations={props.registrations}
           opsData={props.opsData}
           tutors={props.tutors}
+          onSavePricing={props.onSavePricing}
           onAllocateBudget={props.onAllocateBudget}
           onAddTransaction={props.onAddTransaction}
           onMarkPayoutPaid={props.onMarkPayoutPaid}
-          onSetTutorCommissionPercent={props.onSetTutorCommissionPercent}
           onReviewTutorPromotion={props.onReviewTutorPromotion}
           onGenerateTutorPayouts={props.onGenerateTutorPayouts}
         />
       )}
       {scope === 'academics' && (
-        <AcademicHeadView
-          opsData={props.opsData}
-          tutors={props.tutors}
-          registrations={props.registrations}
-          onShiftToEnrolled={props.onShiftToEnrolled}
-          onRetryEnrollment={props.onRetryEnrollment}
-          onReplaceSubject={props.onReplaceSubject}
-          onToggleScheduleClash={props.onToggleScheduleClash}
-          onSetTutorAssignment={props.onSetTutorAssignment}
-        />
+        <>
+          <div className="portal-tabs" role="group" aria-label="Academics workspace">
+            <button type="button" className="btn portal-tab" aria-pressed={academicsView === 'workspace'} onClick={() => setAcademicsView('workspace')}>
+              Academic workspace
+            </button>
+            <button type="button" className="btn portal-tab" aria-pressed={academicsView === 'catalog'} onClick={() => setAcademicsView('catalog')}>
+              Subject &amp; module catalog
+            </button>
+          </div>
+          {academicsView === 'catalog' ? (
+            <CourseOfferingManager />
+          ) : (
+            <AcademicHeadView
+              opsData={props.opsData}
+              tutors={props.tutors}
+              registrations={props.registrations}
+              onShiftToEnrolled={props.onShiftToEnrolled}
+              onRetryEnrollment={props.onRetryEnrollment}
+              onReplaceSubject={props.onReplaceSubject}
+              onToggleScheduleClash={props.onToggleScheduleClash}
+              onSetTutorAssignment={props.onSetTutorAssignment}
+              showCourseOfferingManager={false}
+            />
+          )}
+        </>
       )}
       {scope === 'promo_calendar' && (
         <section className="portal-card tutor-form">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
+import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
 
 export default function WellnessWelfareView({ opsData, registrations }) {
   const [tab, setTab] = useState('attendance');
@@ -24,6 +25,7 @@ export default function WellnessWelfareView({ opsData, registrations }) {
 
   return (
     <section>
+      <AnalyticsBottleneckBadges />
       <div className="portal-kpi-grid">
         <div className="portal-card">
           <p className="portal-kpi-label">Tutor Session Feedback Notes</p>

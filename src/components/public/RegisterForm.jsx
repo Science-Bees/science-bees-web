@@ -5,8 +5,6 @@ import {
   HS_GRADES,
   HS_FREQUENCIES,
   HS_GOALS,
-  HS_EXTRA_SUBJECT_PRICE,
-  HS_PROMOTION_PRICES,
   SUBJECT_COLORS,
 } from '../../data/subjects';
 import {
@@ -108,7 +106,8 @@ export default function RegisterForm({
   calculateTotal,
   onRegister,
 }) {
-
+  const experimentKey = new URLSearchParams(window.location.search).get('experimentKey') || '';
+  const frictionReasonCode = new URLSearchParams(window.location.search).get('frictionReasonCode') || '';
   // Shared Fields
   const [studentName, setStudentName] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
@@ -220,6 +219,7 @@ export default function RegisterForm({
     ? courseOptionsResult.options
     : EMPTY_COURSE_OPTIONS;
   const courseOptionsError = courseOptionsResult.key === optionsKey ? courseOptionsResult.error : '';
+  const usingLocalFallback = courseOptions.some((option) => option.isFallback);
   const availableLevels = useMemo(
     () => [...new Set(courseOptions.map((option) => option.gradeOrYear))].sort(),
     [courseOptions],
@@ -329,6 +329,8 @@ export default function RegisterForm({
       division,
       studentName,
       studentEmail,
+      ...(experimentKey ? { experimentKey } : {}),
+      ...(frictionReasonCode ? { frictionReasonCode } : {}),
       guarantorName,
       invoiceEmail: guarantorEmail,
       whatsapp,
@@ -538,14 +540,14 @@ export default function RegisterForm({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
-                      Subject Needed * (standard: 1 R{pricing.hs1Subject} | 2 R{pricing.hs2Subjects} | first 3 R{pricing.hs3PlusSubjects}; each extra: R{HS_EXTRA_SUBJECT_PRICE}
+                      Subject Needed * (standard: 1 R{pricing.hs1Subject} | 2 R{pricing.hs2Subjects} | first 3 R{pricing.hs3PlusSubjects}; each extra: R{pricing.hsExtraSubjectPrice}
                       {promotionAppliesToDivision && division === 'HS'
-                        ? ` · HS promo: 2 for R${Math.min(Number(pricing.hs2Subjects), HS_PROMOTION_PRICES.twoSubjects)} | first 3 for R${Math.min(Number(pricing.hs3PlusSubjects), HS_PROMOTION_PRICES.firstThreeSubjects)}`
+                        ? ` · HS promo: 2 for R${Math.min(Number(pricing.hs2Subjects), Number(pricing.hs2PromotionPrice))} | first 3 for R${Math.min(Number(pricing.hs3PlusSubjects), Number(pricing.hs3PromotionPrice))}`
                         : ''})
                     </label>
                     {promotionAppliesToDivision && division === 'HS' && (
                       <p className="subject-selection-note is-promo" role="note">
-                        {`Selection order matters: the first 2 subjects you click make the R${Math.min(Number(pricing.hs2Subjects), HS_PROMOTION_PRICES.twoSubjects)} bundle; if you choose 3, those first 3 make the R${Math.min(Number(pricing.hs3PlusSubjects), HS_PROMOTION_PRICES.firstThreeSubjects)} bundle. One subject stays R${pricing.hs1Subject}; each later subject is R${HS_EXTRA_SUBJECT_PRICE}.`}
+                        {`Selection order matters: the first 2 subjects you click make the R${Math.min(Number(pricing.hs2Subjects), Number(pricing.hs2PromotionPrice))} bundle; if you choose 3, those first 3 make the R${Math.min(Number(pricing.hs3PlusSubjects), Number(pricing.hs3PromotionPrice))} bundle. One subject stays R${pricing.hs1Subject}; each later subject is R${pricing.hsExtraSubjectPrice}.`}
                       </p>
                     )}
                     <div className="grid-2" style={{ gap: '0.45rem' }}>
@@ -735,6 +737,11 @@ export default function RegisterForm({
 
               {(courseOptionsLoading || renewalLoading) && <p className="portal-muted" role="status">Loading active subjects and modules…</p>}
               {courseOptionsError && <p className="portal-form-error" role="alert">{courseOptionsError}</p>}
+              {usingLocalFallback && (
+                <p className="portal-muted" role="status">
+                  The API is unreachable, so the built-in subject list is shown. Tutor-group availability must be restored before registration can be submitted.
+                </p>
+              )}
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
               <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected}>
                 {isSubmitting ? 'Saving request…' : courseOptionsLoading || renewalLoading ? 'Loading available groups…' : 'Save my request'}
@@ -753,7 +760,7 @@ export default function RegisterForm({
               {promotionAppliesToDivision && (
                 <div className="invoice-promotion">
                   {division === 'HS'
-                    ? `${pricing.discountName}: 2 subjects R${Math.min(Number(pricing.hs2Subjects), HS_PROMOTION_PRICES.twoSubjects)} and the first 3 R${Math.min(Number(pricing.hs3PlusSubjects), HS_PROMOTION_PRICES.firstThreeSubjects)}. One subject and extras remain full price.`
+                    ? `${pricing.discountName}: 2 subjects R${Math.min(Number(pricing.hs2Subjects), Number(pricing.hs2PromotionPrice))} and the first 3 R${Math.min(Number(pricing.hs3PlusSubjects), Number(pricing.hs3PromotionPrice))}. One subject and extras remain full price.`
                     : `${pricing.discountName}: ${pricing.discountPercent}% off UNI modules.`}
                 </div>
               )}
@@ -772,7 +779,7 @@ export default function RegisterForm({
                       <span>{sub}</span>
                       <span>
                         {division === 'HS' && index >= 3
-                          ? `Add-on · R${HS_EXTRA_SUBJECT_PRICE}`
+                          ? `Add-on · R${pricing.hsExtraSubjectPrice}`
                           : division === 'UNI'
                             ? `R${pricing.uniPerModule}`
                             : 'In bundle'}
@@ -794,7 +801,7 @@ export default function RegisterForm({
                   </div>
                   {billing.addOnCount > 0 && (
                     <div>
-                      <span>Extra subjects ({billing.addOnCount} × R{HS_EXTRA_SUBJECT_PRICE}, not discounted)</span>
+                      <span>Extra subjects ({billing.addOnCount} × R{pricing.hsExtraSubjectPrice}, not discounted)</span>
                       <strong>R{billing.addOnTotal}</strong>
                     </div>
                   )}

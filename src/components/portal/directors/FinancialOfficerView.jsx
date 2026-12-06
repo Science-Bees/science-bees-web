@@ -1,70 +1,263 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import { getMonthLabel, getMonthPeriod, getTutorMonthlyShare } from '../tutorData';
+import { createUniqueId } from '../../../services/apiClient';
+import {
+  getAnnualFinancialSummary,
+  getFinancialSummary,
+  closeFinancialMonth,
+  adjustCompanyReserve,
+} from '../../../services/finances';
+import {
+  createStaffMember,
+  deleteStaffMember,
+  getStaffMembers,
+  toggleStaffMemberStatus,
+  updateStaffMember,
+} from '../../../services/staffMembers';
+import { getPricingManagement } from '../../../services/pricing';
+
+const DEPARTMENTS = [
+  'Executive',
+  'Operations',
+  'Academics',
+  'Marketing',
+  'Wellness & Welfare',
+  'Finance',
+];
+
+function emptyStaffForm() {
+  return {
+    fullName: '',
+    email: '',
+    phone: '',
+    roleTitle: '',
+    department: 'Operations',
+    reportsToRole: '',
+    monthlySalaryCap: '',
+    bankName: '',
+    accountNumber: '',
+    branchCode: '',
+    status: 'Active',
+    teamAccountId: '',
+  };
+}
+
+function money(value) {
+  return `R${Number(value || 0).toLocaleString('en-ZA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function downloadCsv(filename, rows) {
+  const contents = rows
+    .map((row) => row.map((value) =>
+      `"${String(value ?? '').replaceAll('"', '""')}"`
+    ).join(','))
+    .join('\r\n');
+  const url = URL.createObjectURL(new Blob([contents], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function periodForPayout(payout) {
+  if (payout.period) return payout.period;
+  return payout.date?.slice(0, 7) || '';
+}
+
+function averageTutorUnitPrice(registrations, tutor) {
+  let total = 0;
+  let seats = 0;
+  registrations
+    .filter((registration) => registration.status === 'Enrolled')
+    .forEach((registration) => {
+      const activeAssignments = registration.enrollmentAssignments?.filter((assignment) =>
+        assignment.tutorId === tutor.id && assignment.status === 'Active'
+      );
+      const assignedCount = activeAssignments?.length || (
+        registration.division === tutor.division
+          ? registration.subjects?.filter((subject) =>
+            subject === tutor.subject || subject.startsWith(`${tutor.subject} `)
+          ).length
+          : 0
+      );
+      const subjectCount = registration.subjects?.length || 0;
+      if (assignedCount > 0 && subjectCount > 0) {
+        total += Number(registration.totalAmount || 0) / subjectCount * assignedCount;
+        seats += assignedCount;
+      }
+    });
+  return seats > 0 ? Number((total / seats).toFixed(2)) : 0;
+}
 
 export default function FinancialOfficerView({
   registrations,
   opsData,
   tutors = [],
+  onSavePricing,
   onAllocateBudget,
   onAddTransaction,
   onMarkPayoutPaid,
-  onSetTutorCommissionPercent,
   onReviewTutorPromotion,
   onGenerateTutorPayouts,
 }) {
-  const [tab, setTab] = useState('ledger');
+  const [tab, setTab] = useState('monthly');
+  const [period, setPeriod] = useState(getMonthPeriod);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [annual, setAnnual] = useState(null);
+  const [annualLoading, setAnnualLoading] = useState(false);
+  const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
+  const [staffMembers, setStaffMembers] = useState([]);
+  const [staffLoading, setStaffLoading] = useState(true);
+  const [staffForm, setStaffForm] = useState(emptyStaffForm);
+  const [editingStaffId, setEditingStaffId] = useState(null);
+  const [staffMessage, setStaffMessage] = useState('');
+  const [staffError, setStaffError] = useState('');
+  const [staffSaving, setStaffSaving] = useState(false);
+  const [managementSettings, setManagementSettings] = useState(null);
+  const [rateDraft, setRateDraft] = useState({});
+  const [rateMessage, setRateMessage] = useState('');
+  const [rateError, setRateError] = useState('');
+  const [rateSaving, setRateSaving] = useState(false);
+  const [reserveType, setReserveType] = useState('Deposit');
+  const [reserveAmount, setReserveAmount] = useState('');
+  const [reserveNote, setReserveNote] = useState('');
+  const [reserveMessage, setReserveMessage] = useState('');
+  const [reserveError, setReserveError] = useState('');
+  const [reserveSaving, setReserveSaving] = useState(false);
+  const [closeMessage, setCloseMessage] = useState('');
+  const [closeError, setCloseError] = useState('');
+  const [closeSaving, setCloseSaving] = useState(false);
   const [txType, setTxType] = useState('Income');
   const [txCategory, setTxCategory] = useState('');
   const [txAmount, setTxAmount] = useState('');
   const [txNote, setTxNote] = useState('');
   const [transactionSaving, setTransactionSaving] = useState(false);
   const [transactionMessage, setTransactionMessage] = useState('');
-  const [commissionDraft, setCommissionDraft] = useState(String(opsData.tutorCommissionPercent ?? 85));
-  const [commissionMessage, setCommissionMessage] = useState('');
-  const [commissionSaving, setCommissionSaving] = useState(false);
   const [payoutMessage, setPayoutMessage] = useState('');
+  const [payoutError, setPayoutError] = useState('');
   const [payoutSaving, setPayoutSaving] = useState(false);
 
-  const currentPeriod = getMonthPeriod();
-  const currentMonthLabel = getMonthLabel(currentPeriod);
-
-  const enrolledRevenue = registrations
-    .filter((r) => r.status === 'Enrolled')
-    .reduce((sum, r) => sum + Number(r.totalAmount || 0), 0);
-  const transactionTotals = opsData.financeTransactions.reduce((totals, transaction) => {
-    const type = transaction.type === 'Income' ? 'income' : 'expenses';
-    totals[type] += Number(transaction.amount || 0);
-    return totals;
-  }, { income: 0, expenses: 0 });
-  const financeChartData = {
-    labels: ['Income', 'Expenses'],
+  const currentMonthLabel = getMonthLabel(period);
+  const monthlyTransactions = useMemo(() => opsData.financeTransactions.filter((transaction) =>
+    transaction.period === period || transaction.date?.slice(0, 7) === period
+  ), [opsData.financeTransactions, period]);
+  const monthlyPayouts = useMemo(() => opsData.staffPayouts.filter((payout) =>
+    periodForPayout(payout) === period
+  ), [opsData.staffPayouts, period]);
+  const currentSummary = summary?.period === period ? summary : null;
+  const companyCommissionPercent = Number(
+    currentSummary?.appliedCompanyCommissionPercent ?? managementSettings?.companyCommissionPercent ?? 0
+  );
+  const monthlyPayrollRows = currentSummary?.staffPayroll || [];
+  const yearChartData = useMemo(() => ({
+    labels: annual?.months.map((month) => getMonthLabel(month.period).split(' ')[0]) || [],
     datasets: [
       {
-        label: 'Amount (R)',
-        data: [transactionTotals.income, transactionTotals.expenses],
-        backgroundColor: ['#8c50fc', '#9a6700'],
+        label: 'Gross billing',
+        data: annual?.months.map((month) => month.grossActiveBilling) || [],
+        borderColor: '#8c50fc',
+        backgroundColor: 'rgba(140, 80, 252, 0.16)',
       },
-    ],
-  };
-  const budgetChartData = {
-    labels: ['Marketing', 'Academics', 'Wellness & Welfare'],
-    datasets: [
       {
-        label: 'Allocated budget (R)',
-        data: [
-          Number(opsData.budgets.marketing_head || 0),
-          Number(opsData.budgets.academic_head || 0),
-          Number(opsData.budgets.wellness_welfare || 0),
-        ],
-        backgroundColor: ['#8c50fc', '#9a6700', '#047857'],
+        label: 'Company commission',
+        data: annual?.months.map((month) => month.companyCommissionRevenue) || [],
+        borderColor: '#047857',
+        backgroundColor: 'rgba(4, 120, 87, 0.15)',
+      },
+      {
+        label: 'Staff payroll',
+        data: annual?.months.map((month) => month.totalActualStaffDue) || [],
+        borderColor: '#9a6700',
+        backgroundColor: 'rgba(154, 103, 0, 0.15)',
+      },
+      {
+        label: 'Net profit',
+        data: annual?.months.map((month) => month.netMonthlyProfit) || [],
+        borderColor: '#2563eb',
+        backgroundColor: 'rgba(37, 99, 235, 0.12)',
       },
     ],
-  };
+  }), [annual]);
 
-  const handleRecordTx = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    const controller = new AbortController();
+    getPricingManagement(controller.signal)
+      .then((settings) => {
+        if (controller.signal.aborted) return;
+        setManagementSettings(settings);
+        setRateDraft(settings);
+        setRateError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setRateError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getFinancialSummary(period, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setSummary(result);
+          setCloseError('');
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setCloseError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSummaryLoading(false);
+      });
+    return () => controller.abort();
+  }, [period]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getStaffMembers(controller.signal)
+      .then((members) => {
+        if (!controller.signal.aborted) {
+          setStaffMembers(members);
+          setStaffError('');
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setStaffError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setStaffLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'annual') return undefined;
+    const controller = new AbortController();
+    getAnnualFinancialSummary(annualYear, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setAnnual(result);
+          setPayoutError('');
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setPayoutError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAnnualLoading(false);
+      });
+    return () => controller.abort();
+  }, [tab, annualYear]);
+
+  const handleRecordTransaction = async (event) => {
+    event.preventDefault();
     if (transactionSaving) return;
     const amount = Number(txAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -79,6 +272,7 @@ export default function FinancialOfficerView({
         category: txCategory || 'General',
         amount,
         note: txNote,
+        period,
       });
       if (saved === false) {
         setTransactionMessage('The entry was not saved. Please try again.');
@@ -94,287 +288,695 @@ export default function FinancialOfficerView({
     }
   };
 
-  const handleCommissionSubmit = async (event) => {
+  const handleSaveRates = async (event) => {
     event.preventDefault();
-    if (commissionSaving) return;
-    const percent = Number(commissionDraft);
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
-      setCommissionMessage('Enter a commission from 0% to 100%.');
+    if (rateSaving || !managementSettings) return;
+    const companyRate = Number(rateDraft.companyCommissionPercent);
+    const valuationMultiple = Number(rateDraft.valuationMultiple);
+    const priceFields = [
+      'hs1Subject',
+      'hs2Subjects',
+      'hs3PlusSubjects',
+      'hsExtraSubjectPrice',
+      'hs2PromotionPrice',
+      'hs3PromotionPrice',
+      'uniPerModule',
+    ];
+    if (!Number.isFinite(companyRate) || companyRate < 5 || companyRate > 30) {
+      setRateError('Company commission must be between 5% and 30%.');
       return;
     }
-    setCommissionSaving(true);
+    if (!Number.isFinite(valuationMultiple) || valuationMultiple < 0 ||
+      priceFields.some((field) => !Number.isFinite(Number(rateDraft[field])) || Number(rateDraft[field]) < 0)) {
+      setRateError('Enter valid non-negative prices and valuation multiple.');
+      return;
+    }
+
+    setRateSaving(true);
+    setRateError('');
+    setRateMessage('');
+    const updatedSettings = {
+      ...managementSettings,
+      ...rateDraft,
+      companyCommissionPercent: companyRate,
+      valuationMultiple,
+      monthlyFixedOverhead: Number(rateDraft.monthlyFixedOverhead || 0),
+      companyReserveBalance: managementSettings.companyReserveBalance,
+    };
     try {
-      const saved = await onSetTutorCommissionPercent(percent);
-      setCommissionMessage(saved === false
-        ? 'The commission rate was not saved. Please try again.'
-        : `Tutor commission is now ${percent}% for new payout calculations.`);
+      if (!onSavePricing) throw new Error('Pricing updates are unavailable in this workspace.');
+      await onSavePricing(updatedSettings);
+      setManagementSettings(updatedSettings);
+      setRateDraft(updatedSettings);
+      setRateMessage('Pricing and finance settings saved. New registrations use the updated rates.');
+      setSummary(await getFinancialSummary(period));
     } catch (error) {
-      setCommissionMessage(error.message);
+      setRateError(error.message);
     } finally {
-      setCommissionSaving(false);
+      setRateSaving(false);
     }
   };
 
-  const handleGeneratePayouts = async () => {
-    if (payoutSaving) return;
-    const payouts = tutors
-      .map((tutor) => {
-        const amount = getTutorMonthlyShare(registrations, tutor, opsData.tutorCommissionPercent ?? 85);
-        const sessionCount = opsData.sessionLogs.filter(
-          (log) => (log.tutorId === tutor.id || log.tutorName === tutor.name) &&
-            log.date?.slice(0, 7) === currentPeriod
-        ).length;
-        return {
-          id: `PAY-${tutor.id}-${currentPeriod}`,
-          tutorId: tutor.id,
-          staffName: tutor.name,
-          role: `Tutor (${tutor.division} ${tutor.subject})`,
-          amount: Number(amount.toFixed(2)),
-          status: 'Pending',
-          month: currentMonthLabel,
-          period: currentPeriod,
-          commissionPercent: Number(opsData.tutorCommissionPercent ?? 85),
-          loggedClasses: sessionCount,
-          payableClasses: Math.min(sessionCount, 8),
-          classLimit: 8,
-        };
-      })
-      .filter((payout) => payout.amount > 0 && !opsData.staffPayouts.some((existing) =>
-        (existing.tutorId === payout.tutorId || existing.staffName === payout.staffName) &&
-        (existing.period === payout.period || existing.month === payout.month)
-      ));
+  const handleReserveAdjustment = async (event) => {
+    event.preventDefault();
+    const amount = Number(reserveAmount);
+    if (reserveSaving || !Number.isFinite(amount) || amount <= 0 || !reserveNote.trim()) {
+      setReserveError('Enter an amount greater than zero and a reference note.');
+      return;
+    }
+    setReserveSaving(true);
+    setReserveError('');
+    setReserveMessage('');
+    try {
+      const result = await adjustCompanyReserve({
+        period,
+        type: reserveType,
+        amount,
+        note: reserveNote.trim(),
+      });
+      setSummary(result);
+      setManagementSettings((current) => current && ({
+        ...current,
+        companyReserveBalance: result.companyReserveBalance,
+      }));
+      setReserveAmount('');
+      setReserveNote('');
+      setReserveMessage(`${reserveType} recorded for ${currentMonthLabel}.`);
+    } catch (error) {
+      setReserveError(error.message);
+    } finally {
+      setReserveSaving(false);
+    }
+  };
 
+  const handleCloseMonth = async () => {
+    if (closeSaving || currentSummary?.isClosed) return;
+    if (!window.confirm(`Close ${currentMonthLabel} and roll positive profit into the company reserve? This cannot be undone.`)) {
+      return;
+    }
+    setCloseSaving(true);
+    setCloseError('');
+    setCloseMessage('');
+    try {
+      const result = await closeFinancialMonth(period);
+      setSummary(result);
+      setCloseMessage(`${currentMonthLabel} is closed. Positive profit has been rolled into reserve.`);
+    } catch (error) {
+      setCloseError(error.message);
+    } finally {
+      setCloseSaving(false);
+    }
+  };
+
+  const handleGeneratePayroll = async () => {
+    if (payoutSaving || !currentSummary || currentSummary.isClosed) return;
+    const generatedAt = new Date().toISOString();
+    const tutorPayouts = tutors.map((tutor) => {
+      const tutorShare = getTutorMonthlyShare(
+        registrations,
+        tutor,
+        companyCommissionPercent,
+        opsData.tutorAssignments
+      );
+      const sessionCount = opsData.sessionLogs.filter((log) =>
+        (log.tutorId === tutor.id || log.tutorName === tutor.name) &&
+        log.date?.slice(0, 7) === period
+      ).length;
+      return {
+        id: createUniqueId('PAY'),
+        tutorId: tutor.id,
+        staffName: tutor.name,
+        role: `Tutor (${tutor.division} ${tutor.subject})`,
+        amount: Number(tutorShare.toFixed(2)),
+        status: 'Pending',
+        month: currentMonthLabel,
+        period,
+        commissionPercent: 100 - companyCommissionPercent,
+        appliedUnitPrice: averageTutorUnitPrice(registrations, tutor),
+        appliedCompanyCommissionPercent: companyCommissionPercent,
+        loggedClasses: sessionCount,
+        payableClasses: Math.min(sessionCount, 8),
+        classLimit: 8,
+        generatedAt,
+      };
+    }).filter((payout) => payout.amount > 0);
+    const staffPayouts = monthlyPayrollRows
+      .filter((due) => due.calculatedDue > 0)
+      .map((due) => ({
+        id: createUniqueId('PAY'),
+        staffMemberId: due.staffMemberId,
+        staffName: due.fullName,
+        role: due.roleTitle,
+        amount: Number(due.calculatedDue.toFixed(2)),
+        status: 'Pending',
+        month: currentMonthLabel,
+        period,
+        appliedUnitPrice: 0,
+        appliedCompanyCommissionPercent: companyCommissionPercent,
+        generatedAt,
+      }));
+    const payouts = [...tutorPayouts, ...staffPayouts].filter((payout) =>
+      !monthlyPayouts.some((existing) =>
+        payout.tutorId
+          ? existing.tutorId === payout.tutorId
+          : existing.staffMemberId === payout.staffMemberId
+      )
+    );
     if (payouts.length === 0) {
-      const alreadyGenerated = tutors.some((tutor) => opsData.staffPayouts.some((existing) =>
-        (existing.tutorId === tutor.id || existing.staffName === tutor.name) &&
-        (existing.period === currentPeriod || existing.month === currentMonthLabel)
-      ));
-      setPayoutMessage(alreadyGenerated
-        ? `Tutor payouts for ${currentMonthLabel} have already been generated.`
-        : "No enrolled tutor students are available for this month's payout calculation.");
+      setPayoutError(monthlyPayouts.length
+        ? `Payroll for ${currentMonthLabel} has already been generated.`
+        : 'No tutor earnings or capped staff due are available for this period.');
       return;
     }
     setPayoutSaving(true);
+    setPayoutError('');
+    setPayoutMessage('');
     try {
       const saved = await onGenerateTutorPayouts(payouts);
-      setPayoutMessage(saved === false
-        ? 'Payout records were not saved. Please try again.'
-        : `Generated ${payouts.length} pending tutor payout(s) for ${currentMonthLabel}.`);
+      if (saved === false) throw new Error('Payroll records were not saved. Please try again.');
+      setPayoutMessage(`Generated ${payouts.length} pending tutor and staff payout(s) for ${currentMonthLabel}.`);
     } catch (error) {
-      setPayoutMessage(error.message);
+      setPayoutError(error.message);
     } finally {
       setPayoutSaving(false);
     }
   };
 
+  const handleStaffSubmit = async (event) => {
+    event.preventDefault();
+    if (staffSaving) return;
+    setStaffSaving(true);
+    setStaffError('');
+    setStaffMessage('');
+    const payload = {
+      ...staffForm,
+      monthlySalaryCap: Number(staffForm.monthlySalaryCap),
+      teamAccountId: staffForm.teamAccountId || null,
+    };
+    try {
+      const saved = editingStaffId
+        ? await updateStaffMember(editingStaffId, payload)
+        : await createStaffMember(payload);
+      setStaffMembers((current) => editingStaffId
+        ? current.map((member) => member.id === saved.id ? saved : member)
+        : [...current, saved].sort((a, b) => a.fullName.localeCompare(b.fullName)));
+      setStaffForm(emptyStaffForm());
+      setEditingStaffId(null);
+      setStaffMessage(editingStaffId ? 'Staff member updated.' : 'Staff member added.');
+    } catch (error) {
+      setStaffError(error.message);
+    } finally {
+      setStaffSaving(false);
+    }
+  };
+
+  const handleEditStaff = (member) => {
+    setEditingStaffId(member.id);
+    setStaffForm({
+      ...member,
+      monthlySalaryCap: String(member.monthlySalaryCap),
+      teamAccountId: member.teamAccountId || '',
+    });
+    setStaffMessage('');
+    setStaffError('');
+  };
+
+  const handleStaffStatus = async (member) => {
+    try {
+      const status = member.status === 'Active' ? 'Inactive' : 'Active';
+      const saved = await toggleStaffMemberStatus(member.id, status);
+      setStaffMembers((current) => current.map((row) => row.id === saved.id ? saved : row));
+    } catch (error) {
+      setStaffError(error.message);
+    }
+  };
+
+  const handleDeleteStaff = async (member) => {
+    if (!window.confirm(`Delete ${member.fullName} from the staff directory?`)) return;
+    try {
+      await deleteStaffMember(member.id);
+      setStaffMembers((current) => current.filter((row) => row.id !== member.id));
+      setStaffMessage('Staff member deleted.');
+    } catch (error) {
+      setStaffError(error.message);
+    }
+  };
+
+  const exportMonthlyPayroll = () => {
+    const rows = [
+      ['Period', 'Staff member', 'Role', 'Amount', 'Status', 'Applied unit price', 'Company commission percent'],
+      ...monthlyPayouts.map((payout) => [
+        period,
+        payout.staffName,
+        payout.role,
+        Number(payout.amount || 0).toFixed(2),
+        payout.status,
+        Number(payout.appliedUnitPrice || 0).toFixed(2),
+        Number(payout.appliedCompanyCommissionPercent || 0),
+      ]),
+    ];
+    downloadCsv(`science-bees-payroll-${period}.csv`, rows);
+  };
+
+  const exportAnnualStatement = () => {
+    if (!annual) return;
+    const rows = [
+      ['Period', 'Status', 'Gross billing', 'Tutor pool', 'Company commission', 'Staff payroll', 'Ledger income', 'Expenses', 'Net profit', 'Reserve', 'Valuation'],
+      ...annual.months.map((month) => [
+        month.period,
+        month.isClosed ? 'Closed' : 'Open',
+        month.grossActiveBilling,
+        month.tutorContractorPool,
+        month.companyCommissionRevenue,
+        month.totalActualStaffDue,
+        month.ledgerIncome,
+        month.ledgerExpenses,
+        month.netMonthlyProfit,
+        month.companyReserveBalance,
+        month.estimatedCompanyValuation,
+      ]),
+      ['Annual total', '', annual.annualGrossBilling, annual.annualTutorPool,
+        annual.annualCompanyCommission, annual.annualStaffPayroll, annual.annualLedgerIncome,
+        annual.annualExpenses, annual.annualNetProfit, annual.yearEndReserve, annual.yearEndValuation],
+    ];
+    downloadCsv(`science-bees-annual-statement-${annual.year}.csv`, rows);
+  };
+
+  const transactionTotals = monthlyTransactions.reduce((totals, transaction) => {
+    if (transaction.type === 'Income') totals.income += Number(transaction.amount || 0);
+    if (transaction.type === 'Expense') totals.expenses += Number(transaction.amount || 0);
+    return totals;
+  }, { income: 0, expenses: 0 });
+  const financeChartData = {
+    labels: ['Income', 'Expenses'],
+    datasets: [{
+      label: `${currentMonthLabel} ledger (R)`,
+      data: [transactionTotals.income, transactionTotals.expenses],
+      backgroundColor: ['#8c50fc', '#9a6700'],
+    }],
+  };
+  const budgetChartData = {
+    labels: ['Marketing', 'Academics', 'Wellness & Welfare'],
+    datasets: [{
+      label: 'Allocated budget (R)',
+      data: [
+        Number(opsData.budgets.marketing_head || 0),
+        Number(opsData.budgets.academic_head || 0),
+        Number(opsData.budgets.wellness_welfare || 0),
+      ],
+      backgroundColor: ['#8c50fc', '#9a6700', '#047857'],
+    }],
+  };
+
   return (
     <section>
-      <div className="portal-kpi-grid">
-        <div className="portal-card">
-          <p className="portal-kpi-label">Active Enrolled Monthly Billing</p>
-          <strong className="portal-kpi-value">R{enrolledRevenue}</strong>
+      <header className="portal-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: '1rem', flexWrap: 'wrap' }}>
+        <div>
+          <p className="portal-kpi-label">Finance workspace</p>
+          <h2 className="portal-section-title">Monthly finance &amp; payroll</h2>
         </div>
-        <div className="portal-card">
-          <p className="portal-kpi-label">Total Allocated Dept Budgets</p>
-          <strong className="portal-kpi-value">
-            R{Number(opsData.budgets.marketing_head) + Number(opsData.budgets.academic_head) + Number(opsData.budgets.wellness_welfare)}
-          </strong>
-        </div>
-        <div className="portal-card">
-          <p className="portal-kpi-label">Pending Staff Payouts</p>
-          <strong className="portal-kpi-value">
-            R{opsData.staffPayouts.filter((p) => p.status === 'Pending').reduce((s, p) => s + p.amount, 0)}
-          </strong>
-        </div>
+        <label className="portal-pricing-field">
+          <span>Month period</span>
+          <input type="month" value={period} onChange={(event) => setPeriod(event.target.value)} />
+        </label>
+      </header>
+
+      {closeError && <p className="portal-form-error" role="alert">{closeError}</p>}
+      {(summaryLoading || (!currentSummary && !closeError)) && <p className="portal-muted" role="status">Loading financial summary…</p>}
+      {currentSummary && (
+        <>
+          <div className="portal-kpi-grid">
+            <article className="portal-card">
+              <p className="portal-kpi-label">Gross enrolled billing</p>
+              <strong className="portal-kpi-value">{money(currentSummary.grossActiveBilling)}</strong>
+            </article>
+            <article className="portal-card">
+              <p className="portal-kpi-label">Company commission · {currentSummary.appliedCompanyCommissionPercent}%</p>
+              <strong className="portal-kpi-value">{money(currentSummary.companyCommissionRevenue)}</strong>
+            </article>
+            <article className="portal-card">
+              <p className="portal-kpi-label">45% staff pool vs capped due</p>
+              <strong className="portal-kpi-value">
+                {money(currentSummary.staffPool45Percent)} / {money(currentSummary.totalActualStaffDue)}
+              </strong>
+            </article>
+            <article className="portal-card">
+              <p className="portal-kpi-label">Net monthly profit</p>
+              <strong className="portal-kpi-value">{money(currentSummary.netMonthlyProfit)}</strong>
+            </article>
+            <article className="portal-card">
+              <p className="portal-kpi-label">Company reserve</p>
+              <strong className="portal-kpi-value">{money(currentSummary.companyReserveBalance)}</strong>
+            </article>
+            <article className="portal-card">
+              <p className="portal-kpi-label">Estimated company valuation</p>
+              <strong className="portal-kpi-value">{money(currentSummary.estimatedCompanyValuation)}</strong>
+            </article>
+          </div>
+          <div className="portal-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <p className="portal-muted" style={{ margin: 0 }}>
+              {currentSummary.isClosed ? `${currentMonthLabel} is locked.` : `${currentMonthLabel} is open.`}
+              {' '}Uncapped staff surplus: {money(currentSummary.uncappedStaffSurplus)}.
+            </p>
+            {!currentSummary.isClosed && (
+              <button type="button" className="btn btn-purple" onClick={handleCloseMonth} disabled={closeSaving}>
+                {closeSaving ? 'Closing month…' : 'Close Month & Roll Profit to Reserve'}
+              </button>
+            )}
+            {closeMessage && <p className="portal-form-message" role="status">{closeMessage}</p>}
+          </div>
+        </>
+      )}
+
+      <div className="portal-tabs" role="tablist" aria-label="Finance views">
+        {[
+          ['monthly', 'Monthly overview'],
+          ['ledger', 'Financial ledger'],
+          ['payroll', 'Staff & tutor payroll'],
+          ['staff', 'Staff members'],
+          ['rates', 'Rate & reserve controls'],
+          ['annual', 'Annual summary'],
+          ['budgets', 'Department budgets'],
+          ['promotions', 'Tutor promotions'],
+        ].map(([key, label]) => (
+          <button key={key} type="button" className="btn portal-tab" aria-pressed={tab === key} onClick={() => setTab(key)}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      <div className="portal-chart-grid">
-        <DirectorChart
-          title="Recorded income and expenses"
-          description="Compare totals from the entries currently recorded in the financial ledger."
-          type="doughnut"
-          data={financeChartData}
-        />
-        <DirectorChart
-          title="Department budget allocations"
-          description="Review how the current monthly budget is distributed across departments."
-          data={budgetChartData}
-        />
-      </div>
-
-      <div className="portal-tabs">
-        <button type="button" className="btn portal-tab" aria-pressed={tab === 'ledger'} onClick={() => setTab('ledger')}>
-          Financial Ledger
-        </button>
-        <button type="button" className="btn portal-tab" aria-pressed={tab === 'budgets'} onClick={() => setTab('budgets')}>
-          Allocate Department Budgets
-        </button>
-        <button type="button" className="btn portal-tab" aria-pressed={tab === 'staff_payments'} onClick={() => setTab('staff_payments')}>
-          Staff &amp; Tutor Payments
-        </button>
-        <button type="button" className="btn portal-tab" aria-pressed={tab === 'tutor_commission'} onClick={() => setTab('tutor_commission')}>
-          Tutor commission &amp; promotions
-        </button>
-        <button type="button" className="btn portal-tab" aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
-          + Future Finance Pages
-        </button>
-      </div>
+      {tab === 'monthly' && (
+        <div className="portal-chart-grid">
+          <DirectorChart
+            title={`${currentMonthLabel} ledger`}
+            description="Income and expenses from finance transactions assigned to the selected month."
+            type="doughnut"
+            data={financeChartData}
+          />
+          <DirectorChart
+            title="Department budget allocations"
+            description="Current monthly budget allocations by team."
+            data={budgetChartData}
+          />
+        </div>
+      )}
 
       {tab === 'ledger' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
-          <form onSubmit={handleRecordTx} className="portal-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <h3 className="portal-section-title" style={{ fontSize: '1.1rem', marginBottom: 0 }}>Record Financial Entry</h3>
+          <form onSubmit={handleRecordTransaction} className="portal-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <h3 className="portal-section-title" style={{ fontSize: '1.1rem', marginBottom: 0 }}>Record entry · {currentMonthLabel}</h3>
             <label className="form-field">
               <span>Type</span>
-              <select className="form-control" value={txType} onChange={(e) => setTxType(e.target.value)}>
+              <select className="form-control" value={txType} onChange={(event) => setTxType(event.target.value)}>
                 <option value="Income">Income</option>
                 <option value="Expense">Expense</option>
               </select>
             </label>
             <label className="form-field">
               <span>Category</span>
-              <input type="text" required className="form-control" placeholder="e.g. Student EFT / Software / Ads" value={txCategory} onChange={(e) => setTxCategory(e.target.value)} />
+              <input type="text" required className="form-control" value={txCategory} onChange={(event) => setTxCategory(event.target.value)} />
             </label>
             <label className="form-field">
               <span>Amount (R)</span>
-              <input type="number" min="1" required className="form-control" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} />
+              <input type="number" min="0.01" step="0.01" required className="form-control" value={txAmount} onChange={(event) => setTxAmount(event.target.value)} />
             </label>
             <label className="form-field">
-              <span>Reference / Note</span>
-              <input type="text" className="form-control" value={txNote} onChange={(e) => setTxNote(e.target.value)} />
+              <span>Reference / note</span>
+              <input type="text" className="form-control" value={txNote} onChange={(event) => setTxNote(event.target.value)} />
             </label>
             {transactionMessage && <p className="portal-form-message" role="status">{transactionMessage}</p>}
-            <button type="submit" className="btn btn-purple" disabled={transactionSaving}>
-              {transactionSaving ? 'Saving...' : 'Save Entry'}
+            <button type="submit" className="btn btn-purple" disabled={transactionSaving || currentSummary?.isClosed || !currentSummary}>
+              {transactionSaving ? 'Saving…' : 'Save entry'}
             </button>
           </form>
-
           <div className="portal-student-list">
-            {opsData.financeTransactions.map((tx) => (
-              <article key={tx.id} className="portal-card">
-                <span className={`badge ${tx.type === 'Income' ? 'badge-enrolled' : 'badge-registered'}`}>{tx.type} · {tx.date}</span>
-                <h3 style={{ marginTop: '0.4rem' }}>{tx.category} — R{tx.amount}</h3>
-                <p className="portal-muted">{tx.note}</p>
+            {monthlyTransactions.length ? monthlyTransactions.map((transaction) => (
+              <article key={transaction.id} className="portal-card">
+                <span className={`badge ${transaction.type === 'Income' ? 'badge-enrolled' : 'badge-registered'}`}>
+                  {transaction.type} · {transaction.period || transaction.date?.slice(0, 7)}
+                </span>
+                <h3>{transaction.category} — {money(transaction.amount)}</h3>
+                <p className="portal-muted">{transaction.note}</p>
               </article>
-            ))}
+            )) : <p className="portal-muted">No ledger entries for {currentMonthLabel}.</p>}
           </div>
         </div>
       )}
 
-      {tab === 'budgets' && (
-        <div className="portal-card">
-          <h3 className="portal-section-title" style={{ fontSize: '1.15rem' }}>Department Budget Allocations (Monthly)</h3>
-          <div className="portal-pricing-grid">
-            <label className="portal-pricing-field">
-              <span>Marketing Team Budget (R)</span>
-              <input type="number" min="0" value={opsData.budgets.marketing_head} onChange={(e) => onAllocateBudget('marketing_head', e.target.value)} />
-            </label>
-            <label className="portal-pricing-field">
-              <span>Academic Head Budget (R)</span>
-              <input type="number" min="0" value={opsData.budgets.academic_head} onChange={(e) => onAllocateBudget('academic_head', e.target.value)} />
-            </label>
-            <label className="portal-pricing-field">
-              <span>Wellness &amp; Social Welfare Budget (R)</span>
-              <input type="number" min="0" value={opsData.budgets.wellness_welfare} onChange={(e) => onAllocateBudget('wellness_welfare', e.target.value)} />
-            </label>
-          </div>
-        </div>
-      )}
-
-      {tab === 'staff_payments' && (
+      {tab === 'payroll' && (
         <div className="portal-student-list">
           <article className="portal-card">
-            <h3 className="portal-section-title">Monthly tutor payouts</h3>
+            <h3 className="portal-section-title">Monthly staff and tutor payroll · {currentMonthLabel}</h3>
             <p className="portal-muted">
-              Calculates the configured percentage of each enrolled student's monthly subject fee. The amount does not increase for more than 8 classes in a month.
+              Staff allocations are proportional to salary caps, limited by each cap, and funded by the 45% company-commission payroll pool. Tutor share is calculated as {100 - companyCommissionPercent}% after the {companyCommissionPercent}% company commission.
             </p>
             {payoutMessage && <p className="portal-form-message" role="status">{payoutMessage}</p>}
-            <button type="button" className="btn btn-purple" onClick={handleGeneratePayouts} disabled={payoutSaving}>
-              {payoutSaving ? 'Generating...' : `Generate ${currentMonthLabel} tutor payouts`}
-            </button>
+            {payoutError && <p className="portal-form-error" role="alert">{payoutError}</p>}
+            <div className="tutor-action-group">
+              <button type="button" className="btn btn-purple" onClick={handleGeneratePayroll} disabled={payoutSaving || currentSummary?.isClosed || !currentSummary}>
+                {payoutSaving ? 'Generating…' : 'Generate Monthly Staff & Tutor Payroll'}
+              </button>
+              <button type="button" className="btn portal-quiet-button" onClick={exportMonthlyPayroll} disabled={!monthlyPayouts.length}>
+                Export Monthly Payroll CSV
+              </button>
+            </div>
           </article>
-          {opsData.staffPayouts.map((pay) => (
-            <article key={pay.id} className="portal-card portal-student-card">
+          {monthlyPayrollRows.map((due) => {
+            const payout = monthlyPayouts.find((row) => row.staffMemberId === due.staffMemberId);
+            return (
+              <article key={due.staffMemberId} className="portal-card portal-student-card">
+                <div>
+                  <span className={`badge ${payout?.status === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>
+                    {payout?.status || 'Calculated'}
+                  </span>
+                  <h3>{due.fullName} · {due.roleTitle}</h3>
+                  <p className="portal-muted">
+                    Live earned: {money(due.calculatedDue)} / cap {money(due.monthlySalaryCap)}
+                  </p>
+                </div>
+                {payout?.status === 'Pending' && !currentSummary?.isClosed && (
+                  <button type="button" className="btn btn-purple" onClick={() => onMarkPayoutPaid(payout.id)}>
+                    Process &amp; mark paid
+                  </button>
+                )}
+              </article>
+            );
+          })}
+          {monthlyPayouts.map((payout) => (
+            <article key={payout.id} className="portal-card portal-student-card">
               <div>
-                <span className={`badge ${pay.status === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>{pay.status}</span>
-                <h3>{pay.staffName} · {pay.role}</h3>
+                <span className={`badge ${payout.status === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>{payout.status}</span>
+                <h3>{payout.staffName} · {payout.role}</h3>
                 <p className="portal-muted">
-                  {pay.month} · Payout: R{Number(pay.amount).toFixed(2)}
-                  {pay.commissionPercent != null && ` · Commission: ${pay.commissionPercent}%`}
-                  {pay.loggedClasses != null && ` · Classes credited: ${pay.payableClasses}/${pay.classLimit}`}
+                  {currentMonthLabel} · Payout: {money(payout.amount)}
+                  {payout.appliedCompanyCommissionPercent != null &&
+                    ` · Applied company commission: ${payout.appliedCompanyCommissionPercent}%`}
+                  {payout.loggedClasses != null && ` · Classes credited: ${payout.payableClasses}/${payout.classLimit}`}
                 </p>
               </div>
-              {pay.status === 'Pending' ? (
-                <button type="button" className="btn btn-purple" onClick={() => onMarkPayoutPaid(pay.id)}>
-                  Process &amp; Mark Paid
+              {payout.status === 'Pending' && !currentSummary?.isClosed ? (
+                <button type="button" className="btn btn-purple" onClick={() => onMarkPayoutPaid(payout.id)}>
+                  Process &amp; mark paid
                 </button>
-              ) : (
-                <span className="portal-paid-status">
-                  <CheckCircle2 size={16} /> Paid
-                </span>
-              )}
+              ) : payout.status === 'Paid' ? (
+                <span className="portal-paid-status"><CheckCircle2 size={16} /> Paid</span>
+              ) : null}
             </article>
           ))}
         </div>
       )}
 
-      {tab === 'tutor_commission' && (
-        <div className="portal-student-list">
-          <form className="portal-card tutor-form" onSubmit={handleCommissionSubmit}>
-            <h3 className="portal-section-title">Set tutor commission</h3>
-            <p className="portal-muted">
-              The configured percentage applies to each enrolled student's monthly fee for the tutor's subject. Current rate: {opsData.tutorCommissionPercent ?? 85}%.
-            </p>
-            <div className="tutor-date-form">
-              <label className="portal-pricing-field">
-                <span>Commission percentage</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  required
-                  value={commissionDraft}
-                  onChange={(event) => setCommissionDraft(event.target.value)}
-                />
-              </label>
-              <button type="submit" className="btn btn-purple" disabled={commissionSaving}>
-                {commissionSaving ? 'Saving...' : 'Save commission rate'}
-              </button>
+      {tab === 'staff' && (
+        <div className="grid-2" style={{ alignItems: 'start' }}>
+          <form onSubmit={handleStaffSubmit} className="portal-card tutor-form">
+            <h3 className="portal-section-title">{editingStaffId ? 'Edit staff member' : 'Add staff member'}</h3>
+            <div className="portal-pricing-grid">
+              <label className="portal-pricing-field"><span>Full name</span><input required value={staffForm.fullName} onChange={(event) => setStaffForm({ ...staffForm, fullName: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Email</span><input required type="email" value={staffForm.email} onChange={(event) => setStaffForm({ ...staffForm, email: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Phone</span><input required value={staffForm.phone} onChange={(event) => setStaffForm({ ...staffForm, phone: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Role title</span><input required value={staffForm.roleTitle} onChange={(event) => setStaffForm({ ...staffForm, roleTitle: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Department</span><select value={staffForm.department} onChange={(event) => setStaffForm({ ...staffForm, department: event.target.value })}>{DEPARTMENTS.map((department) => <option key={department}>{department}</option>)}</select></label>
+              <label className="portal-pricing-field"><span>Reports to role</span><input required value={staffForm.reportsToRole} onChange={(event) => setStaffForm({ ...staffForm, reportsToRole: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Monthly salary cap (R)</span><input required min="0" step="0.01" type="number" value={staffForm.monthlySalaryCap} onChange={(event) => setStaffForm({ ...staffForm, monthlySalaryCap: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Bank name</span><input required value={staffForm.bankName} onChange={(event) => setStaffForm({ ...staffForm, bankName: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Account number</span><input required value={staffForm.accountNumber} onChange={(event) => setStaffForm({ ...staffForm, accountNumber: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Branch code</span><input required value={staffForm.branchCode} onChange={(event) => setStaffForm({ ...staffForm, branchCode: event.target.value })} /></label>
+              <label className="portal-pricing-field"><span>Status</span><select value={staffForm.status} onChange={(event) => setStaffForm({ ...staffForm, status: event.target.value })}><option>Active</option><option>Inactive</option></select></label>
+              <label className="portal-pricing-field"><span>Team account ID (optional)</span><input value={staffForm.teamAccountId} onChange={(event) => setStaffForm({ ...staffForm, teamAccountId: event.target.value })} /></label>
             </div>
-            {commissionMessage && <p className="portal-form-message" role="status">{commissionMessage}</p>}
+            {staffMessage && <p className="portal-form-message" role="status">{staffMessage}</p>}
+            {staffError && <p className="portal-form-error" role="alert">{staffError}</p>}
+            <div className="tutor-action-group">
+              <button type="submit" className="btn btn-purple" disabled={staffSaving}>
+                {staffSaving ? 'Saving…' : editingStaffId ? 'Save changes' : 'Add staff member'}
+              </button>
+              {editingStaffId && <button type="button" className="btn portal-quiet-button" onClick={() => { setEditingStaffId(null); setStaffForm(emptyStaffForm()); }}>Cancel edit</button>}
+            </div>
           </form>
-
-          <article className="portal-card">
-            <h3 className="portal-section-title">University promotion approvals</h3>
-            {opsData.tutorPromotions.filter((promotion) => promotion.price > 250 || promotion.status === 'Pending Finance Approval').length === 0 ? (
-              <p className="portal-muted">No tutor promotions are waiting for Finance approval.</p>
-            ) : opsData.tutorPromotions
-              .filter((promotion) => promotion.price > 250 || promotion.status === 'Pending Finance Approval')
-              .map((promotion) => (
-                <div className="portal-student-card tutor-promo-review" key={promotion.id}>
-                  <div>
-                    <span className={`badge ${promotion.status === 'Active' ? 'badge-enrolled' : 'badge-registered'}`}>{promotion.status}</span>
-                    <h3>{promotion.tutorName} · {promotion.subject}</h3>
-                    <p className="portal-muted">Requested class price: R{Number(promotion.price).toFixed(2)}</p>
-                  </div>
-                  {promotion.status === 'Pending Finance Approval' && (
-                    <div className="tutor-action-group">
-                      <button type="button" className="btn btn-purple" onClick={() => onReviewTutorPromotion(promotion.id, true)}>Approve</button>
-                      <button type="button" className="btn portal-quiet-button" onClick={() => onReviewTutorPromotion(promotion.id, false)}>Reject</button>
-                    </div>
-                  )}
-                </div>
-              ))}
-          </article>
+          <div className="portal-card">
+            <h3 className="portal-section-title">Staff Members directory</h3>
+            {staffLoading && <p className="portal-muted">Loading staff directory…</p>}
+            {staffError && <p className="portal-form-error" role="alert">{staffError}</p>}
+            <div className="portal-table-scroll">
+              <table className="portal-table">
+                <thead><tr><th>Name &amp; role</th><th>Department</th><th>Monthly cap</th><th>Bank details</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {staffMembers.map((member) => {
+                    const due = monthlyPayrollRows.find((row) => row.staffMemberId === member.id);
+                    return (
+                      <tr key={member.id}>
+                        <td>{member.fullName}<br /><small>{member.roleTitle} · reports to {member.reportsToRole}</small><br /><small>{member.email} · {member.phone}</small></td>
+                        <td>{member.department}</td>
+                        <td>{money(member.monthlySalaryCap)}<br /><small>Earned {money(due?.calculatedDue)}</small></td>
+                        <td>{member.bankName}<br /><small>{member.accountNumber} · {member.branchCode}</small></td>
+                        <td>{member.status}</td>
+                        <td><div className="tutor-action-group"><button type="button" className="btn portal-quiet-button" onClick={() => handleEditStaff(member)}>Edit</button><button type="button" className="btn portal-quiet-button" onClick={() => handleStaffStatus(member)}>{member.status === 'Active' ? 'Deactivate' : 'Activate'}</button><button type="button" className="btn portal-quiet-button" onClick={() => handleDeleteStaff(member)}>Delete</button></div></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {!staffLoading && staffMembers.length === 0 && <p className="portal-muted">No staff members are in the directory.</p>}
+          </div>
         </div>
       )}
 
-      {tab === 'upcoming' && (
-        <div className="portal-card">
-          <h3 className="portal-section-title" style={{ fontSize: '1.1rem' }}>Reserved Space — Tax Invoices &amp; Payslip Exports</h3>
-          <p className="portal-muted">Space reserved for automated 85%/15% monthly payroll calculation and downloadable financial statements.</p>
+      {tab === 'rates' && (
+        <div className="grid-2" style={{ alignItems: 'start' }}>
+          <form className="portal-card tutor-form" onSubmit={handleSaveRates}>
+            <h3 className="portal-section-title">Rate controls</h3>
+            <p className="portal-muted">Public pages show only student prices. Commission, payroll, reserve, and valuation remain in the authenticated finance workspace.</p>
+            <div className="portal-pricing-grid">
+              {[
+                ['companyCommissionPercent', 'Company commission (%)', 5, 30, 0.1],
+                ['hs1Subject', 'High School · 1 subject (R)', 0, undefined, 0.01],
+                ['hs2Subjects', 'High School · 2 subjects (R)', 0, undefined, 0.01],
+                ['hs3PlusSubjects', 'High School · first 3 (R)', 0, undefined, 0.01],
+                ['hsExtraSubjectPrice', 'High School · extra subject (R)', 0, undefined, 0.01],
+                ['hs2PromotionPrice', 'High School · 2-subject promo (R)', 0, undefined, 0.01],
+                ['hs3PromotionPrice', 'High School · first-3 promo (R)', 0, undefined, 0.01],
+                ['uniPerModule', 'University · per module (R)', 0, undefined, 0.01],
+                ['valuationMultiple', 'Valuation multiple', 0, undefined, 0.1],
+              ].map(([key, label, min, max, step]) => (
+                <label key={key} className="portal-pricing-field">
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={rateDraft[key] ?? ''}
+                    disabled={rateSaving || !managementSettings}
+                    onChange={(event) => setRateDraft((current) => ({ ...current, [key]: event.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+            {rateError && <p className="portal-form-error" role="alert">{rateError}</p>}
+            {rateMessage && <p className="portal-form-message" role="status">{rateMessage}</p>}
+            <button type="submit" className="btn btn-purple" disabled={rateSaving || !managementSettings}>
+              {rateSaving ? 'Saving…' : 'Save rates'}
+            </button>
+          </form>
+          <form className="portal-card tutor-form" onSubmit={handleReserveAdjustment}>
+            <h3 className="portal-section-title">Company reserve</h3>
+            <p className="portal-muted">Current reserve: {money(currentSummary?.companyReserveBalance)}. Adjustments are logged against the selected month.</p>
+            <label className="portal-pricing-field"><span>Adjustment type</span><select value={reserveType} onChange={(event) => setReserveType(event.target.value)}><option>Deposit</option><option>Withdrawal</option></select></label>
+            <label className="portal-pricing-field"><span>Amount (R)</span><input required min="0.01" step="0.01" type="number" value={reserveAmount} onChange={(event) => setReserveAmount(event.target.value)} /></label>
+            <label className="portal-pricing-field"><span>Reference / note</span><input required maxLength="500" value={reserveNote} onChange={(event) => setReserveNote(event.target.value)} /></label>
+            {reserveError && <p className="portal-form-error" role="alert">{reserveError}</p>}
+            {reserveMessage && <p className="portal-form-message" role="status">{reserveMessage}</p>}
+            <button type="submit" className="btn btn-purple" disabled={reserveSaving || currentSummary?.isClosed || !currentSummary}>
+              {reserveSaving ? 'Saving…' : 'Record reserve adjustment'}
+            </button>
+          </form>
         </div>
+      )}
+
+      {tab === 'annual' && (
+        <section>
+          <header className="portal-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: '1rem', flexWrap: 'wrap' }}>
+            <div><h3 className="portal-section-title">Annual Summary · {annualYear}</h3><p className="portal-muted">Closed months use immutable snapshots; open months show current calculations.</p></div>
+            <label className="portal-pricing-field"><span>Year</span><input type="number" min="2000" max="9999" value={annualYear} onChange={(event) => setAnnualYear(event.target.value)} /></label>
+            <button type="button" className="btn portal-quiet-button" onClick={exportAnnualStatement} disabled={!annual}>Export Annual Financial Statement CSV</button>
+          </header>
+          {!payoutError && (annualLoading || annual?.year !== Number(annualYear)) && <p className="portal-muted" role="status">Loading annual financial summary…</p>}
+          {payoutError && <p className="portal-form-error" role="alert">{payoutError}</p>}
+          {annual?.year === Number(annualYear) && (
+            <>
+              <div className="portal-kpi-grid">
+                <article className="portal-card"><p className="portal-kpi-label">Annual gross billing</p><strong className="portal-kpi-value">{money(annual.annualGrossBilling)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Tutor contractor pool</p><strong className="portal-kpi-value">{money(annual.annualTutorPool)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Company commission</p><strong className="portal-kpi-value">{money(annual.annualCompanyCommission)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Staff payroll</p><strong className="portal-kpi-value">{money(annual.annualStaffPayroll)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Annual expenses</p><strong className="portal-kpi-value">{money(annual.annualExpenses)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Annual net profit</p><strong className="portal-kpi-value">{money(annual.annualNetProfit)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Year start reserve</p><strong className="portal-kpi-value">{money(annual.yearStartReserve)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Year end reserve</p><strong className="portal-kpi-value">{money(annual.yearEndReserve)}</strong></article>
+                <article className="portal-card"><p className="portal-kpi-label">Year end valuation</p><strong className="portal-kpi-value">{money(annual.yearEndValuation)}</strong></article>
+              </div>
+              <DirectorChart
+                title={`${annualYear} monthly finance comparison`}
+                description="Gross billing, company commission, capped staff payroll, and net profit by month."
+                type="line"
+                data={yearChartData}
+              />
+              <div className="portal-card portal-table-scroll">
+                <table className="portal-table">
+                  <thead><tr><th>Month</th><th>Status</th><th>Gross billing</th><th>Tutor pool</th><th>Company commission</th><th>Staff payroll</th><th>Ledger income</th><th>Expenses</th><th>Net profit</th><th>Reserve</th><th>Valuation</th></tr></thead>
+                  <tbody>{annual.months.map((month) => (
+                    <tr key={month.period}>
+                      <td>{getMonthLabel(month.period)}</td>
+                      <td>{month.isClosed ? 'Closed' : 'Open'}</td>
+                      <td>{money(month.grossActiveBilling)}</td>
+                      <td>{money(month.tutorContractorPool)}</td>
+                      <td>{money(month.companyCommissionRevenue)}</td>
+                      <td>{money(month.totalActualStaffDue)}</td>
+                      <td>{money(month.ledgerIncome)}</td>
+                      <td>{money(month.ledgerExpenses)}</td>
+                      <td>{money(month.netMonthlyProfit)}</td>
+                      <td>{money(month.companyReserveBalance)}</td>
+                      <td>{money(month.estimatedCompanyValuation)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === 'budgets' && (
+        <div className="portal-card">
+          <h3 className="portal-section-title">Department budget allocations (monthly)</h3>
+          <div className="portal-pricing-grid">
+            <label className="portal-pricing-field"><span>Marketing team budget (R)</span><input type="number" min="0" value={opsData.budgets.marketing_head} onChange={(event) => onAllocateBudget('marketing_head', event.target.value)} /></label>
+            <label className="portal-pricing-field"><span>Academic head budget (R)</span><input type="number" min="0" value={opsData.budgets.academic_head} onChange={(event) => onAllocateBudget('academic_head', event.target.value)} /></label>
+            <label className="portal-pricing-field"><span>Wellness &amp; welfare budget (R)</span><input type="number" min="0" value={opsData.budgets.wellness_welfare} onChange={(event) => onAllocateBudget('wellness_welfare', event.target.value)} /></label>
+          </div>
+        </div>
+      )}
+
+      {tab === 'promotions' && (
+        <article className="portal-card">
+          <h3 className="portal-section-title">University tutor promotions</h3>
+          {opsData.tutorPromotions.filter((promotion) => promotion.status === 'Pending Finance Approval').length === 0
+            ? <p className="portal-muted">No tutor promotions are waiting for finance approval.</p>
+            : opsData.tutorPromotions.filter((promotion) => promotion.status === 'Pending Finance Approval').map((promotion) => (
+              <div className="portal-student-card tutor-promo-review" key={promotion.id}>
+                <div>
+                  <span className="badge badge-registered">{promotion.status}</span>
+                  <h3>{promotion.tutorName} · {promotion.subject}</h3>
+                  <p className="portal-muted">Requested class price: {money(promotion.price)}</p>
+                </div>
+                <div className="tutor-action-group">
+                  <button type="button" className="btn btn-purple" onClick={() => onReviewTutorPromotion(promotion.id, true)}>Approve</button>
+                  <button type="button" className="btn portal-quiet-button" onClick={() => onReviewTutorPromotion(promotion.id, false)}>Reject</button>
+                </div>
+              </div>
+            ))}
+        </article>
       )}
     </section>
   );

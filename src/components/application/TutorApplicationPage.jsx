@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
-import { HS_GRADES, SUBJECTS } from '../../data/subjects';
+import { HS_GRADES } from '../../data/subjects';
 import { submitTutorApplication } from '../../data/tutorApplications';
+import { getAvailableCourseOptions } from '../../services/registrations';
 import Logo from '../common/Logo';
 
 const maxCvSize = 5 * 1024 * 1024;
@@ -30,9 +31,47 @@ async function encodeCv(file) {
 export default function TutorApplicationPage({ onBack }) {
   const [subjects, setSubjects] = useState([]);
   const [division, setDivision] = useState('HS');
+  const [offeringsResult, setOfferingsResult] = useState({
+    division: '',
+    offerings: [],
+    error: '',
+    usingLocalFallback: false,
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [applicationId, setApplicationId] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAvailableCourseOptions(division, '', '', controller.signal)
+      .then((options) => {
+        if (controller.signal.aborted) return;
+        const subjectsForDivision = [...new Set(options.map((option) => option.name || option.subject))];
+        setOfferingsResult({
+          division,
+          offerings: subjectsForDivision,
+          error: '',
+          usingLocalFallback: options.some((option) => option.isFallback),
+        });
+        setSubjects((selected) => selected.filter((subject) => subjectsForDivision.includes(subject)));
+      })
+      .catch((loadError) => {
+        if (!controller.signal.aborted) {
+          setOfferingsResult({
+            division,
+            offerings: [],
+            error: loadError.message,
+            usingLocalFallback: false,
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [division]);
+
+  const offeringsLoading = offeringsResult.division !== division;
+  const availableOfferings = offeringsLoading ? [] : offeringsResult.offerings;
+  const offeringsError = offeringsLoading ? '' : offeringsResult.error;
+  const usingLocalFallback = !offeringsLoading && offeringsResult.usingLocalFallback;
 
   const toggleSubject = (subject) => {
     setSubjects((selected) => selected.includes(subject)
@@ -42,6 +81,10 @@ export default function TutorApplicationPage({ onBack }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (offeringsLoading || offeringsError) {
+      setError(offeringsError || 'Wait for the subject and module list to load before submitting.');
+      return;
+    }
     if (subjects.length === 0) {
       setError('Select at least one subject or module.');
       return;
@@ -60,6 +103,7 @@ export default function TutorApplicationPage({ onBack }) {
 
     try {
       const cv = await encodeCv(cvFile);
+      const searchParams = new URLSearchParams(window.location.search);
       const savedApplication = await submitTutorApplication({
         applicantName: formData.get('fullName'),
         email: formData.get('email'),
@@ -68,6 +112,12 @@ export default function TutorApplicationPage({ onBack }) {
         division,
         subjects,
         cv,
+        ...(searchParams.get('experimentKey')
+          ? { experimentKey: searchParams.get('experimentKey') }
+          : {}),
+        ...(searchParams.get('frictionReasonCode')
+          ? { frictionReasonCode: searchParams.get('frictionReasonCode') }
+          : {}),
       });
       setApplicationId(savedApplication.id);
       setSubjects([]);
@@ -160,7 +210,7 @@ export default function TutorApplicationPage({ onBack }) {
               <legend>Subjects you can teach</legend>
               <p>Select any subjects you are qualified and willing to teach.</p>
               <div>
-                {SUBJECTS[division].map((subject) => (
+                {availableOfferings.map((subject) => (
                   <label key={subject}>
                     <input type="checkbox" checked={subjects.includes(subject)} onChange={() => toggleSubject(subject)} />
                     {subject}
@@ -175,17 +225,24 @@ export default function TutorApplicationPage({ onBack }) {
             <fieldset className="application-subjects">
               <legend>Modules you can teach</legend>
               <div>
-                {SUBJECTS[division].map((subject) => (
+                {availableOfferings.map((subject) => (
                   <label key={subject}>
                     <input type="checkbox" checked={subjects.includes(subject)} onChange={() => toggleSubject(subject)} />
                     {subject}
                   </label>
                 ))}
               </div>
-              <p className="application-level-note">Current demo applications cover first-year modules.</p>
+              <p className="application-level-note">Choose from active University modules.</p>
             </fieldset>
           )}
 
+          {offeringsLoading && <p className="application-level-note" role="status">Loading active subjects and modules…</p>}
+          {offeringsError && <p className="application-submit-error" role="alert">{offeringsError}</p>}
+          {usingLocalFallback && (
+            <p className="application-level-note" role="status">
+              The API is unreachable, so the built-in subject list is shown.
+            </p>
+          )}
           <p className="application-privacy-note">
             This application and CV are sent to the Science Bees API for Academic Head review.
             The current local JSON demo store is not encrypted; do not submit ID or bank details.

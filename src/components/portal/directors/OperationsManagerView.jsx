@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, Mail, FileSignature } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import { ApiUnavailableError, requestApi } from '../../../services/apiClient';
+import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
 
 export default function OperationsManagerView({
   registrations,
@@ -72,6 +73,7 @@ export default function OperationsManagerView({
 
   return (
     <section>
+      <AnalyticsBottleneckBadges />
       <div className="portal-kpi-grid">
         <div className="portal-card">
           <p className="portal-kpi-label">Active Tutors</p>

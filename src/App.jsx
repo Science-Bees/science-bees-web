@@ -36,7 +36,14 @@ export default function App() {
     loadingMoreRegistrations,
     registrationError,
   } = useRegistrations();
-  const { pricing, pricingError, calculateTotal, toggleDiscount, updatePricing } = usePricing();
+  const {
+    pricing,
+    pricingError,
+    calculateTotal,
+    toggleDiscount,
+    updatePricing,
+    savePricingNow,
+  } = usePricing();
   const [division, setDivision] = useState(() =>
     new URLSearchParams(window.location.search).get('division')?.toUpperCase() === 'UNI'
       ? 'UNI'
@@ -88,6 +95,7 @@ export default function App() {
           pricing={pricing}
           companyProfile={companyProfile}
           onUpdatePricing={updatePricing}
+          onSavePricing={savePricingNow}
           onToggleDiscount={toggleDiscount}
           onClose={() => navigateTo('/')}
         />
