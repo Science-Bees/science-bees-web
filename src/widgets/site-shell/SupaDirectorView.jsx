@@ -96,6 +96,7 @@ export default function SupaDirectorView(props) {
           onMarkPayoutPaid={props.onMarkPayoutPaid}
           onReviewTutorPromotion={props.onReviewTutorPromotion}
           onGenerateTutorPayouts={props.onGenerateTutorPayouts}
+          loadOperations={props.loadOperations}
         />
       )}
       {scope === 'academics' && (

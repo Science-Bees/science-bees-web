@@ -12,6 +12,7 @@ import {
 import { getSessionDeliveryLogs } from '../../entities/session-log/api/analytics.js';
 import { confirmTutorPayout } from '../../entities/finance/api/tutorPayouts.js';
 import {
+  getTutorFinancialMetadata,
   getTutorBankConfirmation,
   getTutorBankingDetails,
 } from '../../entities/tutor/api/tutorApplications.js';
@@ -130,6 +131,7 @@ export default function FinancialOfficerView({
   onMarkPayoutPaid,
   onReviewTutorPromotion,
   onGenerateTutorPayouts,
+  loadOperations,
 }) {
   const [tab, setTab] = useState('monthly');
   const [period, setPeriod] = useState(getMonthPeriod);
@@ -171,6 +173,10 @@ export default function FinancialOfficerView({
   const [payoutError, setPayoutError] = useState('');
   const [payoutSaving, setPayoutSaving] = useState(false);
   const [bankingDetailsByApplicationId, setBankingDetailsByApplicationId] = useState({});
+  const [financialMetadataByApplicationId, setFinancialMetadataByApplicationId] = useState({});
+  const [financialMetadataError, setFinancialMetadataError] = useState('');
+  const [openBankingDetails, setOpenBankingDetails] = useState({});
+  const [bankingDetailsLoading, setBankingDetailsLoading] = useState({});
   const [bankingDetailsError, setBankingDetailsError] = useState('');
   const [bankingExporting, setBankingExporting] = useState(false);
   const [confirmingPayoutId, setConfirmingPayoutId] = useState('');
@@ -247,39 +253,30 @@ export default function FinancialOfficerView({
 
   useEffect(() => {
     const controller = new AbortController();
-    const applications = [...new Set(tutors
-      .map((tutor) => tutor.tutorApplicationId)
-      .filter(Boolean))];
-    if (applications.length === 0) {
-      return () => controller.abort();
-    }
-
-    Promise.allSettled(applications.map((applicationId) =>
-      getTutorBankingDetails(applicationId, { signal: controller.signal })
-    )).then((results) => {
-      if (controller.signal.aborted) return;
-      const details = {};
-      let failed = false;
-      results.forEach((result, index) => {
-        if (result.status === 'fulfilled') details[applications[index]] = result.value;
-        else if (result.reason?.status !== 404) failed = true;
-      });
-      setBankingDetailsByApplicationId(details);
-      setBankingDetailsError(failed
-        ? 'Some tutor EFT details could not be loaded. Verify your Finance role and refresh before exporting.'
-        : '');
-    });
-    return () => controller.abort();
-  }, [tutors]);
-
-  useEffect(() => {
-    const controller = new AbortController();
     getSessionDeliveryLogs(controller.signal)
       .then((logs) => {
         if (!controller.signal.aborted) setDeliveryLogs(logs);
       })
       .catch((error) => {
         if (!controller.signal.aborted) setDeliveryLogError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getTutorFinancialMetadata({ signal: controller.signal })
+      .then((metadata) => {
+        if (controller.signal.aborted) return;
+        const byApplicationId = {};
+        metadata.forEach((application) => {
+          if (application.applicationId) byApplicationId[application.applicationId] = application;
+        });
+        setFinancialMetadataByApplicationId(byApplicationId);
+        setFinancialMetadataError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setFinancialMetadataError(error.message);
       });
     return () => controller.abort();
   }, []);
@@ -368,6 +365,30 @@ export default function FinancialOfficerView({
       setTransactionMessage(error.message);
     } finally {
       setTransactionSaving(false);
+    }
+  };
+
+  const handleToggleBankingDetails = async (applicationId) => {
+    if (openBankingDetails[applicationId]) {
+      setOpenBankingDetails((current) => ({ ...current, [applicationId]: false }));
+      return;
+    }
+
+    setOpenBankingDetails((current) => ({ ...current, [applicationId]: true }));
+    if (bankingDetailsByApplicationId[applicationId] || bankingDetailsLoading[applicationId]) return;
+
+    setBankingDetailsLoading((current) => ({ ...current, [applicationId]: true }));
+    setBankingDetailsError('');
+    try {
+      const details = await getTutorBankingDetails(applicationId);
+      setBankingDetailsByApplicationId((current) => ({ ...current, [applicationId]: details }));
+    } catch (error) {
+      setOpenBankingDetails((current) => ({ ...current, [applicationId]: false }));
+      setBankingDetailsError(error.status === 404
+        ? 'No submitted EFT details are available for this tutor.'
+        : error.message);
+    } finally {
+      setBankingDetailsLoading((current) => ({ ...current, [applicationId]: false }));
     }
   };
 
@@ -583,6 +604,13 @@ export default function FinancialOfficerView({
       setConfirmingPayoutId('');
       setPaymentReference('');
       setSendReceiptEmail(false);
+      if (loadOperations) {
+        try {
+          await loadOperations();
+        } catch {
+          setPayoutError('Payment was confirmed, but payout data could not be refreshed. Reload the page to verify the latest status.');
+        }
+      }
     } catch (error) {
       setPayoutError(error.message);
     } finally {
@@ -925,8 +953,8 @@ export default function FinancialOfficerView({
                 {bankingExporting ? 'Loading EFT details…' : 'Export Monthly Payroll & EFT CSV'}
               </button>
             </div>
-            {bankingDetailsError && tutors.some((tutor) => tutor.tutorApplicationId) && (
-              <p className="portal-form-error" role="alert">{bankingDetailsError}</p>
+            {(bankingDetailsError || financialMetadataError) && tutors.some((tutor) => tutor.tutorApplicationId) && (
+              <p className="portal-form-error" role="alert">{bankingDetailsError || financialMetadataError}</p>
             )}
           </article>
           {monthlyPayrollRows.map((due) => {
@@ -959,14 +987,23 @@ export default function FinancialOfficerView({
             const details = tutor?.tutorApplicationId
               ? bankingDetailsByApplicationId[tutor.tutorApplicationId]
               : null;
-            const eftStatus = details?.onboardingStatus === 'Verified'
-              ? 'Verified EFT details'
-              : details?.onboardingStatus === 'Submitted'
-                ? 'Submitted · awaiting final approval'
-                : 'EFT details unavailable';
+            const applicationMetadata = (tutor?.tutorApplicationId &&
+              financialMetadataByApplicationId[tutor.tutorApplicationId]) ||
+              tutor?.application || tutor?.tutorApplication || {};
+            const onboardingStatus = details?.onboardingStatus ||
+              tutor?.onboardingStatus || applicationMetadata.onboardingStatus;
             const maskedAccount = details?.accountNumber
               ? `••••${details.accountNumber.slice(-4)}`
-              : '';
+              : tutor?.maskedAccountNumber || applicationMetadata.maskedAccountNumber || '';
+            const city = details?.city || tutor?.city || applicationMetadata.city || '';
+            const province = details?.province || tutor?.province || applicationMetadata.province || '';
+            const eftStatus = onboardingStatus === 'Verified'
+              ? 'Verified EFT details'
+              : onboardingStatus === 'Submitted'
+                ? 'Submitted · awaiting final approval'
+                : onboardingStatus || 'EFT details unavailable';
+            const detailsAreOpen = Boolean(tutor?.tutorApplicationId &&
+              openBankingDetails[tutor.tutorApplicationId] && details);
             return (
               <article key={payout.id} className="portal-card portal-student-card">
                 <div>
@@ -981,12 +1018,31 @@ export default function FinancialOfficerView({
                   {payout.tutorId && (
                     <p className="portal-muted">
                       {eftStatus}
-                      {details && ` · ${details.bankName} · ${maskedAccount}`}
-                      {details && ` · ${details.city}, ${details.province}`}
+                      {maskedAccount && ` · ${maskedAccount}`}
+                      {(city || province) && ` · ${[city, province].filter(Boolean).join(', ')}`}
                     </p>
                   )}
                   {paymentReferenceValue && <p className="portal-muted">EFT reference: {paymentReferenceValue}</p>}
                   {paidAt && <p className="portal-muted">Paid {new Date(paidAt).toISOString().replace('T', ' ').slice(0, 19)} UTC</p>}
+                  {payout.tutorId && tutor?.tutorApplicationId && (
+                    <div className="tutor-action-group">
+                      <button
+                        type="button"
+                        className="btn portal-quiet-button"
+                        onClick={() => handleToggleBankingDetails(tutor.tutorApplicationId)}
+                        disabled={bankingDetailsLoading[tutor.tutorApplicationId]}
+                      >
+                        {bankingDetailsLoading[tutor.tutorApplicationId]
+                          ? 'Loading banking details…'
+                          : detailsAreOpen ? 'Hide banking details' : 'View banking details'}
+                      </button>
+                    </div>
+                  )}
+                  {detailsAreOpen && (
+                    <p className="portal-muted">
+                      {details.bankName} · {details.accountType} · {details.accountHolderName} · {details.accountNumber} · Branch {details.branchCode}
+                    </p>
+                  )}
                   {details?.bankConfirmationFilePath && tutor?.tutorApplicationId && (
                     <button
                       type="button"

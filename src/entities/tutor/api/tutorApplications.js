@@ -4,6 +4,10 @@ export function getTutorApplications(options = {}) {
   return requestApi('/api/tutor-applications', options);
 }
 
+export function getTutorFinancialMetadata(options = {}) {
+  return requestApi('/api/tutor-applications/financial-metadata', options);
+}
+
 export function submitTutorApplication(application) {
   return requestApi('/api/tutor-applications', {
     method: 'POST',

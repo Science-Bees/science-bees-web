@@ -258,6 +258,7 @@ export default function PortalLayout({
             onAddMarketingPromoDay={addMarketingPromoDay}
             onReviewTutorPromotion={reviewTutorPromotion}
             onGenerateTutorPayouts={generateTutorPayouts}
+            loadOperations={loadOperations}
           />
         );
       case 'operations_manager':
@@ -292,6 +293,7 @@ export default function PortalLayout({
             onMarkPayoutPaid={markPayoutPaid}
             onReviewTutorPromotion={reviewTutorPromotion}
             onGenerateTutorPayouts={generateTutorPayouts}
+            loadOperations={loadOperations}
           />
         );
       case 'academic_head':
