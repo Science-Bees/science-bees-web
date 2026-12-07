@@ -1,6 +1,19 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+
+const sourcePath = (layer) => fileURLToPath(new URL(`./src/${layer}`, import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      '@app': sourcePath('app'),
+      '@pages': sourcePath('pages'),
+      '@widgets': sourcePath('widgets'),
+      '@features': sourcePath('features'),
+      '@entities': sourcePath('entities'),
+      '@shared': sourcePath('shared'),
+    },
+  },
 });

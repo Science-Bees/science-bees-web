@@ -20,3 +20,26 @@ are added or changed, automatically update the relevant LaTeX charters in
 `../docs/DATABASE_SCHEMA.md`, and `../docs/ARCHITECTURE.md` in the same change.
 Keep `../docs/governance/README.md` mappings current when portal views or
 controllers change. Frontend-only checks are not access controls.
+
+## Frontend architecture: Feature-Sliced Design
+
+The web app uses `src/app`, `src/pages`, `src/widgets`, `src/features`,
+`src/entities`, and `src/shared`, exposed with the `@app`, `@pages`,
+`@widgets`, `@features`, `@entities`, and `@shared` aliases. Import across
+slices through each slice's `index.js` public API; keep implementation files
+private to their slice.
+
+Dependencies flow only downward: `app` → `pages` → `widgets` → `features` →
+`entities` → `shared`. Lower layers must not import higher layers, and feature
+slices must not import one another. Put shared domain behavior in `entities`
+or cross-domain utilities in `shared`. ESLint enforces these boundaries.
+
+Portal branch ownership after this migration:
+
+- `portal/student`: public pages and student enrollment features.
+- `portal/tutor`: tutor pages, onboarding, and tutor operations.
+- `portal/director`: team portal shell, catalog, finance, Meet pool, and
+  governance features.
+
+Changes shared by multiple portals belong in `entities` or `shared`; preserve
+the route and authorization behavior when changing a portal slice.
