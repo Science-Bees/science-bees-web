@@ -1,10 +1,10 @@
 import { requestApi } from '../services/apiClient';
 
-export function loginTeam(email, password) {
+export function loginTeam(email, password, botProtection = {}) {
   return requestApi('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...botProtection }),
   });
 }
 
@@ -13,6 +13,14 @@ export function forgotPasswordTeam(email) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
+  });
+}
+
+export function changeTeamPassword(currentPassword, newPassword) {
+  return requestApi('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
   });
 }
 

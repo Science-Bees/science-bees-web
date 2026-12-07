@@ -37,6 +37,10 @@ export function getPricingManagement(signal) {
   return requestApi('/api/pricing/management', { signal });
 }
 
+export function getCommissionNotice(signal) {
+  return requestApi('/api/pricing/commission-notice', { signal });
+}
+
 export async function savePricing(pricing) {
   const settings = Object.fromEntries(
     Object.entries(pricing).filter(([key]) => key !== 'offline')

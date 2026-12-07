@@ -1,7 +1,7 @@
 import { requestApi } from './apiClient';
 
 export function getStaffMembers(signal) {
-  return requestApi('/api/staff-members', { signal });
+  return requestApi('/api/staff-members?includeSensitive=true', { signal });
 }
 
 export function createStaffMember(member) {

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { HS_GRADES } from '../../data/subjects';
 import { submitTutorApplication } from '../../data/tutorApplications';
 import { getAvailableCourseOptions } from '../../services/registrations';
 import Logo from '../common/Logo';
+import HoneypotField from '../common/HoneypotField';
+import TurnstileWidget from '../common/TurnstileWidget';
 
 const maxCvSize = 5 * 1024 * 1024;
 
@@ -40,6 +42,9 @@ export default function TutorApplicationPage({ onBack }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [applicationId, setApplicationId] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileVerify = useCallback((token) => setTurnstileToken(token), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +97,7 @@ export default function TutorApplicationPage({ onBack }) {
 
     const form = event.currentTarget;
     const formData = new FormData(form);
+    const honeypotValue = formData.get('companyWebsite') || '';
     const cvFile = form.elements.namedItem('cv')?.files?.[0];
     if (!cvFile) {
       setError('Upload a PDF CV.');
@@ -112,6 +118,8 @@ export default function TutorApplicationPage({ onBack }) {
         division,
         subjects,
         cv,
+        honeypotValue,
+        turnstileToken,
         ...(searchParams.get('experimentKey')
           ? { experimentKey: searchParams.get('experimentKey') }
           : {}),
@@ -126,6 +134,8 @@ export default function TutorApplicationPage({ onBack }) {
     } catch (submitError) {
       setError(submitError.message);
     } finally {
+      setTurnstileToken('');
+      setTurnstileResetKey((current) => current + 1);
       setSaving(false);
     }
   };
@@ -168,6 +178,7 @@ export default function TutorApplicationPage({ onBack }) {
         </section>
 
         <form className="application-form" onSubmit={handleSubmit}>
+          <HoneypotField />
           <h2>Start your application</h2>
           <label className="form-field" htmlFor="application-full-name">
             <span>Full name</span>
@@ -253,6 +264,7 @@ export default function TutorApplicationPage({ onBack }) {
               Application saved for Academic Head review. Reference: {applicationId}
             </p>
           )}
+          <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
           <button type="submit" className="btn btn-gold" disabled={saving}>
             <Send size={16} /> {saving ? 'Saving application…' : 'Submit application'}
           </button>

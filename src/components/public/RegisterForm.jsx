@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle, MessageCircle, Printer } from 'lucide-react';
 import {
   DEFAULT_PRICING,
@@ -9,9 +9,12 @@ import {
 } from '../../data/subjects';
 import {
   getAvailableCourseOptions,
-  getRegistrationRenewalSource,
+  getRegistrationRenewalToken,
+  renewRegistration,
 } from '../../services/registrations';
 import { getAcademicTermLabel } from '../../data/academicTerms';
+import HoneypotField from '../common/HoneypotField';
+import TurnstileWidget from '../common/TurnstileWidget';
 
 const EMPTY_COURSE_OPTIONS = [];
 const EMPTY_ACTIVE_MODULES = [];
@@ -112,8 +115,12 @@ export default function RegisterForm({
   const [studentName, setStudentName] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileVerify = useCallback((token) => setTurnstileToken(token), []);
 
   // High School Specific Fields
   const [grade, setGrade] = useState(HS_GRADES[0]);
@@ -131,11 +138,11 @@ export default function RegisterForm({
     const requestedIntake = new URLSearchParams(window.location.search).get('intake')?.toUpperCase();
     return requestedIntake === 'S2' ? 'S2' : 'S1';
   });
-  const [renewalId] = useState(() =>
-    new URLSearchParams(window.location.search).get('renewFrom') || ''
+  const [renewalToken] = useState(() =>
+    new URLSearchParams(window.location.search).get('renewToken') || ''
   );
   const [renewalSource, setRenewalSource] = useState(null);
-  const [renewalLoading, setRenewalLoading] = useState(Boolean(renewalId));
+  const [renewalLoading, setRenewalLoading] = useState(Boolean(renewalToken));
   const [renewalError, setRenewalError] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [courseOptionsResult, setCourseOptionsResult] = useState({ key: '', options: [], error: '' });
@@ -166,7 +173,7 @@ export default function RegisterForm({
   };
 
   const handleDivisionChange = (newDiv) => {
-    if (renewalId && newDiv !== 'UNI') return;
+    if (renewalToken && newDiv !== 'UNI') return;
     setDivision(newDiv);
     setSelectedSubjects([]);
     setSelectedGroupIds({});
@@ -188,9 +195,9 @@ export default function RegisterForm({
   };
 
   useEffect(() => {
-    if (!renewalId) return undefined;
+    if (!renewalToken) return undefined;
     const controller = new AbortController();
-    getRegistrationRenewalSource(renewalId, controller.signal)
+    getRegistrationRenewalToken(renewalToken, controller.signal)
       .then((source) => {
         setRenewalSource(source);
         setDivision('UNI');
@@ -204,13 +211,15 @@ export default function RegisterForm({
         setRenewalError('');
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setRenewalError(error.message);
+        if (!controller.signal.aborted) {
+          setRenewalError(error.message);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setRenewalLoading(false);
       });
     return () => controller.abort();
-  }, [renewalId, setDivision]);
+  }, [renewalToken, setDivision]);
 
   const billing = calculateTotal(division, selectedSubjects.length);
   const optionsKey = `${division}:${division === 'HS' ? grade : ''}:${division === 'UNI' ? intake : ''}`;
@@ -231,9 +240,9 @@ export default function RegisterForm({
   const optionsForLevel = useMemo(
     () => courseOptions.filter((option) =>
       option.gradeOrYear === selectedLevel &&
-      !continuingFullYearModules.some((module) =>
+      !(option.term === 'FULL_YEAR' && continuingFullYearModules.some((module) =>
         module.subject === option.subject && module.academicYear === option.academicYear
-      )
+      ))
     ),
     [courseOptions, continuingFullYearModules, selectedLevel],
   );
@@ -294,7 +303,7 @@ export default function RegisterForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
-    if (renewalLoading || (renewalId && !renewalSource)) {
+    if (renewalLoading || (renewalToken && !renewalSource)) {
       setSubmitError(renewalError || 'The returning-student registration is still being verified. Please wait.');
       return;
     }
@@ -324,11 +333,15 @@ export default function RegisterForm({
     }
     setSubmitError('');
     setIsSubmitting(true);
+    const honeypotValue = e.currentTarget.elements.namedItem('companyWebsite')?.value || '';
 
     const payload = {
       division,
       studentName,
       studentEmail,
+      marketingOptIn,
+      honeypotValue,
+      turnstileToken,
       ...(experimentKey ? { experimentKey } : {}),
       ...(frictionReasonCode ? { frictionReasonCode } : {}),
       guarantorName,
@@ -338,7 +351,6 @@ export default function RegisterForm({
       subjects: selectedSubjects,
       ...(division === 'UNI' ? {
         intake,
-        previousRegistrationId: renewalSource?.previousRegistrationId || null,
       } : {}),
       selectedTutorGroups: selectedSubjects.map((subject) => {
         const option = optionsForLevel.find((item) => item.subject === subject);
@@ -355,7 +367,14 @@ export default function RegisterForm({
     };
 
     try {
-      const record = await onRegister(payload);
+      const record = renewalToken
+        ? await renewRegistration({
+            token: renewalToken,
+            honeypotValue,
+            turnstileToken,
+            selectedTutorGroups: payload.selectedTutorGroups,
+          })
+        : await onRegister(payload);
       setConfirmedInvoice(record);
       setStudentName('');
       setStudentEmail('');
@@ -369,6 +388,8 @@ export default function RegisterForm({
     } catch (error) {
       setSubmitError(error.message);
     } finally {
+      setTurnstileToken('');
+      setTurnstileResetKey((current) => current + 1);
       setIsSubmitting(false);
     }
   };
@@ -481,9 +502,10 @@ export default function RegisterForm({
         ) : (
           <div className="grid-2" style={{ alignItems: 'start' }}>
             <form onSubmit={handleSubmit} style={{ background: '#ffffff', border: '1px solid var(--border-hairline)', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <HoneypotField />
               {/* HS / UNI Division Switcher */}
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" onClick={() => handleDivisionChange('HS')} disabled={Boolean(renewalId)} className={`btn ${division === 'HS' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
+                <button type="button" onClick={() => handleDivisionChange('HS')} disabled={Boolean(renewalToken)} className={`btn ${division === 'HS' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
                   High School (Grades 10–12)
                 </button>
                 <button type="button" onClick={() => handleDivisionChange('UNI')} className={`btn ${division === 'UNI' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
@@ -491,13 +513,13 @@ export default function RegisterForm({
                 </button>
               </div>
 
-              {renewalId && (
+              {renewalToken && (
                 <p className={renewalError ? 'portal-form-error' : 'portal-form-message'} role={renewalError ? 'alert' : 'status'}>
                   {renewalError
-                    ? `Returning-student details could not be loaded: ${renewalError}`
+                    ? `This renewal link could not be verified: ${renewalError}`
                     : renewalLoading
                       ? 'Verifying your previous registration…'
-                      : 'Returning student · details were pre-filled from your previous registration.'}
+                      : 'Returning student · details were pre-filled from your previous registration. Full-year modules remain active and are excluded from this invoice.'}
                 </p>
               )}
 
@@ -626,7 +648,7 @@ export default function RegisterForm({
                     <select
                       required
                       value={intake}
-                      disabled={Boolean(renewalId)}
+                      disabled={Boolean(renewalToken)}
                       onChange={(event) => {
                         setIntake(event.target.value);
                         setSelectedSubjects([]);
@@ -735,6 +757,18 @@ export default function RegisterForm({
                 </>
               )}
 
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.85rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(event) => setMarketingOptIn(event.target.checked)}
+                  style={{ marginTop: '0.25rem' }}
+                />
+                <span>
+                  I agree to receive Science Bees updates and promotional messages. This consent is optional and can be withdrawn at any time.
+                </span>
+              </label>
+
               {(courseOptionsLoading || renewalLoading) && <p className="portal-muted" role="status">Loading active subjects and modules…</p>}
               {courseOptionsError && <p className="portal-form-error" role="alert">{courseOptionsError}</p>}
               {usingLocalFallback && (
@@ -742,6 +776,7 @@ export default function RegisterForm({
                   The API is unreachable, so the built-in subject list is shown. Tutor-group availability must be restored before registration can be submitted.
                 </p>
               )}
+              <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
               <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected}>
                 {isSubmitting ? 'Saving request…' : courseOptionsLoading || renewalLoading ? 'Loading available groups…' : 'Save my request'}

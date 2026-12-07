@@ -103,21 +103,6 @@ export function useOperationsData() {
     return writeQueue.current;
   }, []);
 
-  const signSessionLog = (logId) => updateOperations((prev) => ({
-    ...prev,
-    sessionLogs: prev.sessionLogs.map((log) =>
-      log.id === logId ? { ...log, signedByOps: true, signedAt: new Date().toISOString() } : log
-    ),
-  }), `session-sign:${logId}`);
-
-  const addSessionLog = (log) => updateOperations((prev) => ({
-    ...prev,
-    sessionLogs: [
-      { ...log, id: createUniqueId('LOG'), signedByOps: false },
-      ...prev.sessionLogs,
-    ],
-  }), `session-add:${log.tutorId}:${log.date}:${log.sessionEndTime}`);
-
   const addStudentFeedback = (feedback) => updateOperations((prev) => ({
     ...prev,
     studentFeedback: [
@@ -309,8 +294,6 @@ export function useOperationsData() {
     opsData,
     persistenceError,
     loadOperations,
-    signSessionLog,
-    addSessionLog,
     addStudentFeedback,
     toggleTutorAvailability,
     setTutorPromotion,

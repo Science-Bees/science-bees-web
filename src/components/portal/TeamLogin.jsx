@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Lock, AlertCircle } from 'lucide-react';
 import { forgotPasswordTeam, loginTeam } from '../../data/teamAuth';
 import Logo from '../common/Logo';
+import HoneypotField from '../common/HoneypotField';
+import TurnstileWidget from '../common/TurnstileWidget';
 
 export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
   const [email, setEmail] = useState('');
@@ -12,6 +14,9 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
   const [resetEmail, setResetEmail] = useState('');
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [resetConfirmation, setResetConfirmation] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const handleTurnstileVerify = useCallback((token) => setTurnstileToken(token), []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,15 +24,21 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
     setError('');
     setSubmitting(true);
     try {
-      const login = await loginTeam(email.trim(), password);
-      if (!login?.token || !login?.user) {
+      const honeypotValue =
+        e.currentTarget.elements.namedItem('companyWebsite')?.value || '';
+      const login = await loginTeam(email.trim(), password, {
+        honeypotValue,
+        turnstileToken,
+      });
+      if (!login?.user) {
         throw new Error('The API returned an invalid sign-in response.');
       }
-      window.sessionStorage.setItem('science_bees_auth_token', login.token);
       setPassword('');
       onLoginSuccess(login.user);
     } catch (loginError) {
       setError(loginError.message);
+      setTurnstileToken('');
+      setTurnstileResetKey((current) => current + 1);
     } finally {
       setSubmitting(false);
     }
@@ -115,6 +126,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="portal-login-form">
+            <HoneypotField />
             <label className="form-field" htmlFor="team-email">
               <span>Team email</span>
               <input
@@ -145,6 +157,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
               />
             </label>
 
+            <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
             <button type="submit" className="btn btn-purple" disabled={submitting}>
               <Lock size={16} /> {submitting ? 'Verifying...' : 'Sign in'}
             </button>

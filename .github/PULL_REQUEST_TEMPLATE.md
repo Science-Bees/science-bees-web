@@ -19,3 +19,4 @@ Verification notes:
 - [ ] No personal information (PII), secrets, or real credentials are committed.
 - [ ] Examples use synthetic data only.
 - [ ] Access control, data minimisation, and retention implications were considered.
+- [ ] Updated `docs/governance/*.tex` and relevant `docs/*.md` alongside any role-rule, entity, endpoint, pricing/commission, or portal-workflow changes.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   CheckSquare,
@@ -13,20 +13,33 @@ import DirectorChart from './DirectorChart';
 import TutorAvailabilityGrid from './TutorAvailabilityGrid';
 import { downloadTutorCalendar } from './calendarExport';
 import TutorSessionDeliveryCard from './TutorSessionDeliveryCard';
+import { getSessionDeliveryLogs } from '../../services/analytics';
+import {
+  createTutorAvailability,
+  getMyTutorPayouts,
+  getTutorAssignments,
+  getTutorAvailability,
+} from '../../services/tutorScheduling';
 import {
   getMonthPeriod,
   getTutorMonthlyShare,
   getTutorRoster,
   getTutorScheduledSlots,
+  TUTOR_SESSION_LIMIT_PER_MONTH,
 } from './tutorData';
 
-const SESSION_LIMIT_PER_MONTH = 8;
 const MAX_PDF_SIZE = 10 * 1024 * 1024;
 
 function getPayoutPeriod(payout) {
   if (payout.period) return payout.period;
   const parsedDate = new Date(`${payout.month} 1`);
   return Number.isNaN(parsedDate.getTime()) ? '' : `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatUtc(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 }
 
 export default function TutorView({
@@ -36,23 +49,17 @@ export default function TutorView({
   opsData,
   onToggleTutorConfirm,
   onToggleAvailability,
-  onAddSessionLog,
   onSetTutorPromotion,
   onAddResourceFile,
   onAddIssueReport,
 }) {
   const [activeTab, setActiveTab] = useState('timetable');
-  const [attendedStudentIds, setAttendedStudentIds] = useState([]);
-  const [sessionMessage, setSessionMessage] = useState('');
-  const [sessionSaving, setSessionSaving] = useState(false);
   const [promotionSaving, setPromotionSaving] = useState(false);
   const [issueSaving, setIssueSaving] = useState(false);
   const [pdfSaving, setPdfSaving] = useState(false);
-  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [sessionEndTime, setSessionEndTime] = useState('18:00');
-  const [sessionTopic, setSessionTopic] = useState('');
-  const [sessionDuration, setSessionDuration] = useState('1');
-  const [sessionFeedback, setSessionFeedback] = useState('');
+  const [deliveryLogs, setDeliveryLogs] = useState([]);
+  const [deliveryLogError, setDeliveryLogError] = useState('');
+  const [deliveryLogsLoading, setDeliveryLogsLoading] = useState(true);
   const [promoPrice, setPromoPrice] = useState(() => {
     const savedPromotion = opsData.tutorPromotions.find((promotion) => promotion.tutorId === currentUser.id);
     return String(savedPromotion?.price ?? 0);
@@ -65,34 +72,96 @@ export default function TutorView({
   const [savedIssue, setSavedIssue] = useState(null);
   const [issueMessage, setIssueMessage] = useState('');
   const [fileError, setFileError] = useState('');
+  const [moduleAssignments, setModuleAssignments] = useState([]);
+  const [autoAvailability, setAutoAvailability] = useState([]);
+  const [myPayouts, setMyPayouts] = useState([]);
+  const [scheduleForm, setScheduleForm] = useState({
+    courseOfferingId: '',
+    dayOfWeek: 'Monday',
+    startTime: '17:00',
+    endTime: '18:00',
+  });
+  const [scheduleError, setScheduleError] = useState('');
+  const [scheduleMessage, setScheduleMessage] = useState('');
+  const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [paymentsError, setPaymentsError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSessionDeliveryLogs(controller.signal)
+      .then((logs) => {
+        if (!controller.signal.aborted) setDeliveryLogs(logs);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setDeliveryLogError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDeliveryLogsLoading(false);
+      });
+    return () => controller.abort();
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      getTutorAssignments(controller.signal),
+      getTutorAvailability(controller.signal),
+      getMyTutorPayouts(controller.signal),
+    ])
+      .then(([assignments, availability, payouts]) => {
+        if (controller.signal.aborted) return;
+        setModuleAssignments(assignments);
+        setAutoAvailability(availability);
+        setMyPayouts(payouts);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setPaymentsError(error.message);
+          setScheduleError(error.message);
+        }
+      });
+    return () => controller.abort();
+  }, [currentUser.id]);
+
+  const submitAutoAvailability = async (event) => {
+    event.preventDefault();
+    setScheduleSaving(true);
+    setScheduleError('');
+    setScheduleMessage('');
+    try {
+      const created = await createTutorAvailability(scheduleForm);
+      setAutoAvailability((current) => [...current, created]);
+      setScheduleMessage(`Your ${created.dayOfWeek} slot is set. ${created.assignedMeetLabel} has been assigned.`);
+    } catch (error) {
+      setScheduleError(error.message);
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
 
   const enrolledRoster = useMemo(
-    () => getTutorRoster(registrations, currentUser, opsData.tutorAssignments),
-    [registrations, currentUser, opsData.tutorAssignments]
+    () => getTutorRoster(registrations, currentUser),
+    [registrations, currentUser]
   );
-  const monthlyShare = getTutorMonthlyShare(
-    registrations,
-    currentUser,
-    opsData.companyCommissionPercent,
-    opsData.tutorAssignments
-  );
-  const sessionLogs = opsData.sessionLogs.filter(
-    (log) => (log.tutorId === currentUser.id || log.tutorName === currentUser.name) &&
-      log.division === currentUser.division &&
-      log.subject === currentUser.subject
-  );
+  const monthlyShare = getTutorMonthlyShare(registrations, currentUser);
+  const sessionLogs = deliveryLogs.filter((log) => log.tutorId === currentUser.id);
   const currentPeriod = getMonthPeriod();
-  const currentMonthLogs = sessionLogs.filter((log) => log.date?.slice(0, 7) === currentPeriod);
-  const payableClassCount = Math.min(currentMonthLogs.length, SESSION_LIMIT_PER_MONTH);
+  const currentMonthLogs = sessionLogs.filter((log) => log.sessionDate?.slice(0, 7) === currentPeriod);
+  const payableClassesByGroup = new Map();
+  currentMonthLogs
+    .filter((log) => log.status === 'Held' && log.isVerified)
+    .forEach((log) => payableClassesByGroup.set(
+      log.tutorGroupId,
+      (payableClassesByGroup.get(log.tutorGroupId) || 0) + 1
+    ));
+  const payableClassCount = [...payableClassesByGroup.values()]
+    .reduce((total, count) => total + Math.min(count, TUTOR_SESSION_LIMIT_PER_MONTH), 0);
   const scheduledSlots = getTutorScheduledSlots(opsData.academicResources, currentUser);
   const upcomingPromoDays = opsData.marketingPromoDays.filter((promo) => promo.tutorId === currentUser.id);
   const activePromotion = opsData.tutorPromotions.find((promo) => promo.tutorId === currentUser.id);
   const tutorFiles = opsData.resourceFiles.filter((file) => file.tutorId === currentUser.id);
   const tutorFeedback = opsData.studentFeedback.filter(
-    (feedback) => feedback.tutorId
-      ? feedback.tutorId === currentUser.id
-      : feedback.division === currentUser.division &&
-        (feedback.subject === currentUser.subject || feedback.subject?.startsWith(`${currentUser.subject} `))
+    (feedback) => feedback.tutorId === currentUser.id
   );
   const pendingPayouts = opsData.staffPayouts.filter(
     (payout) => (payout.tutorId === currentUser.id || payout.staffName === currentUser.name) &&
@@ -126,15 +195,10 @@ export default function TutorView({
       },
     ],
   };
-  const timedLogs = sessionLogs.filter((log) => typeof log.loggedWithin24Hours === 'boolean');
-  const attendanceLogs = sessionLogs.filter((log) => Array.isArray(log.expectedStudentIds));
-  const attendanceExpected = attendanceLogs.reduce((sum, log) => sum + log.expectedStudentIds.length, 0);
-  const attendancePresent = attendanceLogs.reduce((sum, log) => sum + (log.attendedStudentIds?.length || 0), 0);
   const scoreInputs = [];
-  if (timedLogs.length) {
-    scoreInputs.push((timedLogs.filter((log) => log.loggedWithin24Hours).length / timedLogs.length) * 100);
+  if (sessionLogs.length) {
+    scoreInputs.push((sessionLogs.filter((log) => !log.isLateSubmission).length / sessionLogs.length) * 100);
   }
-  if (attendanceExpected) scoreInputs.push((attendancePresent / attendanceExpected) * 100);
   if (tutorFeedback.length) {
     scoreInputs.push(
       (tutorFeedback.reduce((sum, feedback) => sum + Number(feedback.rating || 0), 0) /
@@ -145,54 +209,11 @@ export default function TutorView({
     ? Math.round(scoreInputs.reduce((sum, score) => sum + score, 0) / scoreInputs.length)
     : null;
 
-  const toggleAttendee = (studentId) => {
-    setAttendedStudentIds((current) => current.includes(studentId)
-      ? current.filter((id) => id !== studentId)
-      : [...current, studentId]);
-  };
-
-  const handleSessionSubmit = async (event) => {
-    event.preventDefault();
-    if (sessionSaving) return;
-    const endedAt = new Date(`${sessionDate}T${sessionEndTime}:00`);
-    const now = new Date();
-    if (Number.isNaN(endedAt.getTime()) || endedAt > now) {
-      setSessionMessage('The session end date and time cannot be in the future.');
-      return;
-    }
-
-    const expectedStudentIds = enrolledRoster.map((student) => student.id);
-    setSessionSaving(true);
-    try {
-      const saved = await onAddSessionLog({
-        tutorId: currentUser.id,
-        tutorName: currentUser.name,
-        division: currentUser.division,
-        subject: currentUser.subject,
-        date: sessionDate,
-        sessionEndTime,
-        topic: sessionTopic.trim(),
-        durationHours: Number(sessionDuration),
-        attendees: attendedStudentIds.length,
-        attendedStudentIds,
-        expectedStudentIds,
-        loggedWithin24Hours: now.getTime() - endedAt.getTime() <= 24 * 60 * 60 * 1000,
-        loggedAt: now.toISOString(),
-        tutorFeedback: sessionFeedback.trim(),
-      });
-      if (!saved) {
-        setSessionMessage('The session log was not saved. Please try again.');
-        return;
-      }
-      setAttendedStudentIds([]);
-      setSessionTopic('');
-      setSessionFeedback('');
-      setSessionMessage('Session log saved. Submit it within 24 hours for timely-log credit.');
-    } catch (error) {
-      setSessionMessage(error.message);
-    } finally {
-      setSessionSaving(false);
-    }
+  const handleSessionLogSaved = (saved) => {
+    setDeliveryLogs((current) => [
+      saved,
+      ...current.filter((log) => log.id !== saved.id),
+    ]);
   };
 
   const handlePromotionSubmit = async (event) => {
@@ -336,10 +357,10 @@ export default function TutorView({
           <p className="portal-muted">{pendingPayouts.length} pending payment(s) recorded by Finance</p>
         </article>
         <article className="portal-card">
-          <p className="portal-kpi-label">This month’s payable classes</p>
-          <strong className="portal-kpi-value">{payableClassCount}/{SESSION_LIMIT_PER_MONTH}</strong>
+          <p className="portal-kpi-label">This month’s verified payable classes</p>
+          <strong className="portal-kpi-value">{payableClassCount}</strong>
           <p className="portal-muted">
-            Extra logs are kept for history; the monthly tutor share does not increase beyond 8 classes.
+            Only held logs verified by Operations count; payment is capped at 8 classes per assigned group.
           </p>
         </article>
         <article className="portal-card">
@@ -364,6 +385,12 @@ export default function TutorView({
         </button>
         <button type="button" className="btn portal-tab" aria-pressed={activeTab === 'performance'} onClick={() => setActiveTab('performance')}>
           Earnings &amp; feedback
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={activeTab === 'availability'} onClick={() => setActiveTab('availability')}>
+          Availability &amp; Meet links
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={activeTab === 'payments'} onClick={() => setActiveTab('payments')}>
+          My payments
         </button>
       </nav>
 
@@ -433,6 +460,73 @@ export default function TutorView({
         </div>
       )}
 
+      {activeTab === 'availability' && (
+        <div className="portal-student-list">
+          <form className="portal-card tutor-form" onSubmit={submitAutoAvailability}>
+            <h3 className="portal-section-title">Availability &amp; Auto-Meet Schedule</h3>
+            <p className="portal-muted">Choose an assigned module and weekly time window. The system assigns an available Google Meet room without overlapping another booked room.</p>
+            {scheduleError && <p className="portal-form-error" role="alert">{scheduleError}</p>}
+            {scheduleMessage && <p className="portal-form-message" role="status">{scheduleMessage}</p>}
+            <label className="form-field">
+              <span>Assigned module</span>
+              <select required value={scheduleForm.courseOfferingId} onChange={(event) => setScheduleForm((current) => ({ ...current, courseOfferingId: event.target.value }))}>
+                <option value="">Select a module</option>
+                {moduleAssignments.filter((assignment) => assignment.status === 'Active').map((assignment) => (
+                  <option key={assignment.courseOfferingId} value={assignment.courseOfferingId}>{assignment.courseCode} · {assignment.courseName} · {assignment.termType}</option>
+                ))}
+              </select>
+            </label>
+            <div className="course-group-fields">
+              <label className="form-field">
+                <span>Day</span>
+                <select value={scheduleForm.dayOfWeek} onChange={(event) => setScheduleForm((current) => ({ ...current, dayOfWeek: event.target.value }))}>
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => <option key={day}>{day}</option>)}
+                </select>
+              </label>
+              <label className="form-field"><span>Start time</span><input type="time" required value={scheduleForm.startTime} onChange={(event) => setScheduleForm((current) => ({ ...current, startTime: event.target.value }))} /></label>
+              <label className="form-field"><span>End time</span><input type="time" required value={scheduleForm.endTime} onChange={(event) => setScheduleForm((current) => ({ ...current, endTime: event.target.value }))} /></label>
+            </div>
+            <button type="submit" className="btn btn-purple" disabled={scheduleSaving || moduleAssignments.length === 0}>{scheduleSaving ? 'Assigning room…' : 'Save availability & assign Meet link'}</button>
+          </form>
+          <article className="portal-card">
+            <h3 className="portal-section-title">My scheduled availability</h3>
+            {autoAvailability.length === 0 ? <p className="portal-muted">No auto-assigned availability slots yet.</p> : autoAvailability.map((slot) => (
+              <div className="portal-file-row" key={slot.id}>
+                <div>
+                  <strong>{slot.dayOfWeek} · {slot.startTime}–{slot.endTime} · {slot.assignedMeetLabel}</strong>
+                  <p className="portal-muted">Module {slot.courseOfferingId} · {slot.status}</p>
+                </div>
+                <a className="btn portal-quiet-button" href={slot.assignedMeetUrl} target="_blank" rel="noreferrer">Open Google Meet</a>
+              </div>
+            ))}
+          </article>
+        </div>
+      )}
+
+      {activeTab === 'payments' && (
+        <article className="portal-card">
+          <h3 className="portal-section-title">My Payments &amp; Earnings</h3>
+          <p className="portal-muted">Confirmed monthly payouts and EFT references recorded by Finance.</p>
+          {paymentsError && <p className="portal-form-error" role="alert">{paymentsError}</p>}
+          {myPayouts.length === 0 ? <p className="portal-muted">No monthly payouts have been recorded yet.</p> : (
+            <div className="portal-student-list">
+              {myPayouts.map((payout) => (
+                <article className="portal-file-row" key={payout.id}>
+                  <div>
+                    <strong>{payout.period} · {payout.module || 'Tutor earnings'}</strong>
+                    <p className="portal-muted">{payout.activeStudents} active student(s) · Gross billing R{Number(payout.grossBilling || 0).toFixed(2)} · Tutor share {payout.tutorCommissionPercent}% · Amount due R{Number(payout.amount || 0).toFixed(2)}</p>
+                    {payout.groupBreakdown?.length > 0 && <p className="portal-muted">Groups: {payout.groupBreakdown.join(', ')}</p>}
+                    {payout.paymentReference && <p className="portal-muted">EFT reference: {payout.paymentReference}</p>}
+                    {payout.paidAtUtc && <p className="portal-muted">Paid {formatUtc(payout.paidAtUtc)}</p>}
+                  </div>
+                  <span className={`badge ${payout.status === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>{payout.status}</span>
+                </article>
+              ))}
+            </div>
+          )}
+        </article>
+      )}
+
       {activeTab === 'roster' && (
         <div className="portal-student-list">
           {enrolledRoster.length === 0 ? (
@@ -442,16 +536,12 @@ export default function TutorView({
               </p>
             </div>
           ) : enrolledRoster.map((student) => {
-            const subjectCount = student.subjects?.length ?? 0;
-            const subjectShare = subjectCount > 0
-              ? (Number(student.totalAmount || 0) / subjectCount) * ((100 - Number(opsData.companyCommissionPercent)) / 100)
-              : 0;
             return (
               <article key={student.id} className="portal-card portal-student-card">
                 <div>
                   <strong>{student.studentName}</strong>
                   <p className="portal-muted">
-                    {student.gradeOrYear} · Estimated subject share: R{subjectShare.toFixed(2)}/month
+                    {student.gradeOrYear} · Estimated monthly tutor share: R{Number(student.tutorEstimatedMonthlyShare || 0).toFixed(2)}
                   </p>
                 </div>
                 <button
@@ -470,73 +560,20 @@ export default function TutorView({
 
       {activeTab === 'logger' && (
         <div className="portal-student-list">
-          <TutorSessionDeliveryCard />
-          <div className="grid-2 tutor-forms-grid">
-          <form className="portal-card tutor-form" onSubmit={handleSessionSubmit}>
-            <h3 className="portal-section-title">Tutor session log</h3>
-            <p className="portal-muted">Complete the log within 24 hours. Mark the enrolled students who attended.</p>
-            <div className="tutor-form-grid">
-              <label className="form-field">
-                <span>Session date</span>
-                <input type="date" required value={sessionDate} max={new Date().toISOString().slice(0, 10)} onChange={(event) => setSessionDate(event.target.value)} />
-              </label>
-              <label className="form-field">
-                <span>Session end time</span>
-                <input type="time" required min="08:00" max="22:00" value={sessionEndTime} onChange={(event) => setSessionEndTime(event.target.value)} />
-              </label>
-              <label className="form-field">
-                <span>Duration (hours)</span>
-                <input type="number" required min="0.25" max="8" step="0.25" value={sessionDuration} onChange={(event) => setSessionDuration(event.target.value)} />
-              </label>
-              <label className="form-field tutor-form-full">
-                <span>Module / topic covered</span>
-                <input type="text" required maxLength="160" value={sessionTopic} onChange={(event) => setSessionTopic(event.target.value)} />
-              </label>
-            </div>
-            <fieldset className="tutor-attendance-list">
-              <legend>Students present ({attendedStudentIds.length}/{enrolledRoster.length})</legend>
-              {enrolledRoster.length === 0 ? (
-                <p className="portal-muted">There are no enrolled students to mark present.</p>
-              ) : enrolledRoster.map((student) => (
-                <label key={student.id}>
-                  <input
-                    type="checkbox"
-                    checked={attendedStudentIds.includes(student.id)}
-                    onChange={() => toggleAttendee(student.id)}
-                  />
-                  {student.studentName}
-                </label>
-              ))}
-            </fieldset>
-            <label className="form-field">
-              <span>Session notes / tutor feedback</span>
-              <textarea rows="3" maxLength="1000" value={sessionFeedback} onChange={(event) => setSessionFeedback(event.target.value)} />
-            </label>
-            {sessionMessage && <p className="portal-form-message" role="status">{sessionMessage}</p>}
-            <button type="submit" className="btn btn-purple" disabled={sessionSaving}>
-              {sessionSaving ? 'Saving...' : 'Save session log'}
-            </button>
-          </form>
-
+          {deliveryLogError && <p className="portal-form-error" role="alert">{deliveryLogError}</p>}
+          {deliveryLogsLoading ? (
+            <article className="portal-card"><p className="portal-muted">Loading official session logs…</p></article>
+          ) : (
+            <TutorSessionDeliveryCard
+              logs={sessionLogs}
+              onSessionLogSaved={handleSessionLogSaved}
+            />
+          )}
           <div className="portal-student-list">
-            <article className="portal-card">
-              <h3 className="portal-section-title">Recent session logs</h3>
-              {sessionLogs.length === 0 ? (
-                <p className="portal-muted">Your submitted session logs will appear here.</p>
-              ) : sessionLogs.slice(0, 8).map((log) => (
-                <div className="tutor-log-row" key={log.id}>
-                  <span className={`badge ${log.loggedWithin24Hours === false ? 'badge-registered' : 'badge-enrolled'}`}>
-                    {log.loggedWithin24Hours === false ? 'Logged late' : log.signedByOps ? 'Reviewed' : 'Awaiting review'}
-                  </span>
-                  <strong>{log.date} · {log.topic}</strong>
-                  <span className="portal-muted">{log.attendees ?? 0} present · {log.durationHours || '—'} hour(s)</span>
-                </div>
-              ))}
-            </article>
             <article className="portal-card">
               <h3 className="portal-section-title">After-class reminders</h3>
               <p className="portal-muted">
-                Calendar events include a one-hour alert when imported. This browser-only version cannot automatically email or WhatsApp you after a class; after-class status is shown here and the logger records whether it was submitted within 24 hours.
+                Calendar events include a one-hour alert when imported. Submit the official session log within 24 hours; Operations verifies attendance before Finance includes the session in a payout.
               </p>
               {currentUser.email && (
                 <a
@@ -547,7 +584,6 @@ export default function TutorView({
                 </a>
               )}
             </article>
-          </div>
           </div>
         </div>
       )}
@@ -639,11 +675,11 @@ export default function TutorView({
             <article className="portal-card">
               <h3 className="portal-section-title">Performance breakdown</h3>
               <p className="portal-muted">
-                Score averages the available signals equally: session logs submitted within 24 hours, attendance against the roster saved with each log, and student feedback ratings.
+                Score averages the available signals equally: official session logs submitted within 24 hours and tutor-specific student feedback.
               </p>
               <ul className="tutor-score-list">
-                <li>Timely logs: {timedLogs.length ? Math.round((timedLogs.filter((log) => log.loggedWithin24Hours).length / timedLogs.length) * 100) : 'No data yet'}{timedLogs.length ? '%' : ''}</li>
-                <li>Attendance: {attendanceExpected ? `${Math.round((attendancePresent / attendanceExpected) * 100)}%` : 'No data yet'}</li>
+                <li>Timely logs: {sessionLogs.length ? Math.round((sessionLogs.filter((log) => !log.isLateSubmission).length / sessionLogs.length) * 100) : 'No data yet'}{sessionLogs.length ? '%' : ''}</li>
+                <li>Verified payable classes this month: {payableClassCount}</li>
                 <li>Feedback: {tutorFeedback.length ? `${(tutorFeedback.reduce((sum, feedback) => sum + Number(feedback.rating || 0), 0) / tutorFeedback.length).toFixed(1)}/5` : 'No data yet'}</li>
               </ul>
             </article>

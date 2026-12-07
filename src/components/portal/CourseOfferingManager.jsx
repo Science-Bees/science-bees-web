@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   createCourseOffering,
   deleteCourseOffering,
-  getCourseOfferings,
+  getManagedCourseOfferings,
   toggleCourseOfferingStatus,
   updateCourseOffering,
 } from '../../services/registrations';
@@ -17,10 +17,11 @@ function createEmptyForm() {
     name: '',
     gradeOrLevel: 'Grade 10',
     term: 'FULL_YEAR',
-    academicYear: new Date().getFullYear(),
+    academicYear: 2027,
     isActive: true,
     isDemo: false,
     openForMidYearIntake: false,
+    maxSeatsPerGroup: 20,
   };
 }
 
@@ -32,8 +33,9 @@ export default function CourseOfferingManager() {
   });
   const [divisionFilter, setDivisionFilter] = useState('All');
   const [termFilter, setTermFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('Active');
+  const [statusFilter, setStatusFilter] = useState('All');
   const [form, setForm] = useState(createEmptyForm);
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState('');
   const [saving, setSaving] = useState(false);
   const [pendingId, setPendingId] = useState('');
@@ -42,7 +44,7 @@ export default function CourseOfferingManager() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getCourseOfferings(controller.signal)
+    getManagedCourseOfferings(controller.signal)
       .then((offerings) => {
         if (!controller.signal.aborted) {
           setOfferingsResult({ offerings, error: '', loaded: true });
@@ -59,10 +61,10 @@ export default function CourseOfferingManager() {
   const offerings = offeringsResult.offerings;
   const filteredOfferings = offerings.filter((offering) => {
     if (divisionFilter !== 'All' && offering.division !== divisionFilter) return false;
-    if (termFilter !== 'All' && offering.term !== termFilter) return false;
-    if (statusFilter === 'Demo') return offering.isDemo;
-    if (statusFilter === 'Archived') return !offering.isActive && !offering.isDemo;
-    return offering.isActive && !offering.isDemo;
+    if (termFilter !== 'All' && (offering.termType || offering.term) !== termFilter) return false;
+    if (statusFilter === 'Active' && !offering.isActive) return false;
+    if (statusFilter === 'Archived' && offering.isActive) return false;
+    return true;
   });
 
   const setField = (field, value) => {
@@ -86,12 +88,14 @@ export default function CourseOfferingManager() {
       code: offering.code,
       name: offering.name,
       gradeOrLevel: offering.gradeOrLevel,
-      term: offering.term,
+      term: offering.termType || offering.term,
       academicYear: offering.academicYear,
       isActive: offering.isActive,
       isDemo: offering.isDemo,
       openForMidYearIntake: offering.openForMidYearIntake,
+      maxSeatsPerGroup: offering.maxSeatsPerGroup,
     });
+    setFormOpen(true);
     setError('');
     setSuccess('');
   };
@@ -99,6 +103,7 @@ export default function CourseOfferingManager() {
   const cancelEditing = () => {
     setEditingId('');
     setForm(createEmptyForm());
+    setFormOpen(false);
     setError('');
   };
 
@@ -111,7 +116,8 @@ export default function CourseOfferingManager() {
       ...form,
       division: form.division,
       academicYear: Number(form.academicYear),
-      term: form.division === 'HS' ? 'FULL_YEAR' : form.term,
+      termType: form.division === 'HS' ? 'FULL_YEAR' : form.term,
+      maxSeatsPerGroup: Number(form.maxSeatsPerGroup),
       openForMidYearIntake: form.division === 'UNI' &&
         form.term === 'FULL_YEAR' &&
         form.openForMidYearIntake,
@@ -123,12 +129,13 @@ export default function CourseOfferingManager() {
       setOfferingsResult((current) => ({
         ...current,
         offerings: editingId
-          ? current.offerings.map((item) => item.id === saved.id ? saved : item)
+          ? current.offerings.map((item) => item.id === saved.id ? { ...item, ...saved } : item)
           : [...current.offerings, saved],
       }));
       setSuccess(editingId ? 'Subject or module updated.' : 'Subject or module created.');
       setEditingId('');
       setForm(createEmptyForm());
+      setFormOpen(false);
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -144,7 +151,7 @@ export default function CourseOfferingManager() {
       const updated = await toggleCourseOfferingStatus(offering.id, !offering.isActive);
       setOfferingsResult((current) => ({
         ...current,
-        offerings: current.offerings.map((item) => item.id === updated.id ? updated : item),
+        offerings: current.offerings.map((item) => item.id === updated.id ? { ...item, ...updated } : item),
       }));
       setSuccess(`${updated.name} ${updated.isActive ? 'activated' : 'archived'}.`);
     } catch (statusError) {
@@ -155,7 +162,7 @@ export default function CourseOfferingManager() {
   };
 
   const removeOffering = async (offering) => {
-    if (!window.confirm(`Permanently delete ${offering.name} (${offering.gradeOrLevel}, ${getAcademicTermLabel(offering.term)} ${offering.academicYear})? Linked modules cannot be deleted; archive them instead.`)) {
+    if (!window.confirm(`Permanently delete ${offering.name} (${offering.gradeOrLevel}, ${getAcademicTermLabel(offering.termType || offering.term)} ${offering.academicYear})? Linked modules cannot be deleted; archive them instead.`)) {
       return;
     }
     setPendingId(offering.id);
@@ -187,84 +194,137 @@ export default function CourseOfferingManager() {
         {offeringsResult.error && <p className="portal-form-error" role="alert">{offeringsResult.error}</p>}
         {success && <p className="portal-form-message" role="status">{success}</p>}
 
-        <form className="course-group-fields" onSubmit={saveOffering}>
-          <label>
-            <span>Code</span>
-            <input required maxLength={40} value={form.code} onChange={(event) => setField('code', event.target.value)} />
-          </label>
-          <label>
-            <span>Name</span>
-            <input required maxLength={120} value={form.name} onChange={(event) => setField('name', event.target.value)} />
-          </label>
-          <label>
-            <span>Division</span>
-            <select value={form.division} onChange={(event) => setField('division', event.target.value)}>
-              <option value="HS">High School</option>
-              <option value="UNI">University</option>
-            </select>
-          </label>
-          <label>
-            <span>Grade / level</span>
-            <input required maxLength={100} value={form.gradeOrLevel} onChange={(event) => setField('gradeOrLevel', event.target.value)} />
-          </label>
-          <label>
-            <span>Term</span>
-            <select
-              value={form.division === 'HS' ? 'FULL_YEAR' : form.term}
-              disabled={form.division === 'HS'}
-              onChange={(event) => setField('term', event.target.value)}
+        <button
+          type="button"
+          className="btn btn-purple"
+          onClick={() => {
+            setEditingId('');
+            setForm(createEmptyForm());
+            setError('');
+            setFormOpen(true);
+          }}
+        >
+          Add subject / module
+        </button>
+
+        {formOpen && (
+          <div
+            className="tutor-review-modal-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !saving) cancelEditing();
+            }}
+          >
+            <section
+              className="tutor-review-modal course-offering-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="course-offering-form-title"
             >
-              <option value="FULL_YEAR">Full Year</option>
-              <option value="S1">Semester 1</option>
-              <option value="S2">Semester 2</option>
-            </select>
-          </label>
-          <label>
-            <span>Academic year</span>
-            <input
-              required
-              type="number"
-              min="2000"
-              max="9999"
-              value={form.academicYear}
-              onChange={(event) => setField('academicYear', event.target.value)}
-            />
-          </label>
-          <label className="course-group-active">
-            <input type="checkbox" checked={form.isActive} onChange={(event) => setField('isActive', event.target.checked)} />
-            Active
-          </label>
-          <label className="course-group-active">
-            <input type="checkbox" checked={form.isDemo} onChange={(event) => setField('isDemo', event.target.checked)} />
-            Demo offering
-          </label>
-          {form.division === 'UNI' && form.term === 'FULL_YEAR' && (
-            <label className="course-group-active">
-              <input
-                type="checkbox"
-                checked={form.openForMidYearIntake}
-                onChange={(event) => setField('openForMidYearIntake', event.target.checked)}
-              />
-              Open for Semester 2 intake
-            </label>
-          )}
-          <div className="tutor-action-group course-group-wide">
-            <button type="submit" className="btn btn-purple" disabled={saving}>
-              {saving ? 'Saving…' : editingId ? 'Save module changes' : 'Add module'}
-            </button>
-            {editingId && (
-              <button type="button" className="btn portal-quiet-button" onClick={cancelEditing}>
-                Cancel edit
-              </button>
-            )}
+              <header className="tutor-review-modal-header">
+                <h2 id="course-offering-form-title">
+                  {editingId ? 'Edit subject / module' : 'Add subject / module'}
+                </h2>
+                <button
+                  type="button"
+                  className="tutor-review-modal-close"
+                  aria-label="Close module form"
+                  onClick={cancelEditing}
+                >
+                  Close
+                </button>
+              </header>
+              {error && <p className="portal-form-error" role="alert">{error}</p>}
+              <form className="course-group-fields course-offering-form" onSubmit={saveOffering}>
+                <label>
+                  <span>Code</span>
+                  <input required maxLength={40} value={form.code} onChange={(event) => setField('code', event.target.value)} />
+                </label>
+                <label>
+                  <span>Name</span>
+                  <input required maxLength={120} value={form.name} onChange={(event) => setField('name', event.target.value)} />
+                </label>
+                <label>
+                  <span>Division</span>
+                  <select value={form.division} onChange={(event) => setField('division', event.target.value)}>
+                    <option value="HS">High School</option>
+                    <option value="UNI">University</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Grade / level</span>
+                  <input required maxLength={100} value={form.gradeOrLevel} onChange={(event) => setField('gradeOrLevel', event.target.value)} />
+                </label>
+                <label>
+                  <span>Term type</span>
+                  <select
+                    value={form.division === 'HS' ? 'FULL_YEAR' : form.term}
+                    disabled={form.division === 'HS'}
+                    onChange={(event) => setField('term', event.target.value)}
+                  >
+                    <option value="FULL_YEAR">Full Year</option>
+                    <option value="S1">Semester 1</option>
+                    <option value="S2">Semester 2</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Academic year</span>
+                  <input
+                    required
+                    type="number"
+                    min="2000"
+                    max="9999"
+                    value={form.academicYear}
+                    onChange={(event) => setField('academicYear', event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>Maximum seats per group</span>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={form.maxSeatsPerGroup}
+                    onChange={(event) => setField('maxSeatsPerGroup', event.target.value)}
+                  />
+                </label>
+                <label className="course-group-active">
+                  <input type="checkbox" checked={form.isActive} onChange={(event) => setField('isActive', event.target.checked)} />
+                  Active
+                </label>
+                <label className="course-group-active">
+                  <input type="checkbox" checked={form.isDemo} onChange={(event) => setField('isDemo', event.target.checked)} />
+                  Demo offering
+                </label>
+                {form.division === 'UNI' && form.term === 'FULL_YEAR' && (
+                  <label className="course-group-active">
+                    <input
+                      type="checkbox"
+                      checked={form.openForMidYearIntake}
+                      onChange={(event) => setField('openForMidYearIntake', event.target.checked)}
+                    />
+                    Open for Semester 2 intake
+                  </label>
+                )}
+                <div className="tutor-action-group course-group-wide">
+                  <button type="submit" className="btn btn-purple" disabled={saving}>
+                    {saving ? 'Saving…' : editingId ? 'Save module changes' : 'Add module'}
+                  </button>
+                  <button type="button" className="btn portal-quiet-button" onClick={cancelEditing}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </section>
           </div>
-        </form>
+        )}
 
         <div className="course-group-fields" aria-label="Subject and module filters">
           <label>
             <span>Division</span>
             <select value={divisionFilter} onChange={(event) => setDivisionFilter(event.target.value)}>
-              <option value="All">All divisions</option>
+              <option value="All">All</option>
               <option value="HS">High School</option>
               <option value="UNI">University</option>
             </select>
@@ -281,9 +341,9 @@ export default function CourseOfferingManager() {
           <label>
             <span>Status</span>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="All">All</option>
               <option value="Active">Active</option>
               <option value="Archived">Archived</option>
-              <option value="Demo">Demo</option>
             </select>
           </label>
         </div>
@@ -298,7 +358,10 @@ export default function CourseOfferingManager() {
               <article className="course-group-card" key={offering.id}>
                 <h4>{offering.code} · {offering.name}</h4>
                 <p className="portal-muted">
-                  {offering.division === 'HS' ? 'High School' : 'University'} · {offering.gradeOrLevel} · {getAcademicTermLabel(offering.term)} · {offering.academicYear} · {offering.isDemo ? 'Demo' : offering.isActive ? 'Active' : 'Archived'}
+                  {offering.division === 'HS' ? 'High School' : 'University'} · {offering.gradeOrLevel} · {getAcademicTermLabel(offering.termType || offering.term)} · {offering.academicYear} · {offering.isDemo ? 'Demo · ' : ''}{offering.isActive ? 'Active' : 'Archived'}
+                </p>
+                <p className="portal-muted">
+                  {offering.activeStudentEnrollmentCount ?? 0} active enrollment(s) · {offering.registrationCount ?? 0} total registration reference(s) · {offering.activeTutorGroupCount ?? 0} active tutor group(s) · {offering.activeTutorAssignmentCount ?? 0} active tutor assignment(s)
                 </p>
                 <div className="tutor-action-group">
                   <button type="button" className="btn portal-quiet-button" onClick={() => startEditing(offering)}>
@@ -315,7 +378,10 @@ export default function CourseOfferingManager() {
                   <button
                     type="button"
                     className="btn portal-quiet-button"
-                    disabled={pendingId === offering.id}
+                    disabled={pendingId === offering.id || offering.registrationCount > 0 || offering.tutorGroupCount > 0 || offering.tutorAssignmentCount > 0}
+                    title={offering.registrationCount > 0 || offering.tutorGroupCount > 0 || offering.tutorAssignmentCount > 0
+                      ? 'This offering has registration, tutor-group, or tutor-assignment references. Archive it instead.'
+                      : 'Permanently delete this unused offering.'}
                     onClick={() => removeOffering(offering)}
                   >
                     Safe delete

@@ -78,8 +78,10 @@ export default function TutorApplicationReview({
   reviewingApplicationId,
   onRefresh,
   onReview,
+  onSendOnboarding,
   onScheduleInterview,
   onCompleteInterview,
+  allowOnboardingOverride = false,
 }) {
   const [division, setDivision] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -191,10 +193,10 @@ export default function TutorApplicationReview({
     return searchableText.includes(debouncedSearch);
   }), [applications, debouncedSearch, division, statusFilter, subjectFilter]);
 
-  const handleReview = async (application, status, reviewPath) => {
+  const handleReview = async (application, status, reviewPath, overrideOnboarding = false) => {
     setActionError('');
     try {
-      const reviewResult = await onReview(application.id, status, reviewPath);
+      const reviewResult = await onReview(application.id, status, reviewPath, overrideOnboarding);
       if (!reviewResult?.application) {
         throw new Error('The review request returned no application result. Refresh and try again.');
       }
@@ -205,13 +207,42 @@ export default function TutorApplicationReview({
       } else {
         setNotice(
           `${application.applicantName} · ${getStatusLabel(updatedApplication.status)}.` +
-          (reviewResult.emailSent ? ' Applicant email sent.' : '')
+          (reviewResult.emailSent ? ' Applicant email sent.' : '') +
+          (reviewResult.accountProvisioned ? ' Tutor portal account provisioned.' : '')
         );
       }
     } catch (reviewError) {
       setActionError(reviewError.message || 'The application could not be updated.');
     }
   };
+
+  const handleSendOnboarding = async (application) => {
+    setActionError('');
+    try {
+      const result = await onSendOnboarding(application.id);
+      if (!result?.application) {
+        throw new Error('The onboarding link request returned no application result. Refresh and try again.');
+      }
+      if (result.emailError) {
+        setActionError(`The onboarding link was prepared, but the email was not sent: ${result.emailError}`);
+      } else {
+        setNotice(result.emailSent
+          ? `Onboarding and banking link sent to ${application.email}.`
+          : `Onboarding status updated for ${application.applicantName}.`);
+      }
+    } catch (sendError) {
+      setActionError(sendError.message || 'The onboarding link could not be sent.');
+    }
+  };
+
+  const getOnboardingLabel = (status) => ({
+    PendingSubmission: 'Awaiting Form',
+    Submitted: 'Onboarding Submitted',
+    Verified: 'Verified',
+  }[status] || 'Not Sent');
+
+  const hasSubmittedOnboarding = (application) =>
+    ['Submitted', 'Verified'].includes(application.onboardingStatus);
 
   const handleCompleteInterview = async (application) => {
     setActionError('');
@@ -466,6 +497,14 @@ export default function TutorApplicationReview({
                       <strong className="tutor-review-applicant-name">{application.applicantName}</strong>
                       <code className="tutor-review-app-id">{application.id}</code>
                       <span className="tutor-review-date">{formatSubmittedDate(application.submittedAt)}</span>
+                      <span className={`tutor-review-status-pill tutor-review-status-pill--${application.onboardingStatus === 'Submitted' || application.onboardingStatus === 'Verified' ? 'approved' : application.onboardingStatus === 'PendingSubmission' ? 'waiting-approval' : 'under-review'}`}>
+                        {getOnboardingLabel(application.onboardingStatus)}
+                      </span>
+                      {(application.suburb || application.city || application.province) && (
+                        <small className="tutor-review-date">
+                          {[application.suburb, application.city, application.province].filter(Boolean).join(', ')}
+                        </small>
+                      )}
                     </td>
                     <td>
                       <span className={`tutor-review-division-badge tutor-review-division-badge--${application.division?.toLowerCase()}`}>
@@ -553,9 +592,36 @@ export default function TutorApplicationReview({
                           )}
                           {status === 'waiting-approval' && (
                             <>
-                              <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Approved')}>
-                                {isReviewing ? 'Saving…' : 'Approve'}
-                              </button>
+                              {!hasSubmittedOnboarding(application) && (
+                                <button
+                                  type="button"
+                                  className="btn tutor-review-outline-button"
+                                  disabled={Boolean(reviewingApplicationId)}
+                                  onClick={() => handleSendOnboarding(application)}
+                                >
+                                  {isReviewing ? 'Sending…' : application.onboardingStatus === 'PendingSubmission'
+                                    ? 'Resend Onboarding & Banking Link'
+                                    : 'Send Onboarding & Banking Link'}
+                                </button>
+                              )}
+                              {hasSubmittedOnboarding(application) ? (
+                                <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Approved')}>
+                                  {isReviewing ? 'Saving…' : 'Final Approve'}
+                                </button>
+                              ) : allowOnboardingOverride ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-purple"
+                                  disabled={Boolean(reviewingApplicationId)}
+                                  onClick={() => {
+                                    if (window.confirm('Override the missing tutor onboarding details and approve this application?')) {
+                                      handleReview(application, 'Approved', undefined, true);
+                                    }
+                                  }}
+                                >
+                                  {isReviewing ? 'Saving…' : 'Director Override & Approve'}
+                                </button>
+                              ) : null}
                               {!assessmentWaitingApproval && (
                                 <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(application, 'Reserved')}>
                                   {isReviewing ? 'Saving…' : 'Reserve'}
@@ -634,6 +700,12 @@ export default function TutorApplicationReview({
                 <p className="tutor-review-eyebrow">Applicant CV</p>
                 <h2 id="tutor-review-modal-title">{selectedApplication.applicantName}</h2>
                 <span>{selectedApplication.cv.fileName} · {formatFileSize(selectedApplication.cv.sizeBytes)}</span>
+                <span className={`tutor-review-status-pill tutor-review-status-pill--${selectedApplication.onboardingStatus === 'Submitted' || selectedApplication.onboardingStatus === 'Verified' ? 'approved' : selectedApplication.onboardingStatus === 'PendingSubmission' ? 'waiting-approval' : 'under-review'}`}>
+                  {getOnboardingLabel(selectedApplication.onboardingStatus)}
+                </span>
+                {(selectedApplication.suburb || selectedApplication.city || selectedApplication.province) && (
+                  <small>{[selectedApplication.suburb, selectedApplication.city, selectedApplication.province].filter(Boolean).join(', ')}</small>
+                )}
               </div>
               <button type="button" className="tutor-review-modal-close" aria-label="Close CV preview" onClick={() => setSelectedApplicationId('')}>
                 <X size={20} />
@@ -697,7 +769,34 @@ export default function TutorApplicationReview({
                 )}
                 {getStatusKey(selectedApplication.status) === 'waiting-approval' && (
                   <>
-                    <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Approved')}>Approve</button>
+                    {!hasSubmittedOnboarding(selectedApplication) && (
+                      <button
+                        type="button"
+                        className="btn tutor-review-outline-button"
+                        disabled={Boolean(reviewingApplicationId)}
+                        onClick={() => handleSendOnboarding(selectedApplication)}
+                      >
+                        {selectedApplication.onboardingStatus === 'PendingSubmission'
+                          ? 'Resend Onboarding & Banking Link'
+                          : 'Send Onboarding & Banking Link'}
+                      </button>
+                    )}
+                    {hasSubmittedOnboarding(selectedApplication) ? (
+                      <button type="button" className="btn btn-purple" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Approved')}>Final Approve</button>
+                    ) : allowOnboardingOverride ? (
+                      <button
+                        type="button"
+                        className="btn btn-purple"
+                        disabled={Boolean(reviewingApplicationId)}
+                        onClick={() => {
+                          if (window.confirm('Override the missing tutor onboarding details and approve this application?')) {
+                            handleReview(selectedApplication, 'Approved', undefined, true);
+                          }
+                        }}
+                      >
+                        Director Override &amp; Approve
+                      </button>
+                    ) : null}
                     {selectedApplication.reviewPath !== 'Assessment' && (
                       <button type="button" className="btn tutor-review-outline-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Reserved')}>Reserve</button>
                     )}

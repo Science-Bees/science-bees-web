@@ -12,12 +12,57 @@ export function submitTutorApplication(application) {
   });
 }
 
-export function updateTutorApplicationStatus(id, status, reviewPath) {
+export function updateTutorApplicationStatus(id, status, reviewPath, overrideOnboarding = false) {
   return requestApi(`/api/tutor-applications/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status, reviewPath }),
+    body: JSON.stringify({ status, reviewPath, overrideOnboarding }),
   });
+}
+
+export function sendTutorOnboardingLink(id) {
+  return requestApi(`/api/tutor-applications/${encodeURIComponent(id)}/send-onboarding`, {
+    method: 'POST',
+  });
+}
+
+export function verifyTutorOnboarding(token, signal) {
+  return requestApi(`/api/tutor-applications/onboarding/verify?token=${encodeURIComponent(token)}`, { signal });
+}
+
+export function submitTutorOnboarding(
+  token,
+  values,
+  bankConfirmationFile,
+  honeypotValue = '',
+  turnstileToken = ''
+) {
+  const formData = new FormData();
+  formData.append('token', token);
+  formData.append('honeypotValue', honeypotValue);
+  formData.append('turnstileToken', turnstileToken);
+  Object.entries(values).forEach(([key, value]) => {
+    formData.append(key, value == null ? '' : String(value));
+  });
+  if (bankConfirmationFile) formData.append('bankConfirmationFile', bankConfirmationFile);
+  return requestApi('/api/tutor-applications/onboarding/submit', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export function getTutorBankingDetails(applicationId, options = {}) {
+  return requestApi(
+    `/api/tutor-applications/${encodeURIComponent(applicationId)}/banking-details`,
+    options
+  );
+}
+
+export function getTutorBankConfirmation(applicationId, options = {}) {
+  return requestApi(
+    `/api/tutor-applications/${encodeURIComponent(applicationId)}/bank-confirmation`,
+    { ...options, responseType: 'blob' }
+  );
 }
 
 export function scheduleTutorInterview(id, interviewAt) {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Bug, Bell, LogOut, X } from 'lucide-react';
-import { getTeamSession, getTeamTutors, logoutTeam } from '../../data/teamAuth';
+import { changeTeamPassword, getTeamSession, getTeamTutors, logoutTeam } from '../../data/teamAuth';
 import { useOperationsData } from '../../hooks/useOperationsData';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../../services/notifications';
 import TeamLogin from './TeamLogin';
@@ -37,12 +37,17 @@ export default function PortalLayout({
   const [workspaceError, setWorkspaceError] = useState('');
   const [logoutError, setLogoutError] = useState('');
   const [logoutPending, setLogoutPending] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordChangeError, setPasswordChangeError] = useState('');
+  const [passwordChangePending, setPasswordChangePending] = useState(false);
   const [registrationSearch, setRegistrationSearch] = useState('');
   const [debouncedRegistrationSearch, setDebouncedRegistrationSearch] = useState('');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationsError, setNotificationsError] = useState('');
-  const workspaceLoading = Boolean(currentUser && teamTutors === null);
+  const workspaceLoading = Boolean(currentUser && !currentUser.mustChangePassword && teamTutors === null);
 
   useEffect(() => {
     let active = true;
@@ -66,8 +71,6 @@ export default function PortalLayout({
     opsData,
     persistenceError,
     loadOperations,
-    signSessionLog,
-    addSessionLog,
     toggleTutorAvailability,
     setTutorPromotion,
     reviewTutorPromotion,
@@ -93,7 +96,7 @@ export default function PortalLayout({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    if (currentUser?.id) {
+    if (currentUser?.id && !currentUser.mustChangePassword) {
       Promise.allSettled([
         getTeamTutors(controller.signal),
         loadOperations(controller.signal),
@@ -115,18 +118,20 @@ export default function PortalLayout({
       active = false;
       controller.abort();
     };
-  }, [currentUser?.id, loadOperations]);
+  }, [currentUser?.id, currentUser?.mustChangePassword, loadOperations]);
 
   useEffect(() => {
-    if (!currentUser?.id) return undefined;
+    if (!currentUser?.id || currentUser.mustChangePassword) return undefined;
     const controller = new AbortController();
-    onLoadRegistrations(debouncedRegistrationSearch, controller.signal)
-      .catch((error) => setWorkspaceError(error.message));
+    if (['supa_director', 'academic_head', 'operations_manager', 'financial_officer', 'tutor'].includes(currentUser.role)) {
+      onLoadRegistrations(debouncedRegistrationSearch, controller.signal)
+        .catch((error) => setWorkspaceError(error.message));
+    }
     return () => controller.abort();
-  }, [currentUser?.id, debouncedRegistrationSearch, onLoadRegistrations]);
+  }, [currentUser?.id, currentUser?.mustChangePassword, currentUser?.role, debouncedRegistrationSearch, onLoadRegistrations]);
 
   useEffect(() => {
-    if (!currentUser?.id) return undefined;
+    if (!currentUser?.id || currentUser.mustChangePassword) return undefined;
     const controller = new AbortController();
     const loadNotifications = () => getNotifications(controller.signal)
       .then((items) => {
@@ -143,7 +148,7 @@ export default function PortalLayout({
       controller.abort();
       window.clearInterval(intervalId);
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.mustChangePassword]);
 
   const unreadNotifications = notifications.filter((notification) => !notification.readAt);
 
@@ -173,6 +178,37 @@ export default function PortalLayout({
     setTeamTutors(null);
     setWorkspaceError('');
     setCurrentUser(user);
+  };
+
+  const handlePasswordChange = async (event) => {
+    event.preventDefault();
+    if (passwordChangePending) return;
+    setPasswordChangeError('');
+    if (newPassword.length < 10) {
+      setPasswordChangeError('Choose a password with at least 10 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordChangeError('The new passwords do not match.');
+      return;
+    }
+
+    setPasswordChangePending(true);
+    try {
+      const result = await changeTeamPassword(currentPassword, newPassword);
+      if (!result?.user || result.user.mustChangePassword) {
+        throw new Error('The password change was not confirmed by the API.');
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setTeamTutors(null);
+      setCurrentUser(result.user);
+    } catch (error) {
+      setPasswordChangeError(error.message);
+    } finally {
+      setPasswordChangePending(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -212,7 +248,6 @@ export default function PortalLayout({
             onSavePricing={onSavePricing}
             onToggleDiscount={onToggleDiscount}
             opsData={opsData}
-            onSignSessionLog={signSessionLog}
             onToggleFeedbackReviewed={toggleFeedbackReviewed}
             onAllocateBudget={allocateBudget}
             onAddTransaction={addTransaction}
@@ -231,21 +266,20 @@ export default function PortalLayout({
             registrations={registrations}
             opsData={opsData}
             tutors={teamTutors}
-            onSignSessionLog={signSessionLog}
             onToggleFeedbackReviewed={toggleFeedbackReviewed}
           />
         );
       case 'marketing_head':
         return (
           <MarketingHeadView
-            registrations={registrations}
+            registrations={[]}
             opsData={opsData}
             tutors={teamTutors}
             onAddMarketingPromoDay={addMarketingPromoDay}
           />
         );
       case 'wellness_welfare':
-        return <WellnessWelfareView opsData={opsData} registrations={registrations} />;
+        return <WellnessWelfareView opsData={opsData} registrations={[]} />;
       case 'financial_officer':
         return (
           <FinancialOfficerView
@@ -281,7 +315,6 @@ export default function PortalLayout({
             opsData={opsData}
             onToggleTutorConfirm={onToggleTutorConfirm}
             onToggleAvailability={toggleTutorAvailability}
-            onAddSessionLog={addSessionLog}
             onSetTutorPromotion={setTutorPromotion}
             onAddResourceFile={addResourceFile}
             onAddIssueReport={addIssueReport}
@@ -362,7 +395,7 @@ export default function PortalLayout({
                 Offline mode: changes are saved in this browser only and are not shared with other team members.
               </p>
             )}
-            {currentUser.role !== 'tutor' && (
+            {!['tutor', 'marketing_head', 'wellness_welfare'].includes(currentUser.role) && (
               <label className="form-field" style={{ maxWidth: '32rem', marginBlock: '1rem' }}>
                 <span>Search registrations</span>
                 <input
@@ -426,7 +459,55 @@ export default function PortalLayout({
               </section>
 
             <Suspense fallback={<div className="portal-card" role="status">Loading this workspace…</div>}>
-              {renderRoleWorkspace()}
+              {currentUser.mustChangePassword ? (
+                <section className="portal-card portal-password-change-card" aria-labelledby="password-change-title">
+                  <p className="portal-kpi-label">Required account security step</p>
+                  <h2 id="password-change-title" className="portal-section-title">Change your temporary password</h2>
+                  <p className="portal-muted">
+                    Choose a private password of at least 10 characters. Your dashboard remains locked until the change is complete.
+                  </p>
+                  <form className="portal-password-change-form" onSubmit={handlePasswordChange}>
+                    <label className="form-field">
+                      <span>Temporary password</span>
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        value={currentPassword}
+                        onChange={(event) => setCurrentPassword(event.target.value)}
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>New password</span>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={10}
+                        maxLength={256}
+                        required
+                        value={newPassword}
+                        onChange={(event) => setNewPassword(event.target.value)}
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>Confirm new password</span>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={10}
+                        maxLength={256}
+                        required
+                        value={confirmNewPassword}
+                        onChange={(event) => setConfirmNewPassword(event.target.value)}
+                      />
+                    </label>
+                    {passwordChangeError && <p className="portal-form-error" role="alert">{passwordChangeError}</p>}
+                    <button type="submit" className="btn btn-purple" disabled={passwordChangePending}>
+                      {passwordChangePending ? 'Updating password…' : 'Set new password'}
+                    </button>
+                  </form>
+                </section>
+              ) : renderRoleWorkspace()}
             </Suspense>
             {hasMoreRegistrations && (
               <div className="portal-card" style={{ textAlign: 'center', marginBlock: '1rem' }}>

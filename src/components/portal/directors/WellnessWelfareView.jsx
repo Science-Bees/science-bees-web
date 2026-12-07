@@ -1,10 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
+import { getTutorWelfareCheckIns } from '../../../services/analytics';
 import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
 
 export default function WellnessWelfareView({ opsData, registrations }) {
   const [tab, setTab] = useState('attendance');
+  const [welfareCheckIns, setWelfareCheckIns] = useState([]);
+  const [welfareCheckInError, setWelfareCheckInError] = useState('');
+  const [welfareCheckInsLoading, setWelfareCheckInsLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getTutorWelfareCheckIns(controller.signal)
+      .then((checkIns) => {
+        if (!controller.signal.aborted) setWelfareCheckIns(checkIns);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setWelfareCheckInError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setWelfareCheckInsLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
   const feedbackRatings = ['HS', 'UNI'].map((division) => {
     const divisionFeedback = opsData.studentFeedback.filter((feedback) => feedback.division === division);
     const average = divisionFeedback.length
@@ -65,14 +84,30 @@ export default function WellnessWelfareView({ opsData, registrations }) {
       </div>
 
       {tab === 'tutor_feedback' && (
-        <div className="portal-student-list">
-          {opsData.sessionLogs.map((log) => (
-            <article key={log.id} className="portal-card">
-              <span className="badge badge-purple">{log.division} · {log.subject} · {log.date}</span>
-              <h3 style={{ marginTop: '0.4rem' }}>{log.tutorName}</h3>
-              <p className="portal-muted"><strong>Session Feedback:</strong> {log.tutorFeedback}</p>
-            </article>
-          ))}
+        <div>
+          <div className="portal-student-list">
+            {opsData.sessionLogs.map((log) => (
+              <article key={log.id} className="portal-card">
+                <span className="badge badge-purple">{log.division} · {log.subject} · {log.date}</span>
+                <h3 style={{ marginTop: '0.4rem' }}>{log.tutorName}</h3>
+                <p className="portal-muted"><strong>Session Feedback:</strong> {log.tutorFeedback}</p>
+              </article>
+            ))}
+          </div>
+          <article className="portal-card">
+            <h3 className="portal-section-title">Confidential tutor welfare check-ins</h3>
+            {welfareCheckInError && <p className="portal-form-error" role="alert">{welfareCheckInError}</p>}
+            {welfareCheckInsLoading ? (
+              <p className="portal-muted">Loading confidential check-ins…</p>
+            ) : welfareCheckIns.length === 0 ? (
+              <p className="portal-muted">No tutor welfare check-ins have been submitted.</p>
+            ) : welfareCheckIns.map((checkIn) => (
+              <div className="portal-file-row" key={checkIn.id}>
+                <span>{checkIn.sessionDate} · Tutor {checkIn.tutorId} · {checkIn.tutorPulse}</span>
+                <span className="portal-muted">{checkIn.notes || 'No confidential note supplied.'}</span>
+              </div>
+            ))}
+          </article>
         </div>
       )}
 

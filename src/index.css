@@ -1040,6 +1040,15 @@ a {
   text-transform: uppercase;
 }
 
+.program-term-badges {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
 .program-card-price {
   position: relative;
   z-index: 1;
@@ -3772,6 +3781,50 @@ a {
   font-weight: 750;
 }
 
+.tutor-onboarding-content {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 900px;
+}
+
+.tutor-onboarding-form h2:not(:first-child) {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.tutor-onboarding-charter {
+  display: grid;
+  gap: 0.65rem;
+  padding-left: 1.25rem;
+  color: var(--text-muted);
+}
+
+.tutor-onboarding-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 1rem;
+  border: 1px solid var(--border-hairline);
+  background: #fbf8ed;
+  color: var(--text-dark);
+  font-weight: 650;
+}
+
+.tutor-onboarding-consent input {
+  margin-top: 0.2rem;
+}
+
+.portal-password-change-card {
+  max-width: 38rem;
+  margin: 3rem auto;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.portal-password-change-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
 @media (max-width: 760px) {
   .application-content {
     grid-template-columns: 1fr;
@@ -4817,6 +4870,22 @@ a {
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 24px 90px rgba(8, 3, 18, 0.35);
+}
+
+.course-offering-modal {
+  width: min(100%, 850px);
+  overflow-y: auto;
+}
+
+.course-offering-modal .tutor-review-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.course-offering-modal .course-offering-form {
+  padding: 1.2rem;
 }
 
 .tutor-review-modal-header {

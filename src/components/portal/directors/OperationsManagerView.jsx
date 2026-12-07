@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, Mail, FileSignature } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
 import { ApiUnavailableError, requestApi } from '../../../services/apiClient';
+import {
+  getSessionDeliveryLogs,
+  verifySessionDeliveryLog,
+} from '../../../services/analytics';
 import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
 
 export default function OperationsManagerView({
   registrations,
   opsData,
   tutors = [],
-  onSignSessionLog,
   onToggleFeedbackReviewed,
 }) {
   const [tab, setTab] = useState('loggers');
@@ -18,10 +21,45 @@ export default function OperationsManagerView({
   const [emailBody, setEmailBody] = useState('Dear Parent/Guardian,\n\nPlease find your monthly Science Bees statement and payment instructions attached...');
   const [sendingParentEmail, setSendingParentEmail] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState(null);
+  const [deliveryLogs, setDeliveryLogs] = useState([]);
+  const [deliveryLogError, setDeliveryLogError] = useState('');
+  const [verificationMessage, setVerificationMessage] = useState('');
+  const [verificationError, setVerificationError] = useState('');
+  const [verifyingLogId, setVerifyingLogId] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSessionDeliveryLogs(controller.signal)
+      .then((logs) => {
+        if (!controller.signal.aborted) setDeliveryLogs(logs);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setDeliveryLogError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const verifyLog = async (id) => {
+    if (verifyingLogId) return;
+    setVerifyingLogId(id);
+    setVerificationError('');
+    setVerificationMessage('');
+    try {
+      const verified = await verifySessionDeliveryLog(id);
+      setDeliveryLogs((current) => current.map((log) =>
+        log.id === verified.id ? verified : log
+      ));
+      setVerificationMessage('Session log verified for payout review.');
+    } catch (error) {
+      setVerificationError(error.message);
+    } finally {
+      setVerifyingLogId('');
+    }
+  };
 
   const activeTutors = tutors;
-  const unsignedSessionLogs = opsData.sessionLogs.filter((log) => !log.signedByOps).length;
-  const reviewedSessionLogs = opsData.sessionLogs.length - unsignedSessionLogs;
+  const unsignedSessionLogs = deliveryLogs.filter((log) => !log.isVerified).length;
+  const reviewedSessionLogs = deliveryLogs.length - unsignedSessionLogs;
   const pendingFeedback = opsData.studentFeedback.filter((feedback) => !feedback.reviewed).length;
   const reviewedFeedback = opsData.studentFeedback.length - pendingFeedback;
   const operationsChartData = {
@@ -80,8 +118,8 @@ export default function OperationsManagerView({
           <strong className="portal-kpi-value">{activeTutors.length}</strong>
         </div>
         <div className="portal-card">
-          <p className="portal-kpi-label">Unsigned Session Logs</p>
-          <strong className="portal-kpi-value">{opsData.sessionLogs.filter((l) => !l.signedByOps).length}</strong>
+          <p className="portal-kpi-label">Session Logs Awaiting Verification</p>
+          <strong className="portal-kpi-value">{unsignedSessionLogs}</strong>
         </div>
         <div className="portal-card">
           <p className="portal-kpi-label">Pending Student Feedback</p>
@@ -96,14 +134,14 @@ export default function OperationsManagerView({
       <div className="portal-chart-grid">
         <DirectorChart
           title="Operations review queue"
-          description="Track outstanding session signatures and student feedback that still needs attention."
+          description="Track official session logs awaiting payout verification and student feedback that still needs attention."
           data={operationsChartData}
         />
       </div>
 
       <div className="portal-tabs">
         <button type="button" className="btn portal-tab" aria-pressed={tab === 'loggers'} onClick={() => setTab('loggers')}>
-          Sign Session Loggers
+          Verify Session Logs
         </button>
         <button type="button" className="btn portal-tab" aria-pressed={tab === 'tutors'} onClick={() => setTab('tutors')}>
           Active Tutors
@@ -124,33 +162,53 @@ export default function OperationsManagerView({
 
       {tab === 'loggers' && (
         <div className="portal-student-list">
-          {opsData.sessionLogs.map((log) => (
-            <article key={log.id} className="portal-card portal-student-card">
-              <div>
-                <span className={`badge ${log.signedByOps ? 'badge-enrolled' : 'badge-registered'}`}>
-                  {log.signedByOps ? 'Signed by Operations' : 'Awaiting Signature'}
-                </span>
-                <h3>{log.tutorName} · {log.subject} ({log.division})</h3>
-                <p className="portal-muted">{log.date} · Topic: {log.topic} · Attendees: {log.attendees}</p>
+          <article className="portal-card">
+            <h3 className="portal-section-title">Official session-log verification</h3>
+            <p className="portal-muted">Verify the submitted attendance count after checking the meeting record. Late submissions remain flagged for Finance.</p>
+            {deliveryLogError && <p className="portal-form-error" role="alert">{deliveryLogError}</p>}
+            {verificationError && <p className="portal-form-error" role="alert">{verificationError}</p>}
+            {verificationMessage && <p className="portal-form-message" role="status">{verificationMessage}</p>}
+            {deliveryLogs.length === 0 ? (
+              <p className="portal-muted">No official tutor session logs are recorded.</p>
+            ) : deliveryLogs.map((log) => (
+              <div className="portal-file-row" key={log.id}>
+                <div>
+                  <strong>{log.sessionDate} · Group {log.tutorGroupId} · Tutor {log.tutorId}</strong>
+                  <p className="portal-muted">{log.status} · {log.attendeesCount} attendees · Logged {new Date(log.loggedAtUtc).toLocaleString('en-ZA')}</p>
+                </div>
+                <div className="tutor-action-group">
+                  {log.isLateSubmission && <span className="badge badge-registered">Late submission</span>}
+                  {log.status !== 'Held' ? (
+                    <span className="badge badge-registered">Not payable</span>
+                  ) : log.isVerified ? (
+                    <span className="badge badge-enrolled"><CheckCircle2 size={14} /> Verified</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-purple"
+                      disabled={Boolean(verifyingLogId)}
+                      onClick={() => verifyLog(log.id)}
+                    >
+                      <FileSignature size={16} />
+                      {verifyingLogId === log.id ? 'Verifying…' : 'Verify log'}
+                    </button>
+                  )}
+                </div>
               </div>
-              {!log.signedByOps ? (
-                <button type="button" className="btn btn-purple" onClick={() => onSignSessionLog(log.id)}>
-                  <FileSignature size={16} /> Sign Session Log
-                </button>
-              ) : (
-                <span style={{ color: 'var(--hive-green)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem' }}>
-                  <CheckCircle2 size={16} /> Signed
-                </span>
-              )}
-            </article>
-          ))}
+            ))}
+          </article>
         </div>
       )}
 
       {tab === 'tutors' && (
         <div className="portal-student-list">
           {activeTutors.map((tutor) => {
-            const count = registrations.filter((r) => r.status === 'Enrolled' && r.division === tutor.division && r.subjects.includes(tutor.subject)).length;
+            const count = registrations.filter((registration) =>
+              registration.status === 'Enrolled' &&
+              registration.enrollmentAssignments?.some((assignment) =>
+                assignment.tutorId === tutor.id && assignment.status === 'Active'
+              )
+            ).length;
             return (
               <article key={tutor.id} className="portal-card portal-student-card">
                 <div>

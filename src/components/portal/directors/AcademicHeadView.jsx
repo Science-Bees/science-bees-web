@@ -9,11 +9,16 @@ import { getAcademicTermLabel } from '../../../data/academicTerms';
 import RegistrationEnrollmentPanel from '../RegistrationEnrollmentPanel';
 import CourseGroupManager from '../CourseGroupManager';
 import CourseOfferingManager from '../CourseOfferingManager';
-import { getTutorGroups, rollOverSemester } from '../../../services/registrations';
+import {
+  getSemesterRolloverPreview,
+  getTutorGroups,
+  rollOverSemester,
+} from '../../../services/registrations';
 import {
   getTutorApplications,
   completeTutorInterview,
   scheduleTutorInterview,
+  sendTutorOnboardingLink,
   updateTutorApplicationStatus,
 } from '../../../data/tutorApplications';
 import AnalyticsBottleneckBadges from './AnalyticsBottleneckBadges';
@@ -28,6 +33,7 @@ export default function AcademicHeadView({
   onToggleScheduleClash,
   onSetTutorAssignment,
   showCourseOfferingManager = true,
+  allowOnboardingOverride = false,
 }) {
   const [divisionTab, setDivisionTab] = useState('HS'); // 'HS' | 'UNI'
   const [sectionTab, setSectionTab] = useState('timetable');
@@ -39,11 +45,22 @@ export default function AcademicHeadView({
   const [tutorGroups, setTutorGroups] = useState([]);
   const [tutorGroupsLoading, setTutorGroupsLoading] = useState(true);
   const [tutorGroupsError, setTutorGroupsError] = useState('');
-  const [rolloverYear, setRolloverYear] = useState(String(new Date().getFullYear()));
-  const [sendRenewalEmails, setSendRenewalEmails] = useState(false);
+  const [rolloverYear, setRolloverYear] = useState('2027');
   const [rolloverPending, setRolloverPending] = useState(false);
   const [rolloverError, setRolloverError] = useState('');
   const [rolloverResult, setRolloverResult] = useState(null);
+  const [rolloverPreview, setRolloverPreview] = useState(null);
+  const [rolloverPreviewError, setRolloverPreviewError] = useState('');
+  const rolloverYearNumber = Number(rolloverYear);
+  const validRolloverYear = Number.isInteger(rolloverYearNumber) &&
+    rolloverYearNumber >= 2000 &&
+    rolloverYearNumber <= 9999;
+  const currentRolloverPreview = rolloverPreview?.academicYear === rolloverYearNumber
+    ? rolloverPreview
+    : null;
+  const rolloverPreviewPending = validRolloverYear &&
+    !rolloverPreviewError &&
+    !currentRolloverPreview;
 
   useEffect(() => {
     let active = true;
@@ -64,6 +81,26 @@ export default function AcademicHeadView({
       controller.abort();
     };
   }, []);
+
+  useEffect(() => {
+    const academicYear = Number(rolloverYear);
+    if (!Number.isInteger(academicYear) || academicYear < 2000 || academicYear > 9999) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    getSemesterRolloverPreview(academicYear, 'S1', controller.signal)
+      .then((preview) => {
+        setRolloverPreview(preview);
+        setRolloverPreviewError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setRolloverPreviewError(error.message);
+        }
+      })
+    return () => controller.abort();
+  }, [rolloverYear]);
 
   useEffect(() => {
     let active = true;
@@ -97,10 +134,15 @@ export default function AcademicHeadView({
     }
   };
 
-  const handleReviewApplication = async (applicationId, status, reviewPath) => {
+  const handleReviewApplication = async (applicationId, status, reviewPath, overrideOnboarding = false) => {
     setReviewingApplicationId(applicationId);
     try {
-      const reviewResult = await updateTutorApplicationStatus(applicationId, status, reviewPath);
+      const reviewResult = await updateTutorApplicationStatus(
+        applicationId,
+        status,
+        reviewPath,
+        overrideOnboarding
+      );
       if (!reviewResult?.application) {
         throw new Error('The review request returned no application result. Refresh applications and try again.');
       }
@@ -109,6 +151,23 @@ export default function AcademicHeadView({
         application.id === updatedApplication.id ? updatedApplication : application
       ));
       return reviewResult;
+    } finally {
+      setReviewingApplicationId('');
+    }
+  };
+
+  const handleSendOnboarding = async (applicationId) => {
+    setReviewingApplicationId(applicationId);
+    try {
+      const result = await sendTutorOnboardingLink(applicationId);
+      if (!result?.application) {
+        throw new Error('The onboarding link request returned no application result. Refresh and try again.');
+      }
+      const updatedApplication = result.application;
+      setSavedApplications((applications) => applications.map((application) =>
+        application.id === updatedApplication.id ? updatedApplication : application
+      ));
+      return result;
     } finally {
       setReviewingApplicationId('');
     }
@@ -154,8 +213,12 @@ export default function AcademicHeadView({
       setRolloverError('Enter a valid academic year.');
       return;
     }
+    if (rolloverPreview?.academicYear !== academicYear) {
+      setRolloverError('Wait for a current rollover preview before proceeding.');
+      return;
+    }
     if (!window.confirm(
-      `Complete active Semester 1 assignments for ${academicYear}? Full-Year assignments will stay active.`
+      `Roll over ${currentRolloverPreview.eligibleS1Enrollments.length} eligible Semester 1 registration(s) for ${academicYear} and email single-use Semester 2 renewal links? Full-Year and High School enrollments will remain active.`
     )) {
       return;
     }
@@ -164,7 +227,13 @@ export default function AcademicHeadView({
     setRolloverError('');
     setRolloverResult(null);
     try {
-      setRolloverResult(await rollOverSemester(academicYear, sendRenewalEmails));
+      setRolloverResult(await rollOverSemester(academicYear, true));
+      getSemesterRolloverPreview(academicYear, 'S1')
+        .then((preview) => {
+          setRolloverPreview(preview);
+          setRolloverPreviewError('');
+        })
+        .catch((error) => setRolloverPreviewError(error.message));
     } catch (error) {
       setRolloverError(error.message);
     } finally {
@@ -349,9 +418,33 @@ export default function AcademicHeadView({
           <article className="portal-card">
             <h3 className="portal-section-title">University Semester 1 rollover</h3>
             <p className="portal-muted">
-              Marks active Semester 1 module assignments for the selected academic year as completed. Active Full-Year modules keep their seats and remain on tutor rosters.
+              Review eligible Semester 1 registrations before rollover. The system completes only University S1 assignments, leaves Full-Year and High School enrollments active, and sends single-use Semester 2 renewal links.
             </p>
             {rolloverError && <p className="portal-form-error" role="alert">{rolloverError}</p>}
+            {(rolloverPreviewError || (!validRolloverYear && 'Enter a valid academic year to preview rollover eligibility.')) && (
+              <p className="portal-form-error" role="alert">
+                {rolloverPreviewError || 'Enter a valid academic year to preview rollover eligibility.'}
+              </p>
+            )}
+            {rolloverPreviewPending ? (
+              <p className="portal-muted" role="status">Loading rollover preview…</p>
+            ) : currentRolloverPreview && (
+              <div className="portal-card" aria-label="Semester rollover preview">
+                <h4>Rollover preview · {currentRolloverPreview.academicYear}</h4>
+                <p>{currentRolloverPreview.eligibleS1Enrollments.length} University S1 registration(s) will be invited to renew.</p>
+                <p>{currentRolloverPreview.continuingUniversityFullYearEnrollments.length} University Full-Year registration(s) remain active.</p>
+                <p>{currentRolloverPreview.continuingHighSchoolFullYearEnrollments.length} High School Full-Year registration(s) remain active.</p>
+                {currentRolloverPreview.eligibleS1Enrollments.length > 0 && (
+                  <ul>
+                    {currentRolloverPreview.eligibleS1Enrollments.map((entry) => (
+                      <li key={entry.registrationId}>
+                        {entry.studentName} · {entry.subjects.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {rolloverResult && (
               <p className="portal-form-message" role="status">
                 Academic year {rolloverResult.academicYear}: {rolloverResult.completedAssignments} assignment(s) completed across {rolloverResult.affectedRegistrations} registration(s). {rolloverResult.renewalEmailsQueued} renewal email(s) queued.
@@ -366,19 +459,14 @@ export default function AcademicHeadView({
                   min="2000"
                   max="9999"
                   value={rolloverYear}
-                  onChange={(event) => setRolloverYear(event.target.value)}
+                  onChange={(event) => {
+                    setRolloverPreviewError('');
+                    setRolloverYear(event.target.value);
+                  }}
                 />
-              </label>
-              <label className="academic-assignment-field">
-                <input
-                  type="checkbox"
-                  checked={sendRenewalEmails}
-                  onChange={(event) => setSendRenewalEmails(event.target.checked)}
-                />
-                Queue Semester 2 renewal links for affected students and guarantors
               </label>
               <button type="submit" className="btn btn-purple" disabled={rolloverPending}>
-                {rolloverPending ? 'Processing rollover…' : 'Complete Semester 1 rollover'}
+                {rolloverPending ? 'Processing rollover…' : 'Roll over and send renewal links'}
               </button>
             </form>
           </article>
@@ -527,6 +615,8 @@ export default function AcademicHeadView({
           reviewingApplicationId={reviewingApplicationId}
           onRefresh={refreshApplications}
           onReview={handleReviewApplication}
+          onSendOnboarding={handleSendOnboarding}
+          allowOnboardingOverride={allowOnboardingOverride}
           onScheduleInterview={handleScheduleInterview}
           onCompleteInterview={handleCompleteInterview}
         />

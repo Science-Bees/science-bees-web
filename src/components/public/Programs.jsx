@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Atom,
@@ -18,6 +18,8 @@ import {
   SUBJECTS,
 } from '../../data/subjects';
 import BeeMeadow from './BeeMeadow';
+import { getAcademicTermLabel } from '../../data/academicTerms';
+import { getAvailableCourseOptions } from '../../services/registrations';
 
 const SUBJECT_ART = {
   HS: {
@@ -38,7 +40,36 @@ const SUBJECT_ART = {
 
 export default function Programs({ onSelectProgram, pricing }) {
   const [activeTab, setActiveTab] = useState('HS');
+  const [universityOfferings, setUniversityOfferings] = useState([]);
+  const [universityOfferingsError, setUniversityOfferingsError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    getAvailableCourseOptions('UNI', '', '', controller.signal)
+      .then((offerings) => {
+        setUniversityOfferings(offerings);
+        setUniversityOfferingsError('');
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setUniversityOfferingsError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+  const universityTermsBySubject = useMemo(() => {
+    const terms = new Map();
+    universityOfferings.forEach((offering) => {
+      const current = terms.get(offering.subject) || new Map();
+      current.set(`${offering.term}:${offering.academicYear}`, {
+        term: offering.term,
+        year: offering.academicYear,
+      });
+      terms.set(offering.subject, current);
+    });
+    return terms;
+  }, [universityOfferings]);
   const isHighSchool = activeTab === 'HS';
+  const displayedSubjects = !isHighSchool && universityOfferings.length > 0
+    ? [...new Set(universityOfferings.map((offering) => offering.subject))]
+    : SUBJECTS[activeTab];
   const monthlyPrice = isHighSchool ? pricing.hs1Subject : pricing.uniPerModule;
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;
   const promotionApplies = pricing.discountActive && discountDivision === activeTab;
@@ -206,13 +237,18 @@ export default function Programs({ onSelectProgram, pricing }) {
             <p className="section-kicker">{isHighSchool ? 'High School subjects' : 'University first-year modules'}</p>
             <h3>Start with what you are studying.</h3>
           </div>
+          {!isHighSchool && universityOfferingsError && (
+            <p className="portal-form-error" role="alert">
+              University term information could not be loaded: {universityOfferingsError}
+            </p>
+          )}
           <span>From R{monthlyPrice} / month</span>
         </div>
 
         <div className="grid-3">
-          {SUBJECTS[activeTab].map((subject, index) => {
-            const ArtIcon = SUBJECT_ART[activeTab][subject];
-            const color = SUBJECT_COLORS[activeTab][subject];
+          {displayedSubjects.map((subject, index) => {
+            const ArtIcon = SUBJECT_ART[activeTab][subject] || Sparkles;
+            const color = SUBJECT_COLORS[activeTab]?.[subject] || '132 107 177';
             return (
               <a
                 key={subject}
@@ -233,6 +269,17 @@ export default function Programs({ onSelectProgram, pricing }) {
                   <Sparkles className="program-card-art-sparkles" strokeWidth={1.5} />
                 </span>
                 <h3>{subject}</h3>
+                {!isHighSchool && (
+                  <div className="program-term-badges" aria-label={`${subject} terms`}>
+                    {[...(universityTermsBySubject.get(subject)?.values() || [])]
+                      .sort((left, right) => left.year - right.year || left.term.localeCompare(right.term))
+                      .map(({ term, year }) => (
+                        <small className="badge badge-purple" key={`${term}-${year}`}>
+                          {getAcademicTermLabel(term)} · {year}
+                        </small>
+                      ))}
+                  </div>
+                )}
                 <p className="program-card-price">
                   {isHighSchool ? 'Included in your subject bundle' : `R${pricing.uniPerModule} / month`}
                 </p>

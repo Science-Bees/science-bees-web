@@ -28,6 +28,16 @@ export function getSessionDeliveryLogs(signal) {
   return requestApi('/api/analytics/session-logs', { signal });
 }
 
+export function verifySessionDeliveryLog(id) {
+  return requestApi(`/api/analytics/session-logs/${encodeURIComponent(id)}/verify`, {
+    method: 'POST',
+  });
+}
+
+export function getTutorWelfareCheckIns(signal) {
+  return requestApi('/api/analytics/session-logs/welfare', { signal });
+}
+
 export function getTutorSessionGroups(signal) {
   return requestApi('/api/analytics/session-groups', { signal });
 }

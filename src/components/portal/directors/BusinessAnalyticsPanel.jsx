@@ -180,12 +180,7 @@ export default function BusinessAnalyticsPanel() {
             </div>
           </div>
           <div className="portal-card">
-            <h3 className="portal-section-title">Tutor-group viability &amp; pulse</h3>
-            <p className="portal-muted">
-              Latest tutor pulse per tutor: {overview.latestTutorPulses.good} Good ·
-              {' '}{overview.latestTutorPulses.needsSupport} Needs support ·
-              {' '}{overview.latestTutorPulses.overloaded} Overloaded
-            </p>
+            <h3 className="portal-section-title">Tutor-group viability</h3>
             <p className="portal-muted">
               Active groups per tutor: {overview.tutorGroupLoads.length === 0
                 ? 'none'
@@ -210,9 +205,9 @@ export default function BusinessAnalyticsPanel() {
               <div className="portal-file-row" key={log.id}>
                 <span>{log.sessionDate} · Group {log.tutorGroupId} · Tutor {log.tutorId}</span>
                 <span className="portal-muted">
-                  {log.status} · {log.attendeesCount} attendees · pulse {log.tutorPulse}
+                  {log.status} · {log.attendeesCount} attendees
+                  {log.isLateSubmission ? ' · Late submission' : ''}
                 </span>
-                {log.notes && <span className="portal-muted">{log.notes}</span>}
               </div>
             ))}
           </div>

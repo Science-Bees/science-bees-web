@@ -11,7 +11,9 @@ export function usePricing() {
   useEffect(() => {
     const controller = new AbortController();
     getPricing(controller.signal)
-      .then(setPricing)
+      .then((settings) => {
+        if (!controller.signal.aborted) setPricing(settings);
+      })
       .catch((error) => {
         if (!controller.signal.aborted) setPricingError(error.message);
       });

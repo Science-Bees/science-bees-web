@@ -8,6 +8,8 @@ import AcademicHeadView from './AcademicHeadView';
 import CompanyProfileSettings from './CompanyProfileSettings';
 import CourseOfferingManager from '../CourseOfferingManager';
 import BusinessAnalyticsPanel from './BusinessAnalyticsPanel';
+import SystemAuditLogPanel from './SystemAuditLogPanel';
+import TutorSchedulingWorkspace from './TutorSchedulingWorkspace';
 
 export default function SupaDirectorView(props) {
   const [scope, setScope] = useState('master');
@@ -53,17 +55,24 @@ export default function SupaDirectorView(props) {
         <button type="button" className="btn portal-tab" aria-pressed={scope === 'company'} onClick={() => setScope('company')}>
           Company profile
         </button>
+        <button type="button" className="btn portal-tab" aria-pressed={scope === 'audit'} onClick={() => setScope('audit')}>
+          System audit log
+        </button>
+        <button type="button" className="btn portal-tab" aria-pressed={scope === 'scheduling'} onClick={() => setScope('scheduling')}>
+          Tutor assignments &amp; scheduling
+        </button>
       </div>
 
       {scope === 'master' && <DirectorView {...props} />}
       {scope === 'analytics' && <BusinessAnalyticsPanel />}
+      {scope === 'audit' && <SystemAuditLogPanel />}
+      {scope === 'scheduling' && <TutorSchedulingWorkspace tutors={props.tutors} />}
       {scope === 'company' && <CompanyProfileSettings />}
       {scope === 'ops' && (
         <OperationsManagerView
           registrations={props.registrations}
           opsData={props.opsData}
           tutors={props.tutors}
-          onSignSessionLog={props.onSignSessionLog}
           onToggleFeedbackReviewed={props.onToggleFeedbackReviewed}
         />
       )}
@@ -112,6 +121,7 @@ export default function SupaDirectorView(props) {
               onToggleScheduleClash={props.onToggleScheduleClash}
               onSetTutorAssignment={props.onSetTutorAssignment}
               showCourseOfferingManager={false}
+              allowOnboardingOverride
             />
           )}
         </>

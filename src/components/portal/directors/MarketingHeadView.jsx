@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import DirectorChart from '../DirectorChart';
+import { getMarketingRegistrationSummary } from '../../../services/registrations';
 
-export default function MarketingHeadView({ registrations, opsData, tutors = [], onAddMarketingPromoDay }) {
+export default function MarketingHeadView({ opsData, tutors = [], onAddMarketingPromoDay }) {
   const [tab, setTab] = useState('rates');
   const [selectedTutorId, setSelectedTutorId] = useState('');
   const [promoDate, setPromoDate] = useState('');
@@ -11,31 +12,36 @@ export default function MarketingHeadView({ registrations, opsData, tutors = [],
   const [meetLink, setMeetLink] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
   const [promoError, setPromoError] = useState('');
+  const [marketingSummary, setMarketingSummary] = useState({ optedInCount: 0, monthly: [] });
+  const [summaryError, setSummaryError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    getMarketingRegistrationSummary(controller.signal)
+      .then((summary) => {
+        if (!controller.signal.aborted) setMarketingSummary(summary);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setSummaryError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
   const approvedDates = opsData.approvedPromoDates.filter((date) => date >= new Date().toISOString().slice(0, 10));
 
-  // Group registrations by YYYY-MM
-  const byMonth = registrations.reduce((acc, reg) => {
-    const month = (reg.createdAt || '2026-12').slice(0, 7);
-    if (!acc[month]) acc[month] = { total: 0, hs: 0, uni: 0 };
-    acc[month].total += 1;
-    if (reg.division === 'HS') acc[month].hs += 1;
-    else acc[month].uni += 1;
-    return acc;
-  }, {});
-  const months = Object.keys(byMonth).sort();
+  const months = (marketingSummary.monthly || []).map((month) => month.month);
+  const totalRegistrations = (marketingSummary.monthly || []).reduce((sum, month) => sum + month.total, 0);
   const registrationTrendData = {
     labels: months,
     datasets: [
       {
         label: 'High School',
-        data: months.map((month) => byMonth[month].hs),
+        data: (marketingSummary.monthly || []).map((month) => month.highSchool),
         borderColor: '#9a6700',
         backgroundColor: 'rgba(230, 201, 118, 0.3)',
         tension: 0.3,
       },
       {
         label: 'University',
-        data: months.map((month) => byMonth[month].uni),
+        data: (marketingSummary.monthly || []).map((month) => month.university),
         borderColor: '#8c50fc',
         backgroundColor: 'rgba(140, 82, 255, 0.3)',
         tension: 0.3,
@@ -77,12 +83,12 @@ export default function MarketingHeadView({ registrations, opsData, tutors = [],
       <div className="portal-kpi-grid">
         <div className="portal-card">
           <p className="portal-kpi-label">Total Registrations</p>
-          <strong className="portal-kpi-value">{registrations.length}</strong>
+          <strong className="portal-kpi-value">{totalRegistrations}</strong>
         </div>
         <div className="portal-card">
           <p className="portal-kpi-label">High School vs University</p>
           <strong className="portal-kpi-value">
-            {registrations.filter((r) => r.division === 'HS').length} / {registrations.filter((r) => r.division === 'UNI').length}
+            {(marketingSummary.monthly || []).reduce((sum, month) => sum + month.highSchool, 0)} / {(marketingSummary.monthly || []).reduce((sum, month) => sum + month.university, 0)}
           </strong>
         </div>
         <div className="portal-card">
@@ -114,12 +120,13 @@ export default function MarketingHeadView({ registrations, opsData, tutors = [],
 
       {tab === 'rates' && (
         <div className="portal-student-list">
-          {Object.entries(byMonth).map(([month, stats]) => (
-            <article key={month} className="portal-card portal-student-card">
+          {summaryError && <p className="portal-form-error" role="alert">{summaryError}</p>}
+          {(marketingSummary.monthly || []).map((stats) => (
+            <article key={stats.month} className="portal-card portal-student-card">
               <div>
-                <span className="badge badge-purple">{month}</span>
+                <span className="badge badge-purple">{stats.month}</span>
                 <h3>{stats.total} New Registration(s)</h3>
-                <p className="portal-muted">High School: {stats.hs} · University: {stats.uni}</p>
+                <p className="portal-muted">High School: {stats.highSchool} · University: {stats.university}</p>
               </div>
             </article>
           ))}

@@ -14,6 +14,7 @@ import RegisterForm from './components/public/RegisterForm';
 const PortalLayout = lazy(() => import('./components/portal/PortalLayout'));
 const TutorApplicationPage = lazy(() => import('./components/application/TutorApplicationPage'));
 const TutorAssessmentPage = lazy(() => import('./components/application/TutorAssessmentPage'));
+const TutorOnboardingPage = lazy(() => import('./components/application/TutorOnboardingPage'));
 
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
@@ -56,6 +57,14 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (pathname !== '/register') return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('register')?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -119,7 +128,18 @@ export default function App() {
     );
   }
 
-  if (pathname !== '/') {
+  if (pathname === '/tutor-onboarding') {
+    return (
+      <Suspense fallback={<div className="application-page" role="status">Loading secure onboarding form…</div>}>
+        <TutorOnboardingPage
+          token={new URLSearchParams(window.location.search).get('token') || ''}
+          onBack={() => navigateTo('/')}
+        />
+      </Suspense>
+    );
+  }
+
+  if (pathname !== '/' && pathname !== '/register') {
     return (
       <main className="route-not-found">
         <h1>Page not found</h1>

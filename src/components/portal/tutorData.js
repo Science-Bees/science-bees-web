@@ -1,64 +1,95 @@
 export const TUTOR_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const TUTOR_SESSION_LIMIT_PER_MONTH = 8;
 export const TUTOR_TIME_SLOTS = Array.from({ length: 28 }, (_, index) => {
   const totalMinutes = 8 * 60 + index * 30;
   return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
 });
 
 export function registrationMatchesTutor(registration, tutor) {
-  if (registration.enrollmentAssignments?.length) {
-    return registration.enrollmentAssignments.some((assignment) =>
-      assignment.tutorId === tutor.id && assignment.status !== 'Completed'
-    );
-  }
-  return registration.division === tutor.division &&
-    registration.subjects?.some((subject) =>
-      typeof subject === 'string' &&
-      (subject === tutor.subject || subject.startsWith(`${tutor.subject} `))
-    );
+  return registration.enrollmentAssignments?.some((assignment) =>
+    assignment.tutorId === tutor.id && assignment.status !== 'Completed'
+  ) ?? false;
 }
 
-function registrationMatchesAssignedLevel(registration, assignments) {
-  if (!assignments.length) return true;
-  return assignments.some((assignment) =>
-    assignment.gradeOrYear === registration.gradeOrYear ||
-    (assignment.division === 'UNI' &&
-      assignment.gradeOrYear === 'First Year' &&
-      /^(first.year|semester)/i.test(registration.gradeOrYear || ''))
+export function getTutorRoster(registrations, tutor) {
+  return registrations.filter((registration) =>
+    registration.status === 'Enrolled' &&
+    registrationMatchesTutor(registration, tutor)
   );
 }
 
-export function getTutorRoster(registrations, tutor, tutorAssignments = []) {
-  const subjectAssignments = tutorAssignments.filter((assignment) =>
-    assignment.division === tutor.division && assignment.subject === tutor.subject
-  );
-  const assignedLevels = subjectAssignments.filter((assignment) => assignment.tutorId === tutor.id);
-  const hasSubjectAssignments = subjectAssignments.length > 0;
-
-  return registrations.filter((registration) => {
-    const hasEnrollmentAssignments = registration.enrollmentAssignments?.length > 0;
-    return registration.status === 'Enrolled' &&
-      registrationMatchesTutor(registration, tutor) &&
-      (hasEnrollmentAssignments ||
-        !hasSubjectAssignments ||
-        (assignedLevels.length > 0 && registrationMatchesAssignedLevel(registration, assignedLevels)));
-  });
-}
-
-export function getTutorMonthlyShare(registrations, tutor, companyCommissionPercent, tutorAssignments = []) {
-  const commissionRate = (100 - Number(companyCommissionPercent)) / 100;
-  return getTutorRoster(registrations, tutor, tutorAssignments).reduce((total, student) => {
-    const subjectCount = student.subjects?.length ?? 0;
-    const monthlyTotal = Number(student.totalAmount);
-    if (subjectCount === 0 || !Number.isFinite(monthlyTotal)) return total;
-    const assignedSubjectCount = student.enrollmentAssignments?.length
-      ? student.enrollmentAssignments.filter((assignment) =>
-        assignment.tutorId === tutor.id && assignment.status !== 'Completed'
-      ).length
-      : Math.max(1, student.subjects.filter((subject) =>
-        subject === tutor.subject || subject.startsWith(`${tutor.subject} `)
-      ).length);
-    return total + (monthlyTotal / subjectCount) * assignedSubjectCount * commissionRate;
+export function getTutorMonthlyShare(registrations, tutor) {
+  return getTutorRoster(registrations, tutor).reduce((total, student) => {
+    if (Number.isFinite(Number(student.tutorEstimatedMonthlyShare))) {
+      return total + Number(student.tutorEstimatedMonthlyShare);
+    }
+    return total;
   }, 0);
+}
+
+export function getVerifiedTutorMonthlyPayout(
+  registrations,
+  tutor,
+  companyCommissionPercent,
+  sessionLogs,
+  period
+) {
+  const monthlyShareByGroup = new Map();
+
+  registrations
+    .filter((registration) => registration.status === 'Enrolled')
+    .forEach((registration) => {
+      const subjectCount = registration.subjects?.length ?? 0;
+      const monthlyTotal = Number(registration.totalAmount);
+      if (subjectCount === 0 || !Number.isFinite(monthlyTotal)) return;
+
+      const appliedCommissionPercent = Number.isFinite(Number(registration.appliedCompanyCommissionPercent))
+        ? Number(registration.appliedCompanyCommissionPercent)
+        : Number(companyCommissionPercent);
+      const sharePerAssignment = monthlyTotal / subjectCount * (100 - appliedCommissionPercent) / 100;
+      (registration.enrollmentAssignments || [])
+        .filter((assignment) =>
+          assignment.tutorId === tutor.id && assignment.status === 'Active'
+        )
+        .forEach((assignment) => {
+          monthlyShareByGroup.set(
+            assignment.tutorGroupId,
+            (monthlyShareByGroup.get(assignment.tutorGroupId) || 0) + sharePerAssignment
+          );
+        });
+    });
+
+  const logsByGroup = new Map();
+  sessionLogs
+    .filter((log) =>
+      log.tutorId === tutor.id &&
+      log.sessionDate?.slice(0, 7) === period &&
+      monthlyShareByGroup.has(log.tutorGroupId)
+    )
+    .forEach((log) => {
+      const counts = logsByGroup.get(log.tutorGroupId) || { logged: 0, payable: 0 };
+      counts.logged += 1;
+      if (log.status === 'Held' && log.isVerified) counts.payable += 1;
+      logsByGroup.set(log.tutorGroupId, counts);
+    });
+
+  let amount = 0;
+  let loggedClasses = 0;
+  let payableClasses = 0;
+  monthlyShareByGroup.forEach((monthlyShare, groupId) => {
+    const counts = logsByGroup.get(groupId) || { logged: 0, payable: 0 };
+    const payableForGroup = Math.min(counts.payable, TUTOR_SESSION_LIMIT_PER_MONTH);
+    loggedClasses += counts.logged;
+    payableClasses += payableForGroup;
+    amount += monthlyShare * payableForGroup / TUTOR_SESSION_LIMIT_PER_MONTH;
+  });
+
+  return {
+    amount: Number(amount.toFixed(2)),
+    loggedClasses,
+    payableClasses,
+    groupBreakdown: [...monthlyShareByGroup.keys()],
+  };
 }
 
 export function getTutorScheduledSlots(resources, tutor) {

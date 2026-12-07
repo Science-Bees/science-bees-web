@@ -1,23 +1,26 @@
 import { useEffect, useState } from 'react';
 import {
   createSessionDeliveryLog,
-  getSessionDeliveryLogs,
   getTutorSessionGroups,
 } from '../../services/analytics';
+import { getCommissionNotice } from '../../services/pricing';
 
-function getLocalDateInputValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function getSouthAfricanDateInputValue() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
-export default function TutorSessionDeliveryCard() {
-  const [logs, setLogs] = useState([]);
+export default function TutorSessionDeliveryCard({ logs = [], onSessionLogSaved }) {
   const [groups, setGroups] = useState([]);
   const [groupId, setGroupId] = useState('');
-  const [sessionDate, setSessionDate] = useState(getLocalDateInputValue);
+  const [sessionDate, setSessionDate] = useState(getSouthAfricanDateInputValue);
+  const [sessionEndTime, setSessionEndTime] = useState('');
   const [status, setStatus] = useState('Held');
   const [pulse, setPulse] = useState('Good');
   const [attendees, setAttendees] = useState('0');
@@ -26,17 +29,18 @@ export default function TutorSessionDeliveryCard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [commissionNotice, setCommissionNotice] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      getSessionDeliveryLogs(controller.signal),
       getTutorSessionGroups(controller.signal),
+      getCommissionNotice(controller.signal),
     ])
-      .then(([sessionLogs, tutorGroups]) => {
+      .then(([tutorGroups, notice]) => {
         if (controller.signal.aborted) return;
-        setLogs(sessionLogs);
         setGroups(tutorGroups);
+        setCommissionNotice(notice);
       })
       .catch((loadError) => {
         if (!controller.signal.aborted) setError(loadError.message);
@@ -62,12 +66,13 @@ export default function TutorSessionDeliveryCard() {
       const saved = await createSessionDeliveryLog({
         tutorGroupId: groupId,
         sessionDate,
+        sessionEndUtc: new Date(`${sessionDate}T${sessionEndTime}:00+02:00`).toISOString(),
         attendeesCount: status === 'Held' ? Number(attendees) : 0,
         status,
         tutorPulse: pulse,
         notes: notes.trim(),
       });
-      setLogs((current) => [saved, ...current]);
+      onSessionLogSaved?.(saved);
       setNotes('');
       setMessage('Session delivery and pulse check saved.');
     } catch (saveError) {
@@ -81,6 +86,15 @@ export default function TutorSessionDeliveryCard() {
     <article className="portal-card tutor-form">
       <h3 className="portal-section-title">Log session &amp; pulse check</h3>
       <p className="portal-muted">Record delivered sessions and flag when you need support or are overloaded.</p>
+      {commissionNotice && (
+        <p className="portal-muted">
+          Active company commission: {commissionNotice.companyCommissionPercent}% ·
+          {' '}your share: {commissionNotice.tutorCommissionPercent}%.
+          {commissionNotice.scheduledCompanyCommissionPercent != null && (
+            <> Scheduled commission: {commissionNotice.scheduledCompanyCommissionPercent}% · notice issued {new Date(commissionNotice.commissionUpdatedAtUtc).toLocaleDateString('en-ZA')} · effective {new Date(commissionNotice.commissionNoticeEffectiveDateUtc).toLocaleDateString('en-ZA')}.</>
+          )}
+        </p>
+      )}
       {error && <p className="portal-form-error" role="alert">{error}</p>}
       {message && <p className="portal-form-message" role="status">{message}</p>}
       {loading && <p className="portal-muted">Loading tutor groups and recent logs…</p>}
@@ -99,8 +113,11 @@ export default function TutorSessionDeliveryCard() {
             </select>
           </label>
           <label className="form-field"><span>Session date</span>
-            <input required type="date" max={getLocalDateInputValue()}
+            <input required type="date" max={getSouthAfricanDateInputValue()}
               value={sessionDate} onChange={(event) => setSessionDate(event.target.value)} />
+          </label>
+          <label className="form-field"><span>Session end time (South Africa)</span>
+            <input required type="time" value={sessionEndTime} onChange={(event) => setSessionEndTime(event.target.value)} />
           </label>
           <label className="form-field"><span>Delivery status</span>
             <select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -130,7 +147,20 @@ export default function TutorSessionDeliveryCard() {
         </form>
       )}
       {!loading && logs.length > 0 && (
-        <p className="portal-muted">Your latest delivery log: {logs[0].sessionDate} · {logs[0].status} · pulse {logs[0].tutorPulse}</p>
+        <div className="portal-student-list">
+          <h4 className="portal-section-title">Recent official session logs</h4>
+          {logs.slice(0, 5).map((log) => (
+            <div className="tutor-log-row" key={log.id}>
+              <span className={`badge ${log.isLateSubmission ? 'badge-registered' : 'badge-enrolled'}`}>
+                {log.isLateSubmission ? 'Late submission' : 'Submitted on time'}
+              </span>
+              <strong>{log.sessionDate} · {log.status}</strong>
+              <span className="portal-muted">
+                {log.attendeesCount} present · {log.isVerified ? 'Verified by Operations' : 'Awaiting Operations verification'}
+              </span>
+            </div>
+          ))}
+        </div>
       )}
     </article>
   );

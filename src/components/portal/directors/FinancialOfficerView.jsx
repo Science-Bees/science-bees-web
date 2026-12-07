@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import DirectorChart from '../DirectorChart';
-import { getMonthLabel, getMonthPeriod, getTutorMonthlyShare } from '../tutorData';
+import { getMonthLabel, getMonthPeriod, getVerifiedTutorMonthlyPayout } from '../tutorData';
 import { createUniqueId } from '../../../services/apiClient';
 import {
   getAnnualFinancialSummary,
@@ -9,6 +9,12 @@ import {
   closeFinancialMonth,
   adjustCompanyReserve,
 } from '../../../services/finances';
+import { getSessionDeliveryLogs } from '../../../services/analytics';
+import { confirmTutorPayout } from '../../../services/tutorScheduling';
+import {
+  getTutorBankConfirmation,
+  getTutorBankingDetails,
+} from '../../../data/tutorApplications';
 import {
   createStaffMember,
   deleteStaffMember,
@@ -54,7 +60,7 @@ function money(value) {
 function downloadCsv(filename, rows) {
   const contents = rows
     .map((row) => row.map((value) =>
-      `"${String(value ?? '').replaceAll('"', '""')}"`
+      `"${String(value ?? '').replace(/^[=+\-@\t\r]/, (prefix) => `'${prefix}`).replaceAll('"', '""')}"`
     ).join(','))
     .join('\r\n');
   const url = URL.createObjectURL(new Blob([contents], { type: 'text/csv;charset=utf-8' }));
@@ -79,13 +85,7 @@ function averageTutorUnitPrice(registrations, tutor) {
       const activeAssignments = registration.enrollmentAssignments?.filter((assignment) =>
         assignment.tutorId === tutor.id && assignment.status === 'Active'
       );
-      const assignedCount = activeAssignments?.length || (
-        registration.division === tutor.division
-          ? registration.subjects?.filter((subject) =>
-            subject === tutor.subject || subject.startsWith(`${tutor.subject} `)
-          ).length
-          : 0
-      );
+      const assignedCount = activeAssignments?.length || 0;
       const subjectCount = registration.subjects?.length || 0;
       if (assignedCount > 0 && subjectCount > 0) {
         total += Number(registration.totalAmount || 0) / subjectCount * assignedCount;
@@ -93,6 +93,31 @@ function averageTutorUnitPrice(registrations, tutor) {
       }
     });
   return seats > 0 ? Number((total / seats).toFixed(2)) : 0;
+}
+
+function getTutorPayoutMetrics(registrations, tutor) {
+  const activeStudentIds = new Set();
+  const groupBreakdown = new Set();
+  let grossBilling = 0;
+  registrations
+    .filter((registration) => registration.status === 'Enrolled')
+    .forEach((registration) => {
+      const assignments = registration.enrollmentAssignments?.filter((assignment) =>
+        assignment.tutorId === tutor.id && assignment.status === 'Active'
+      ) || [];
+      if (assignments.length === 0) return;
+      activeStudentIds.add(registration.id);
+      const subjectCount = registration.subjects?.length || 0;
+      if (subjectCount > 0) grossBilling += Number(registration.totalAmount || 0) / subjectCount * assignments.length;
+      assignments.forEach((assignment) => {
+        groupBreakdown.add(`${assignment.subject || tutor.subject} · ${assignment.tutorGroupId}`);
+      });
+    });
+  return {
+    activeStudents: activeStudentIds.size,
+    grossBilling: Number(grossBilling.toFixed(2)),
+    groupBreakdown: [...groupBreakdown],
+  };
 }
 
 export default function FinancialOfficerView({
@@ -122,6 +147,8 @@ export default function FinancialOfficerView({
   const [staffSaving, setStaffSaving] = useState(false);
   const [managementSettings, setManagementSettings] = useState(null);
   const [rateDraft, setRateDraft] = useState({});
+  const [deliveryLogs, setDeliveryLogs] = useState([]);
+  const [deliveryLogError, setDeliveryLogError] = useState('');
   const [rateMessage, setRateMessage] = useState('');
   const [rateError, setRateError] = useState('');
   const [rateSaving, setRateSaving] = useState(false);
@@ -143,6 +170,13 @@ export default function FinancialOfficerView({
   const [payoutMessage, setPayoutMessage] = useState('');
   const [payoutError, setPayoutError] = useState('');
   const [payoutSaving, setPayoutSaving] = useState(false);
+  const [bankingDetailsByApplicationId, setBankingDetailsByApplicationId] = useState({});
+  const [bankingDetailsError, setBankingDetailsError] = useState('');
+  const [bankingExporting, setBankingExporting] = useState(false);
+  const [confirmingPayoutId, setConfirmingPayoutId] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [sendReceiptEmail, setSendReceiptEmail] = useState(false);
+  const [confirmedPayouts, setConfirmedPayouts] = useState({});
 
   const currentMonthLabel = getMonthLabel(period);
   const monthlyTransactions = useMemo(() => opsData.financeTransactions.filter((transaction) =>
@@ -151,6 +185,13 @@ export default function FinancialOfficerView({
   const monthlyPayouts = useMemo(() => opsData.staffPayouts.filter((payout) =>
     periodForPayout(payout) === period
   ), [opsData.staffPayouts, period]);
+  const confirmingPayout = monthlyPayouts.find((payout) => payout.id === confirmingPayoutId);
+  const monthlySessionLogs = useMemo(() => deliveryLogs.filter((log) =>
+    log.sessionDate?.slice(0, 7) === period
+  ), [deliveryLogs, period]);
+  const sessionLogsNeedingReview = useMemo(() => monthlySessionLogs.filter((log) =>
+    !log.isVerified || log.isLateSubmission
+  ), [monthlySessionLogs]);
   const currentSummary = summary?.period === period ? summary : null;
   const companyCommissionPercent = Number(
     currentSummary?.appliedCompanyCommissionPercent ?? managementSettings?.companyCommissionPercent ?? 0
@@ -192,11 +233,53 @@ export default function FinancialOfficerView({
       .then((settings) => {
         if (controller.signal.aborted) return;
         setManagementSettings(settings);
-        setRateDraft(settings);
+        setRateDraft({
+          ...settings,
+          companyCommissionPercent: settings.scheduledCompanyCommissionPercent ?? settings.companyCommissionPercent,
+        });
         setRateError('');
       })
       .catch((error) => {
         if (!controller.signal.aborted) setRateError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const applications = [...new Set(tutors
+      .map((tutor) => tutor.tutorApplicationId)
+      .filter(Boolean))];
+    if (applications.length === 0) {
+      return () => controller.abort();
+    }
+
+    Promise.allSettled(applications.map((applicationId) =>
+      getTutorBankingDetails(applicationId, { signal: controller.signal })
+    )).then((results) => {
+      if (controller.signal.aborted) return;
+      const details = {};
+      let failed = false;
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') details[applications[index]] = result.value;
+        else if (result.reason?.status !== 404) failed = true;
+      });
+      setBankingDetailsByApplicationId(details);
+      setBankingDetailsError(failed
+        ? 'Some tutor EFT details could not be loaded. Verify your Finance role and refresh before exporting.'
+        : '');
+    });
+    return () => controller.abort();
+  }, [tutors]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSessionDeliveryLogs(controller.signal)
+      .then((logs) => {
+        if (!controller.signal.aborted) setDeliveryLogs(logs);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setDeliveryLogError(error.message);
       });
     return () => controller.abort();
   }, []);
@@ -326,9 +409,15 @@ export default function FinancialOfficerView({
     try {
       if (!onSavePricing) throw new Error('Pricing updates are unavailable in this workspace.');
       await onSavePricing(updatedSettings);
-      setManagementSettings(updatedSettings);
-      setRateDraft(updatedSettings);
-      setRateMessage('Pricing and finance settings saved. New registrations use the updated rates.');
+      const savedSettings = await getPricingManagement();
+      setManagementSettings(savedSettings);
+      setRateDraft({
+        ...savedSettings,
+        companyCommissionPercent: savedSettings.scheduledCompanyCommissionPercent ?? savedSettings.companyCommissionPercent,
+      });
+      setRateMessage(savedSettings.scheduledCompanyCommissionPercent == null
+        ? 'Pricing and finance settings saved.'
+        : `Commission change scheduled for ${new Date(savedSettings.commissionNoticeEffectiveDateUtc).toLocaleDateString('en-ZA')}. The active rate remains in effect until then.`);
       setSummary(await getFinancialSummary(period));
     } catch (error) {
       setRateError(error.message);
@@ -392,30 +481,32 @@ export default function FinancialOfficerView({
     if (payoutSaving || !currentSummary || currentSummary.isClosed) return;
     const generatedAt = new Date().toISOString();
     const tutorPayouts = tutors.map((tutor) => {
-      const tutorShare = getTutorMonthlyShare(
+      const tutorPayout = getVerifiedTutorMonthlyPayout(
         registrations,
         tutor,
         companyCommissionPercent,
-        opsData.tutorAssignments
+        deliveryLogs,
+        period
       );
-      const sessionCount = opsData.sessionLogs.filter((log) =>
-        (log.tutorId === tutor.id || log.tutorName === tutor.name) &&
-        log.date?.slice(0, 7) === period
-      ).length;
+      const metrics = getTutorPayoutMetrics(registrations, tutor);
       return {
         id: createUniqueId('PAY'),
         tutorId: tutor.id,
         staffName: tutor.name,
         role: `Tutor (${tutor.division} ${tutor.subject})`,
-        amount: Number(tutorShare.toFixed(2)),
+        amount: tutorPayout.amount,
         status: 'Pending',
         month: currentMonthLabel,
         period,
         commissionPercent: 100 - companyCommissionPercent,
+        tutorCommissionPercent: 100 - companyCommissionPercent,
+        activeStudents: metrics.activeStudents,
+        grossBilling: metrics.grossBilling,
+        groupBreakdown: metrics.groupBreakdown,
         appliedUnitPrice: averageTutorUnitPrice(registrations, tutor),
         appliedCompanyCommissionPercent: companyCommissionPercent,
-        loggedClasses: sessionCount,
-        payableClasses: Math.min(sessionCount, 8),
+        loggedClasses: tutorPayout.loggedClasses,
+        payableClasses: tutorPayout.payableClasses,
         classLimit: 8,
         generatedAt,
       };
@@ -455,6 +546,43 @@ export default function FinancialOfficerView({
       const saved = await onGenerateTutorPayouts(payouts);
       if (saved === false) throw new Error('Payroll records were not saved. Please try again.');
       setPayoutMessage(`Generated ${payouts.length} pending tutor and staff payout(s) for ${currentMonthLabel}.`);
+    } catch (error) {
+      setPayoutError(error.message);
+    } finally {
+      setPayoutSaving(false);
+    }
+  };
+
+  const handleDownloadBankConfirmation = async (applicationId) => {
+    try {
+      const file = await getTutorBankConfirmation(applicationId);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'tutor-bank-confirmation';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setPayoutError(error.message);
+    }
+  };
+
+  const handleConfirmTutorPayment = async (event) => {
+    event.preventDefault();
+    if (!confirmingPayoutId || !paymentReference.trim()) return;
+    setPayoutSaving(true);
+    setPayoutError('');
+    setPayoutMessage('');
+    try {
+      const result = await confirmTutorPayout(confirmingPayoutId, {
+        paymentReference: paymentReference.trim(),
+        sendReceiptEmail,
+      });
+      setConfirmedPayouts((current) => ({ ...current, [result.id]: result }));
+      setPayoutMessage(`Tutor payment confirmed with reference ${result.paymentReference}.`);
+      setConfirmingPayoutId('');
+      setPaymentReference('');
+      setSendReceiptEmail(false);
     } catch (error) {
       setPayoutError(error.message);
     } finally {
@@ -522,20 +650,62 @@ export default function FinancialOfficerView({
     }
   };
 
-  const exportMonthlyPayroll = () => {
-    const rows = [
-      ['Period', 'Staff member', 'Role', 'Amount', 'Status', 'Applied unit price', 'Company commission percent'],
-      ...monthlyPayouts.map((payout) => [
-        period,
-        payout.staffName,
-        payout.role,
-        Number(payout.amount || 0).toFixed(2),
-        payout.status,
-        Number(payout.appliedUnitPrice || 0).toFixed(2),
-        Number(payout.appliedCompanyCommissionPercent || 0),
-      ]),
-    ];
-    downloadCsv(`science-bees-payroll-${period}.csv`, rows);
+  const exportMonthlyPayroll = async () => {
+    setBankingExporting(true);
+    setPayoutError('');
+    try {
+      const missingDetails = tutors
+        .filter((tutor) => tutor.tutorApplicationId &&
+          !bankingDetailsByApplicationId[tutor.tutorApplicationId])
+        .map((tutor) => tutor.tutorApplicationId);
+      const fetchedDetails = { ...bankingDetailsByApplicationId };
+      const results = await Promise.allSettled(missingDetails.map((applicationId) =>
+        getTutorBankingDetails(applicationId)
+      ));
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') fetchedDetails[missingDetails[index]] = result.value;
+      });
+      const failed = results.some((result) =>
+        result.status === 'rejected' && result.reason?.status !== 404
+      );
+      if (failed) {
+        throw new Error('Some EFT details could not be retrieved. No payroll CSV was exported.');
+      }
+
+      const tutorById = new Map(tutors.map((tutor) => [tutor.id, tutor]));
+      const rows = [
+        ['Period', 'Staff member', 'Role', 'Amount', 'Status', 'Applied unit price', 'Company commission percent', 'EFT status', 'Bank', 'Branch code', 'Account type', 'Account holder', 'Account number', 'City', 'Province'],
+        ...monthlyPayouts.map((payout) => {
+          const tutor = tutorById.get(payout.tutorId);
+          const details = tutor?.tutorApplicationId
+            ? fetchedDetails[tutor.tutorApplicationId]
+            : null;
+          return [
+            period,
+            payout.staffName,
+            payout.role,
+            Number(payout.amount || 0).toFixed(2),
+            payout.status,
+            Number(payout.appliedUnitPrice || 0).toFixed(2),
+            Number(payout.appliedCompanyCommissionPercent || 0),
+            details?.onboardingStatus || 'Not available',
+            details?.bankName || '',
+            details?.branchCode || '',
+            details?.accountType || '',
+            details?.accountHolderName || '',
+            details?.accountNumber || '',
+            details?.city || '',
+            details?.province || '',
+          ];
+        }),
+      ];
+      setBankingDetailsByApplicationId(fetchedDetails);
+      downloadCsv(`science-bees-payroll-${period}.csv`, rows);
+    } catch (error) {
+      setPayoutError(error.message);
+    } finally {
+      setBankingExporting(false);
+    }
   };
 
   const exportAnnualStatement = () => {
@@ -726,9 +896,24 @@ export default function FinancialOfficerView({
       {tab === 'payroll' && (
         <div className="portal-student-list">
           <article className="portal-card">
+            <h3 className="portal-section-title">Session-log payout audit · {currentMonthLabel}</h3>
+            {deliveryLogError && <p className="portal-form-error" role="alert">{deliveryLogError}</p>}
+            {sessionLogsNeedingReview.length === 0 ? (
+              <p className="portal-muted">All session logs for this payout period are verified and on time.</p>
+            ) : sessionLogsNeedingReview.map((log) => (
+              <div className="portal-file-row" key={log.id}>
+                <span>{log.sessionDate} · Group {log.tutorGroupId} · Tutor {log.tutorId} · {log.status} · {log.attendeesCount} attendees</span>
+                <span className={`badge ${log.isVerified && !log.isLateSubmission ? 'badge-enrolled' : 'badge-registered'}`}>
+                  {!log.isVerified ? 'Awaiting Operations verification' : 'Verified'}
+                  {log.isLateSubmission ? ' · Late submission' : ''}
+                </span>
+              </div>
+            ))}
+          </article>
+          <article className="portal-card">
             <h3 className="portal-section-title">Monthly staff and tutor payroll · {currentMonthLabel}</h3>
             <p className="portal-muted">
-              Staff allocations are proportional to salary caps, limited by each cap, and funded by the 45% company-commission payroll pool. Tutor share is calculated as {100 - companyCommissionPercent}% after the {companyCommissionPercent}% company commission.
+              Staff allocations are proportional to salary caps, limited by each cap, and funded by the 45% company-commission payroll pool. Tutor share is calculated as {100 - companyCommissionPercent}% after the {companyCommissionPercent}% company commission, prorated over 8 classes per group, and limited to held logs verified by Operations.
             </p>
             {payoutMessage && <p className="portal-form-message" role="status">{payoutMessage}</p>}
             {payoutError && <p className="portal-form-error" role="alert">{payoutError}</p>}
@@ -736,10 +921,13 @@ export default function FinancialOfficerView({
               <button type="button" className="btn btn-purple" onClick={handleGeneratePayroll} disabled={payoutSaving || currentSummary?.isClosed || !currentSummary}>
                 {payoutSaving ? 'Generating…' : 'Generate Monthly Staff & Tutor Payroll'}
               </button>
-              <button type="button" className="btn portal-quiet-button" onClick={exportMonthlyPayroll} disabled={!monthlyPayouts.length}>
-                Export Monthly Payroll CSV
+              <button type="button" className="btn portal-quiet-button" onClick={exportMonthlyPayroll} disabled={!monthlyPayouts.length || bankingExporting}>
+                {bankingExporting ? 'Loading EFT details…' : 'Export Monthly Payroll & EFT CSV'}
               </button>
             </div>
+            {bankingDetailsError && tutors.some((tutor) => tutor.tutorApplicationId) && (
+              <p className="portal-form-error" role="alert">{bankingDetailsError}</p>
+            )}
           </article>
           {monthlyPayrollRows.map((due) => {
             const payout = monthlyPayouts.find((row) => row.staffMemberId === due.staffMemberId);
@@ -762,27 +950,94 @@ export default function FinancialOfficerView({
               </article>
             );
           })}
-          {monthlyPayouts.map((payout) => (
-            <article key={payout.id} className="portal-card portal-student-card">
-              <div>
-                <span className={`badge ${payout.status === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>{payout.status}</span>
-                <h3>{payout.staffName} · {payout.role}</h3>
-                <p className="portal-muted">
-                  {currentMonthLabel} · Payout: {money(payout.amount)}
-                  {payout.appliedCompanyCommissionPercent != null &&
-                    ` · Applied company commission: ${payout.appliedCompanyCommissionPercent}%`}
-                  {payout.loggedClasses != null && ` · Classes credited: ${payout.payableClasses}/${payout.classLimit}`}
-                </p>
+          {monthlyPayouts.map((payout) => {
+            const confirmation = confirmedPayouts[payout.id];
+            const payoutStatus = confirmation?.status || payout.status;
+            const paymentReferenceValue = confirmation?.paymentReference || payout.paymentReference;
+            const paidAt = confirmation?.paidAtUtc || payout.paidAtUtc;
+            const tutor = tutors.find((candidate) => candidate.id === payout.tutorId);
+            const details = tutor?.tutorApplicationId
+              ? bankingDetailsByApplicationId[tutor.tutorApplicationId]
+              : null;
+            const eftStatus = details?.onboardingStatus === 'Verified'
+              ? 'Verified EFT details'
+              : details?.onboardingStatus === 'Submitted'
+                ? 'Submitted · awaiting final approval'
+                : 'EFT details unavailable';
+            const maskedAccount = details?.accountNumber
+              ? `••••${details.accountNumber.slice(-4)}`
+              : '';
+            return (
+              <article key={payout.id} className="portal-card portal-student-card">
+                <div>
+                  <span className={`badge ${payoutStatus === 'Paid' ? 'badge-enrolled' : 'badge-registered'}`}>{payoutStatus}</span>
+                  <h3>{payout.staffName} · {payout.role}</h3>
+                  <p className="portal-muted">
+                    {currentMonthLabel} · Payout: {money(payout.amount)}
+                    {payout.appliedCompanyCommissionPercent != null &&
+                      ` · Applied company commission: ${payout.appliedCompanyCommissionPercent}%`}
+                    {payout.loggedClasses != null && ` · Classes credited: ${payout.payableClasses}/${payout.classLimit}`}
+                  </p>
+                  {payout.tutorId && (
+                    <p className="portal-muted">
+                      {eftStatus}
+                      {details && ` · ${details.bankName} · ${maskedAccount}`}
+                      {details && ` · ${details.city}, ${details.province}`}
+                    </p>
+                  )}
+                  {paymentReferenceValue && <p className="portal-muted">EFT reference: {paymentReferenceValue}</p>}
+                  {paidAt && <p className="portal-muted">Paid {new Date(paidAt).toISOString().replace('T', ' ').slice(0, 19)} UTC</p>}
+                  {details?.bankConfirmationFilePath && tutor?.tutorApplicationId && (
+                    <button
+                      type="button"
+                      className="btn portal-quiet-button"
+                      onClick={() => handleDownloadBankConfirmation(tutor.tutorApplicationId)}
+                    >
+                      Download bank confirmation
+                    </button>
+                  )}
+                </div>
+                {payoutStatus === 'Pending' && payout.tutorId ? (
+                  <button
+                    type="button"
+                    className="btn btn-purple"
+                    onClick={() => {
+                      setConfirmingPayoutId(payout.id);
+                      setPaymentReference('');
+                      setSendReceiptEmail(false);
+                      setPayoutError('');
+                    }}
+                  >
+                    Confirm EFT payment
+                  </button>
+                ) : payoutStatus === 'Pending' && !currentSummary?.isClosed ? (
+                  <button type="button" className="btn btn-purple" onClick={() => onMarkPayoutPaid(payout.id)}>
+                    Process &amp; mark paid
+                  </button>
+                ) : payoutStatus === 'Paid' ? (
+                  <span className="portal-paid-status"><CheckCircle2 size={16} /> Paid</span>
+                ) : null}
+              </article>
+            );
+          })}
+          {confirmingPayout && (
+            <form className="portal-card tutor-form" onSubmit={handleConfirmTutorPayment}>
+              <h3 className="portal-section-title">Confirm tutor EFT payment</h3>
+              <p className="portal-muted">{confirmingPayout.staffName} · {currentMonthLabel} · {money(confirmingPayout.amount)}</p>
+              <label className="form-field">
+                <span>Payment reference</span>
+                <input required maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} />
+              </label>
+              <label className="course-group-active">
+                <input type="checkbox" checked={sendReceiptEmail} onChange={(event) => setSendReceiptEmail(event.target.checked)} />
+                Send payment confirmation email to tutor
+              </label>
+              <div className="tutor-action-group">
+                <button type="submit" className="btn btn-purple" disabled={payoutSaving}>{payoutSaving ? 'Confirming…' : 'Confirm payment'}</button>
+                <button type="button" className="btn portal-quiet-button" disabled={payoutSaving} onClick={() => setConfirmingPayoutId('')}>Cancel</button>
               </div>
-              {payout.status === 'Pending' && !currentSummary?.isClosed ? (
-                <button type="button" className="btn btn-purple" onClick={() => onMarkPayoutPaid(payout.id)}>
-                  Process &amp; mark paid
-                </button>
-              ) : payout.status === 'Paid' ? (
-                <span className="portal-paid-status"><CheckCircle2 size={16} /> Paid</span>
-              ) : null}
-            </article>
-          ))}
+            </form>
+          )}
         </div>
       )}
 
@@ -847,6 +1102,11 @@ export default function FinancialOfficerView({
           <form className="portal-card tutor-form" onSubmit={handleSaveRates}>
             <h3 className="portal-section-title">Rate controls</h3>
             <p className="portal-muted">Public pages show only student prices. Commission, payroll, reserve, and valuation remain in the authenticated finance workspace.</p>
+            <p className="portal-muted">
+              Active commission: {managementSettings?.companyCommissionPercent ?? '—'}%.
+              {managementSettings?.commissionUpdatedAtUtc && ` Notice recorded ${new Date(managementSettings.commissionUpdatedAtUtc).toLocaleDateString('en-ZA')}.`}
+              {managementSettings?.scheduledCompanyCommissionPercent != null && ` Scheduled rate: ${managementSettings.scheduledCompanyCommissionPercent}% from ${new Date(managementSettings.commissionNoticeEffectiveDateUtc).toLocaleDateString('en-ZA')}.`}
+            </p>
             <div className="portal-pricing-grid">
               {[
                 ['companyCommissionPercent', 'Company commission (%)', 5, 30, 0.1],

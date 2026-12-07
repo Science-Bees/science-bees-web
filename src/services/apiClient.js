@@ -1,7 +1,7 @@
 const DEFAULT_API_BASE_URL = 'http://localhost:5000';
 const REQUEST_TIMEOUT_MS = 8_000;
 const LOCAL_STORAGE_PREFIX = 'sciencebees.demo.v1.';
-const TEAM_AUTH_TOKEN_KEY = 'science_bees_auth_token';
+const LEGACY_AUTH_TOKEN_KEY = 'science_bees_auth_token';
 
 export class ApiUnavailableError extends Error {
   constructor(message, options) {
@@ -28,11 +28,10 @@ export async function requestApi(path, options = {}) {
   externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
 
   try {
-    const headers = new Headers(options.headers);
-    const token = window.sessionStorage.getItem(TEAM_AUTH_TOKEN_KEY);
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(LEGACY_AUTH_TOKEN_KEY);
     }
+    const headers = new Headers(options.headers);
 
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
       ...fetchOptions,

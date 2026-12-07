@@ -72,6 +72,37 @@ export function getRegistrationRenewalSource(id, signal) {
   );
 }
 
+export function getRegistrationRenewalToken(token, signal) {
+  return requestApi(`/api/registrations/renew/verify?token=${encodeURIComponent(token)}`, { signal });
+}
+
+export async function renewRegistration(payload) {
+  const result = await requestApi('/api/registrations/renew', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const invoicePdf = typeof result.invoicePdf === 'string' && result.invoicePdf.length > 0
+    ? new Blob([
+        Uint8Array.from(
+          window.atob(result.invoicePdf),
+          (character) => character.charCodeAt(0),
+        ),
+      ], { type: 'application/pdf' })
+    : null;
+  return {
+    ...result.registration,
+    emailSent: result.emailSent,
+    emailPending: result.emailPending,
+    emailError: result.emailError,
+    invoicePdf,
+  };
+}
+
+export function getMarketingRegistrationSummary(signal) {
+  return requestApi('/api/registrations/marketing-summary', { signal });
+}
+
 export async function createRegistration(payload) {
   let result;
   try {
@@ -215,7 +246,7 @@ export function updateCourseOffering(id, payload) {
 }
 
 export function toggleCourseOfferingStatus(id, isActive) {
-  return requestApi(`/api/course-offerings/${encodeURIComponent(id)}/status`, {
+  return requestApi(`/api/course-offerings/${encodeURIComponent(id)}/archive`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ isActive }),
@@ -236,15 +267,25 @@ export function rollOverSemester(academicYear, sendRenewalEmails) {
   });
 }
 
+export function getSemesterRolloverPreview(academicYear, fromTerm = 'S1', signal) {
+  const query = new URLSearchParams({ academicYear: String(academicYear), fromTerm });
+  return requestApi(`/api/registrations/rollover-preview?${query}`, { signal });
+}
+
 export async function getTutorGroups(signal) {
-  return requestApi('/api/course-offerings/manage', { signal });
+  return requestApi('/api/course-offerings/tutor-groups/manage', { signal });
 }
 
 export async function saveTutorGroups(groups) {
-  return requestApi('/api/course-offerings/manage', {
+  return requestApi('/api/course-offerings/tutor-groups/manage', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ groups }),
   });
+}
+
+export async function getManagedCourseOfferings(signal) {
+  const managed = await requestApi('/api/course-offerings/manage', { signal });
+  return managed.map(({ offering, ...counts }) => ({ ...offering, ...counts }));
 }
 
