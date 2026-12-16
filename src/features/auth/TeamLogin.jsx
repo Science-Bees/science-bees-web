@@ -1,17 +1,20 @@
 import { useCallback, useState } from 'react';
 import { Lock, AlertCircle } from 'lucide-react';
-import { forgotPasswordTeam, loginTeam } from '../../entities/tutor/api/teamAuth.js';
-import Logo from '../../shared/ui/Logo.jsx';
-import HoneypotField from '../../shared/ui/HoneypotField.jsx';
-import TurnstileWidget from '../../shared/ui/TurnstileWidget.jsx';
+import {
+  forgotPasswordTeam,
+  formatTeamAccountName,
+  loginTeam,
+} from '@entities/team-account';
+import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
+import styles from './TeamLogin.module.css';
 
 export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resetMode, setResetMode] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
+  const [resetUsername, setResetUsername] = useState('');
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [resetConfirmation, setResetConfirmation] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -22,19 +25,47 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
     e.preventDefault();
     if (submitting) return;
     setError('');
+    if (import.meta.env.PROD && !import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()) {
+      setError('Sign-in verification is not configured. Please contact the administrator.');
+      return;
+    }
+    if (import.meta.env.PROD && !turnstileToken) {
+      setError('Complete the sign-in verification before continuing.');
+      return;
+    }
     setSubmitting(true);
     try {
       const honeypotValue =
-        e.currentTarget.elements.namedItem('companyWebsite')?.value || '';
-      const login = await loginTeam(email.trim(), password, {
+        e.currentTarget.elements.namedItem('sb_contact_check')?.value || '';
+      const login = await loginTeam(identifier.trim(), password, {
         honeypotValue,
         turnstileToken,
       });
-      if (!login?.user) {
+      const signedInUser = login?.user
+        ? {
+            ...login.user,
+            name: formatTeamAccountName(login.user),
+          }
+        : login
+          ? {
+              id: login.accountId,
+              name: formatTeamAccountName(login),
+              firstName: login.firstName,
+              surname: login.surname,
+              honorificTitle: login.honorificTitle,
+              username: login.username,
+              email: login.email,
+              role: login.role,
+              portalScope: login.portalScope,
+              mustChangePassword: login.mustChangePassword,
+              department: login.department,
+            }
+          : null;
+      if (!signedInUser) {
         throw new Error('The API returned an invalid sign-in response.');
       }
       setPassword('');
-      onLoginSuccess(login.user);
+      onLoginSuccess(signedInUser);
     } catch (loginError) {
       setError(loginError.message);
       setTurnstileToken('');
@@ -51,8 +82,8 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
     setResetConfirmation('');
     setResetSubmitting(true);
     try {
-      const response = await forgotPasswordTeam(resetEmail.trim());
-      setEmail(resetEmail.trim());
+      const response = await forgotPasswordTeam(resetUsername.trim());
+      setIdentifier(resetUsername.trim());
       setPassword('');
       setResetMode(false);
       setResetConfirmation(response.message);
@@ -66,7 +97,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
   const showForgotPassword = () => {
     setError('');
     setResetConfirmation('');
-    setResetEmail(email);
+    setResetUsername(identifier);
     setResetMode(true);
   };
 
@@ -76,77 +107,75 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
   };
 
   return (
-    <div className="portal-login-shell">
-      <div className="portal-login-card">
-        <div className="portal-login-brand">
+    <div className={styles.shell}>
+      <div className={styles.card}>
+        <div className={styles.brand}>
           <Logo variant="team" size={56} />
           <h2>Team Verification</h2>
           <p>
-            Sign in to access your Director or Tutor workspace
+            Sign in to access your team workspace
           </p>
           <p className="portal-demo-notice">Sign in with your Science Bees team password. Use the reset option if you need a new one.</p>
         </div>
 
         {resetConfirmation && (
-          <div className="portal-form-message" role="status" aria-live="polite">
+          <div className={styles.confirmation} role="status" aria-live="polite">
             {resetConfirmation}
           </div>
         )}
         {(error || sessionError) && (
-          <div className="portal-error" role="alert">
+          <div className={styles.error} role="alert">
             <AlertCircle size={16} />
             <span>{error || sessionError}</span>
           </div>
         )}
 
         {resetMode ? (
-          <form onSubmit={handleForgotPassword} className="portal-login-form">
-            <p className="portal-muted">
-              Enter your team email. If an account exists, we will send a newly generated password.
+          <form onSubmit={handleForgotPassword} className={styles.form}>
+            <p>
+              Enter the username for the account you want to recover. The temporary password will be sent to that account's contact email.
             </p>
-            <label className="form-field" htmlFor="reset-team-email">
-              <span>Team email</span>
+            <label className={styles.field} htmlFor="reset-team-username">
+              <span>Username</span>
               <input
-                id="reset-team-email"
-                className="form-control"
-                type="email"
+                id="reset-team-username"
+                type="text"
                 required
-                maxLength={254}
-                value={resetEmail}
-                onChange={(event) => setResetEmail(event.target.value)}
-                autoComplete="email"
+                maxLength={128}
+                value={resetUsername}
+                onChange={(event) => setResetUsername(event.target.value)}
+                autoComplete="username"
               />
             </label>
-            <button type="submit" className="btn btn-purple" disabled={resetSubmitting}>
+            <button type="submit" className={styles.primary} disabled={resetSubmitting}>
               {resetSubmitting ? 'Generating & Sending...' : 'Email Me a New Password'}
             </button>
-            <button type="button" onClick={showSignIn} className="btn portal-quiet-button">
+            <button type="button" onClick={showSignIn} className={styles.secondary}>
               Back to Sign In
             </button>
           </form>
         ) : (
-          <form onSubmit={handleSubmit} className="portal-login-form">
+          <form onSubmit={handleSubmit} className={styles.form}>
             <HoneypotField />
-            <label className="form-field" htmlFor="team-email">
-              <span>Team email</span>
+            <label className={styles.field} htmlFor="team-identifier">
+              <span>Staff username or tutor email</span>
               <input
-                id="team-email"
-                className="form-control"
-                type="email"
+                id="team-identifier"
+                type="text"
                 required
                 maxLength={254}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. director@sciencebees.co.za"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="Enter your staff username or tutor email"
                 autoComplete="username"
               />
             </label>
 
-            <label className="form-field" htmlFor="team-password">
+            <label className={styles.field} htmlFor="team-password">
               <span>Password</span>
               <input
                 id="team-password"
-                className="form-control"
+                className=""
                 type="password"
                 required
                 maxLength={256}
@@ -158,13 +187,13 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
             </label>
 
             <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
-            <button type="submit" className="btn btn-purple" disabled={submitting}>
+            <button type="submit" className={styles.primary} disabled={submitting}>
               <Lock size={16} /> {submitting ? 'Verifying...' : 'Sign in'}
             </button>
-            <button type="button" onClick={showForgotPassword} className="btn portal-quiet-button">
+            <button type="button" onClick={showForgotPassword} className={styles.secondary}>
               Forgot password?
             </button>
-            <button type="button" onClick={onBack} className="btn portal-quiet-button">
+            <button type="button" onClick={onBack} className={styles.secondary}>
               Back to Public Website
             </button>
           </form>

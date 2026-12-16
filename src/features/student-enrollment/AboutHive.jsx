@@ -4,7 +4,7 @@ import {
   HandHeart,
   ShieldCheck,
 } from 'lucide-react';
-import Logo from '../../shared/ui/Logo.jsx';
+import { Logo } from '@shared/ui';
 
 const reasons = [
   {

@@ -6,6 +6,11 @@ const sourcePath = (layer) => fileURLToPath(new URL(`./src/${layer}`, import.met
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      '/api': 'http://localhost:5000',
+    },
+  },
   resolve: {
     alias: {
       '@app': sourcePath('app'),

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowUpRight, LockKeyhole, MessageCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import './Marketing.css';
+import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { useRegistrations } from '@entities/registration';
 import { getCompanyProfile } from '@entities/company-profile';
 import { usePricing } from '@entities/pricing';
-import { PublicHomePage } from '@pages/public';
+import { PublicHomePage, TutorApplicationPage, TutorOnboardingPage } from '@pages/public';
 import { Navbar } from '@widgets/public-navigation';
 import { Logo } from '@shared/ui';
 import {
@@ -14,17 +15,34 @@ import {
   Programs,
   RegisterForm,
 } from '@features/student-enrollment';
-const TeamPortalPage = lazy(() => import('@pages/director/TeamPortalPage.jsx'));
-const TutorApplicationRoute = lazy(() => import('@pages/tutor/TutorApplicationRoute.jsx'));
-const TutorAssessmentRoute = lazy(() => import('@pages/tutor/TutorAssessmentRoute.jsx'));
-const TutorOnboardingRoute = lazy(() => import('@pages/tutor/TutorOnboardingRoute.jsx'));
-
+import { TeamLogin, TeamPasswordChange } from '@features/auth';
+import { SupaAdminDashboard, TeamMembers, SystemAuditLogs } from '@features/supa-admin';
+import { OfferedModules } from '@features/course-offerings';
+import { CompanyInformation } from '@features/company-info';
+import { TutorApplications, TutorAssessmentPage } from '@features/tutor-applications';
+import { getTeamNavigation, TeamSidebar } from '@widgets/team-shell';
+import { TeamPortalWorkspace } from '@features/team-portal';
+import { FinanceWorkspace } from '@features/finance';
+import { ProfileSettings } from '@features/profile-settings';
+import { BankDetailChangeRequests } from '@features/bank-detail-changes';
+import {
+  getTeamSession,
+  logoutTeam,
+  getNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from '@entities/team-account';
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
 }
 
 export default function App() {
   const [pathname, setPathname] = useState(getPathname);
+  const [currentTeamUser, setCurrentTeamUser] = useState(null);
+  const [teamAuthLoading, setTeamAuthLoading] = useState(true);
+  const [teamAuthError, setTeamAuthError] = useState('');
+  const [activeTeamView, setActiveTeamView] = useState('dashboard');
+  const [notifications, setNotifications] = useState([]);
   const [companyProfile, setCompanyProfile] = useState(null);
   const [companyProfileError, setCompanyProfileError] = useState('');
   const {
@@ -54,12 +72,72 @@ export default function App() {
       : 'HS'
   );
   const [selectedSubjects, setSelectedSubjects] = useState([]);
+  const isSupaAdmin = currentTeamUser?.role === 'supa_director';
+  const isOperationsManager = currentTeamUser?.role === 'operations_manager';
+  const isFinancialOfficer = currentTeamUser?.role === 'financial_officer';
+  const isFinanceAssistant = currentTeamUser?.role === 'supporting_role' &&
+    currentTeamUser?.department?.trim().toLowerCase() === 'finance';
+
+  const getDefaultTeamView = (user) => {
+    if (user?.portalScope === 'operations') return 'audit-logs';
+    if (user?.role === 'supporting_role' &&
+        user?.department?.trim().toLowerCase() === 'finance') {
+      return 'team';
+    }
+    return 'dashboard';
+  };
 
   useEffect(() => {
     const handlePopState = () => setPathname(getPathname());
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (pathname !== '/team') return undefined;
+    let active = true;
+    setTeamAuthLoading(true);
+    getTeamSession()
+      .then((session) => {
+        if (!active) return;
+        setCurrentTeamUser(session);
+        setActiveTeamView(getDefaultTeamView(session));
+        setTeamAuthError('');
+      })
+      .catch((error) => {
+        if (!active) return;
+        setCurrentTeamUser(null);
+        setTeamAuthError(error.status === 401 ? '' : error.message);
+      })
+      .finally(() => {
+        if (active) setTeamAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== '/team' || !currentTeamUser) return undefined;
+    const controller = new AbortController();
+    let active = true;
+
+    const loadNotifications = () => {
+      getNotifications(controller.signal)
+        .then((items) => {
+          if (active) setNotifications(items);
+        })
+        .catch(() => undefined);
+    };
+
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 15000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [pathname, currentTeamUser]);
 
   useEffect(() => {
     if (pathname !== '/register') return undefined;
@@ -90,55 +168,191 @@ export default function App() {
     setSelectedSubjects([subject]);
   };
 
+  if (pathname.toLowerCase() === '/apply-tutor') {
+    return <TutorApplicationPage onBack={() => navigateTo('/')} />;
+  }
+
+  if (pathname.toLowerCase() === '/tutor-onboarding') {
+    return (
+      <TutorOnboardingPage
+        token={new URLSearchParams(window.location.search).get('token') || ''}
+        onBack={() => navigateTo('/')}
+      />
+    );
+  }
+
+  if (pathname.toLowerCase() === '/tutor-assessment') {
+    return (
+      <TutorAssessmentPage
+        token={new URLSearchParams(window.location.search).get('token') || ''}
+      />
+    );
+  }
+
   if (pathname === '/team') {
-    return (
-      <Suspense fallback={<div className="portal-login-shell"><div className="portal-login-card" role="status">Loading team workspace…</div></div>}>
-        <TeamPortalPage
-          registrations={registrations}
-          onLoadRegistrations={loadRegistrations}
-          onLoadMoreRegistrations={loadMoreRegistrations}
-          hasMoreRegistrations={hasMoreRegistrations}
-          loadingMoreRegistrations={loadingMoreRegistrations}
-          registrationError={registrationError}
-          onShiftToEnrolled={shiftToEnrolled}
-          onRetryEnrollment={retryEnrollment}
-          onReplaceSubject={replaceSubject}
-          onToggleTutorConfirm={toggleTutorConfirm}
-          pricing={pricing}
-          companyProfile={companyProfile}
-          onUpdatePricing={updatePricing}
-          onSavePricing={savePricingNow}
-          onToggleDiscount={toggleDiscount}
-          onClose={() => navigateTo('/')}
-        />
-      </Suspense>
-    );
-  }
+    if (teamAuthLoading) {
+      return (
+        <main className="team-loading" role="status">
+          Checking team session…
+        </main>
+      );
+    }
 
-  if (pathname === '/apply-tutor') {
-    return (
-      <Suspense fallback={<div className="application-page" role="status">Loading application form…</div>}>
-        <TutorApplicationRoute onBack={() => navigateTo('/')} />
-      </Suspense>
-    );
-  }
-
-  if (pathname === '/tutor-assessment') {
-    return (
-      <Suspense fallback={<div className="candidate-assessment-shell" role="status">Loading assessment…</div>}>
-        <TutorAssessmentRoute token={new URLSearchParams(window.location.search).get('token') || ''} />
-      </Suspense>
-    );
-  }
-
-  if (pathname === '/tutor-onboarding') {
-    return (
-      <Suspense fallback={<div className="application-page" role="status">Loading secure onboarding form…</div>}>
-        <TutorOnboardingRoute
-          token={new URLSearchParams(window.location.search).get('token') || ''}
+    if (!currentTeamUser) {
+      return (
+        <TeamLogin
+          onLoginSuccess={(user) => {
+            setCurrentTeamUser(user);
+            setActiveTeamView(getDefaultTeamView(user));
+          }}
           onBack={() => navigateTo('/')}
+          sessionError={teamAuthError}
         />
-      </Suspense>
+      );
+    }
+
+    const handleTeamLogout = async () => {
+      try {
+        await logoutTeam();
+      } finally {
+        setCurrentTeamUser(null);
+        setActiveTeamView('dashboard');
+        setTeamAuthError('');
+      }
+    };
+
+    let teamContent;
+    if (currentTeamUser.mustChangePassword) {
+      teamContent = (
+        <TeamPasswordChange
+          onPasswordChanged={() => {
+            setCurrentTeamUser((user) => ({ ...user, mustChangePassword: false }));
+          }}
+        />
+      );
+    } else if (
+      activeTeamView === 'team' &&
+      (isSupaAdmin || isOperationsManager || isFinancialOfficer || isFinanceAssistant)
+    ) {
+      teamContent = <TeamMembers currentUser={currentTeamUser} />;
+    } else if (
+      activeTeamView === 'audit-logs' &&
+      (isSupaAdmin || isOperationsManager)
+    ) {
+      teamContent = <SystemAuditLogs />;
+    } else if (activeTeamView === 'company-info' && isSupaAdmin) {
+      teamContent = (
+        <CompanyInformation onProfileUpdated={setCompanyProfile} />
+      );
+    } else if (activeTeamView === 'profile-settings') {
+      teamContent = (
+        <ProfileSettings
+          onProfileUpdated={(profile) => {
+            setCurrentTeamUser((user) => ({
+              ...user,
+              firstName: profile.firstName,
+              surname: profile.surname,
+            }));
+          }}
+        />
+      );
+    } else if (activeTeamView === 'bank-change-requests' && isFinancialOfficer) {
+      teamContent = <BankDetailChangeRequests />;
+    } else if (
+      ['tutor-applications', 'tutor-interview-rooms'].includes(activeTeamView) &&
+      ['academic_head', 'supa_director'].includes(currentTeamUser.role)
+    ) {
+      teamContent = (
+        <TutorApplications
+          currentTeamUser={currentTeamUser}
+          activeView={activeTeamView}
+        />
+      );
+    } else if (
+      activeTeamView === 'course-offerings' &&
+      ['supa_director', 'academic_head', 'operations_manager'].includes(currentTeamUser.role)
+    ) {
+      teamContent = <OfferedModules currentUser={currentTeamUser} />;
+    } else if (isSupaAdmin && activeTeamView === 'dashboard') {
+      teamContent = <SupaAdminDashboard currentUser={currentTeamUser} />;
+    } else if (
+      currentTeamUser.portalScope === 'finance' &&
+      ['dashboard', 'finances', 'payouts', 'budgets', 'snapshots'].includes(activeTeamView)
+    ) {
+      const activeItem = getTeamNavigation(
+        currentTeamUser.portalScope,
+        currentTeamUser.role,
+        currentTeamUser.department,
+      )
+        .flatMap((group) => group.items)
+        .find((item) => item.id === activeTeamView);
+      teamContent = (
+        <FinanceWorkspace
+          currentUser={currentTeamUser}
+          activeView={activeTeamView}
+          pageTitle={activeItem?.label || 'Finance Dashboard'}
+        />
+      );
+    } else {
+      const activeItem = getTeamNavigation(
+        currentTeamUser.portalScope,
+        currentTeamUser.role,
+        currentTeamUser.department,
+      )
+        .flatMap((group) => group.items)
+        .find((item) => item.id === activeTeamView);
+      teamContent = (
+        <TeamPortalWorkspace
+          currentUser={currentTeamUser}
+          pageTitle={activeItem?.label || 'Dashboard'}
+        />
+      );
+    }
+
+    return (
+      <TeamSidebar
+        currentUser={currentTeamUser}
+        activeView={activeTeamView}
+        onSelectView={(view) => {
+          if (view === 'team' && !isSupaAdmin && !isOperationsManager && !isFinancialOfficer) return;
+          if (view === 'audit-logs' && !isSupaAdmin && !isOperationsManager) return;
+          if (view === 'company-info' && !isSupaAdmin) return;
+          if (view === 'bank-change-requests' && !isFinancialOfficer) return;
+          if (
+            ['tutor-applications', 'tutor-interview-rooms'].includes(view) &&
+            !['academic_head', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
+          if (
+            view === 'course-offerings' &&
+            !['supa_director', 'academic_head', 'operations_manager'].includes(currentTeamUser.role)
+          ) return;
+          setActiveTeamView(view);
+        }}
+        onLogout={handleTeamLogout}
+        notifications={notifications}
+        onMarkNotificationRead={async (id) => {
+          await markNotificationRead(id);
+          setNotifications((items) =>
+            items.map((item) =>
+              item.id === id
+                ? { ...item, readAtUtc: new Date().toISOString() }
+                : item
+            )
+          );
+        }}
+        onMarkAllNotificationsRead={async () => {
+          await markAllNotificationsRead();
+          const readAt = new Date().toISOString();
+          setNotifications((items) =>
+            items.map((item) => ({
+              ...item,
+              readAtUtc: item.readAtUtc || readAt,
+            }))
+          );
+        }}
+      >
+        {teamContent}
+      </TeamSidebar>
     );
   }
 
@@ -166,7 +380,7 @@ export default function App() {
           Company contact details could not be loaded: {companyProfileError}
         </p>
       )}
-      <Navbar companyProfile={companyProfile} onOpenPortal={() => navigateTo('/team')} />
+      <Navbar companyProfile={companyProfile} />
       <main>
         <Hero pricing={pricing} />
         <section className="credibility-strip" aria-label="Science Bees at a glance">
@@ -218,7 +432,7 @@ export default function App() {
                 <Logo
                   variant="official"
                   size={34}
-                  src={companyProfile?.logoDataUrl}
+                  src={companyProfile?.logoUrl || companyProfile?.logoDataUrl}
                   alt={companyProfile?.companyName ? `${companyProfile.companyName} logo` : undefined}
                 />
               </span>
@@ -265,9 +479,6 @@ export default function App() {
               <a href="#faq">FAQs</a>
               <a href="#register">Build your plan</a>
             </nav>
-            <button type="button" onClick={() => navigateTo('/team')} className="footer-portal-link">
-              <LockKeyhole size={15} /> Team portal
-            </button>
           </div>
         </div>
         <div className="container site-footer-bottom">

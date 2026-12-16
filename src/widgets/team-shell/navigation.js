@@ -1,0 +1,141 @@
+import {
+  BookOpen,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  CreditCard,
+  FileSearch,
+  HeartPulse,
+  LayoutDashboard,
+  Megaphone,
+  PiggyBank,
+  Settings2,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+
+function withProfileSettings(groups) {
+  return [
+    ...groups,
+    {
+      id: 'account',
+      label: 'Account',
+      items: [
+        { id: 'profile-settings', label: 'Profile settings', icon: Settings2 },
+      ],
+    },
+  ];
+}
+
+const TUTOR_APPLICATION_NAV = {
+  id: 'tutor-application-group',
+  label: 'Tutor Application',
+  icon: Users,
+  children: [
+    { id: 'tutor-applications', label: 'Applications', icon: ClipboardList },
+    { id: 'tutor-interview-rooms', label: 'Interview rooms', icon: CalendarDays },
+  ],
+};
+
+const SUPA_ADMIN_NAV = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    ],
+  },
+  {
+    id: 'team',
+    label: 'Team',
+    items: [
+      { id: 'team', label: 'Team Members', icon: Users },
+      TUTOR_APPLICATION_NAV,
+      { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
+    ],
+  },
+  {
+    id: 'organization',
+    label: 'Organization',
+    items: [
+      { id: 'company-info', label: 'Company Info', icon: Building2 },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'System',
+    items: [
+      { id: 'audit-logs', label: 'System Audit Logs', icon: FileSearch },
+    ],
+  },
+];
+
+const OPERATIONS_NAV = [
+  {
+    id: 'overview',
+    label: 'Operations',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'team', label: 'Team Members', icon: Users },
+      { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'System',
+    items: [
+      { id: 'audit-logs', label: 'System Audit Logs', icon: FileSearch },
+    ],
+  },
+];
+
+const ROLE_NAV = {
+  tutor: [
+    { id: 'dashboard', label: 'Tutor Dashboard', icon: LayoutDashboard },
+    { id: 'tutor-sessions', label: 'My Sessions', icon: BookOpen },
+    { id: 'tutor-availability', label: 'Availability', icon: CalendarDays },
+  ],
+  academics: [
+    { id: 'dashboard', label: 'Academic Dashboard', icon: LayoutDashboard },
+    { id: 'registrations', label: 'Registrations', icon: ClipboardList },
+    TUTOR_APPLICATION_NAV,
+    { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
+  ],
+  finance: [
+    { id: 'dashboard', label: 'Finance Dashboard', icon: LayoutDashboard },
+    { id: 'team', label: 'Team Members', icon: Users },
+    { id: 'finances', label: 'Finances', icon: CreditCard },
+    { id: 'bank-change-requests', label: 'Bank change requests', icon: ShieldCheck },
+    { id: 'payouts', label: 'Payouts', icon: Users },
+    { id: 'budgets', label: 'Department Budgets', icon: PiggyBank },
+    { id: 'snapshots', label: 'Monthly Snapshots', icon: FileSearch },
+  ],
+  marketing: [
+    { id: 'dashboard', label: 'Marketing Dashboard', icon: LayoutDashboard },
+    { id: 'marketing', label: 'Marketing', icon: Megaphone },
+  ],
+  wellness: [
+    { id: 'dashboard', label: 'Wellness Dashboard', icon: LayoutDashboard },
+    { id: 'welfare', label: 'Welfare', icon: HeartPulse },
+  ],
+};
+
+export function getTeamNavigation(portalScope, role, department) {
+  if (portalScope === 'supa_admin') return withProfileSettings(SUPA_ADMIN_NAV);
+  if (portalScope === 'operations') return withProfileSettings(OPERATIONS_NAV);
+  if (role === 'supporting_role') {
+    const items = [{ id: 'dashboard', label: 'Department Dashboard', icon: LayoutDashboard }];
+    if (department?.trim().toLowerCase() === 'finance') {
+      items.push({ id: 'team', label: 'Team Members', icon: Users });
+    }
+    return withProfileSettings([{
+      id: 'department',
+      label: 'Department',
+      items,
+    }]);
+  }
+  const items = ROLE_NAV[portalScope] || [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  ];
+  return withProfileSettings([{ id: 'workspace', label: 'Workspace', items }]);
+}

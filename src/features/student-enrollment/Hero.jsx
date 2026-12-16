@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
-import Logo from '../../shared/ui/Logo.jsx';
+import { Logo } from '@shared/ui';
 
 export default function Hero({ pricing }) {
   const startingPrice = Math.min(Number(pricing.hs1Subject), Number(pricing.uniPerModule));

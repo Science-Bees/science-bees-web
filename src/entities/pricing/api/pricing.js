@@ -1,10 +1,10 @@
-import { DEFAULT_PRICING } from '../../../shared/config/subjects.js';
+import { DEFAULT_PRICING } from '@shared/config';
 import {
   readLocalJson,
   requestApi,
   requestWithOfflineFallback,
   writeLocalJson,
-} from '../../../shared/api/apiClient.js';
+} from '@shared/api';
 
 const STORAGE_KEY = 'pricing';
 

@@ -16,10 +16,9 @@ import {
   DEFAULT_PRICING,
   SUBJECT_COLORS,
   SUBJECTS,
-} from '../../shared/config/subjects.js';
+} from '@shared/config';
 import BeeMeadow from './BeeMeadow.jsx';
-import { getAcademicTermLabel } from '../../entities/course-offering/lib/academicTerms.js';
-import { getAvailableCourseOptions } from '../../entities/course-offering/api/courseOfferings.js';
+import { getAcademicTermLabel, getAvailableCourseOptions } from '@entities/course-offering';
 
 const SUBJECT_ART = {
   HS: {

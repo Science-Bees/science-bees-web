@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { LockKeyhole, Menu, X } from 'lucide-react';
-import Logo from '../../shared/ui/Logo.jsx';
+import { Menu, X } from 'lucide-react';
+import { Logo } from '@shared/ui';
 
-export default function Navbar({ onOpenPortal, companyProfile }) {
+export default function Navbar({ companyProfile }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -13,7 +13,7 @@ export default function Navbar({ onOpenPortal, companyProfile }) {
           <Logo
             variant="official"
             size={44}
-            src={companyProfile?.logoDataUrl}
+            src={companyProfile?.logoUrl || companyProfile?.logoDataUrl}
             alt={companyProfile?.companyName ? `${companyProfile.companyName} logo` : undefined}
           />
           <span>{companyProfile?.companyName || 'Science Bees'}</span>
@@ -24,11 +24,11 @@ export default function Navbar({ onOpenPortal, companyProfile }) {
           <a href="#how-it-works">How it works</a>
           <a href="#why-science-bees">Why Science Bees</a>
           <a href="#faq">FAQs</a>
-          <a href="#register" className="btn btn-gold">Build your plan</a>
-          <button type="button" onClick={onOpenPortal} className="nav-team-button">
-            <LockKeyhole size={15} /> Team portal
-          </button>
         </nav>
+
+        <div className="nav-actions-desktop">
+          <a href="#register" className="btn btn-gold">Build your plan</a>
+        </div>
 
         <button
           type="button"
@@ -49,9 +49,6 @@ export default function Navbar({ onOpenPortal, companyProfile }) {
           <a href="#why-science-bees" onClick={closeMenu}>Why Science Bees</a>
           <a href="#faq" onClick={closeMenu}>FAQs</a>
           <a href="#register" onClick={closeMenu} className="btn btn-gold">Build your plan</a>
-          <button type="button" onClick={() => { closeMenu(); onOpenPortal(); }} className="nav-team-button">
-            <LockKeyhole size={15} /> Team portal
-          </button>
         </nav>
       )}
     </header>

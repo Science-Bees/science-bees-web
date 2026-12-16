@@ -1,53 +1,64 @@
-# Science Bees
+# Science Bees Web
 
-## Start the project
+The Science Bees public marketing site and signed-in team portal are built with
+React and Vite. The public navigation is separate from the team portal; the
+portal is available at `/team` and is not linked from the marketing navigation.
 
-This is a React app built with Vite, connected to the sibling ASP.NET Core project `science-bees-api`. Install Node.js (LTS) and the .NET SDK listed in `science-bees-api/ScienceBees.Api.csproj`.
+## Requirements and setup
 
-Start the API in one terminal from the `Science-Bees` folder:
+- Node.js supported by the installed Vite version
+- The Science Bees API for authenticated portal features
+
+Install the locked dependencies and create a local environment file:
 
 ```powershell
-dotnet run --project .\science-bees-api\ScienceBees.Api.csproj
-```
-
-Start the web app in a second terminal:
-
-```sh
-cd science-bees-web
 npm ci
-npm run dev
+Copy-Item .env.example .env.local
 ```
 
-The web app reads the API URL from `VITE_API_BASE_URL` in `science-bees-web/.env`. Copy `.env.example` to `.env` on a fresh checkout. The default local API URL is `http://localhost:5000`. Keep both terminals running; press `Ctrl+C` in each to stop the servers.
+Set `VITE_API_BASE_URL` to the API's public base URL (for local development,
+`http://localhost:5000`). `VITE_TURNSTILE_SITE_KEY` is a public Turnstile site
+key. Never put API keys, service-role keys, or other secrets in `VITE_*`
+variables; Vite embeds them in the client bundle. The Turnstile secret belongs
+in the API's server-side configuration.
 
-If dependencies are already installed, you can skip `npm ci` and run `npm run dev` directly.
+The Vite development server runs on `http://localhost:5173` by default. Its
+`/api` proxy targets `http://localhost:5000` when the API base URL is empty.
+Alternatively, the configured API URL is used directly, in which case the API
+must allow the web origin in `Cors:AllowedOrigins`. Production API and web
+origins must be on the same site for the authenticated `SameSite=Strict`
+session cookie to work.
 
-## Main pages
+Run the app and checks:
 
-The app has three direct routes:
+```powershell
+npm run dev
+npm run build
+npm run preview
+npm run lint
+```
 
-- `/` - public marketing website
-- `/team` - directors and tutors portal
-- `/apply-tutor` - tutor application
+## Team portal interactions
 
-Use the page URL to open a section directly. Vite serves the app for these paths during development and preview; refreshing a route keeps that route open. Team sign-in is restored from the API's encrypted HttpOnly session cookie when `/team` is refreshed.
+Feature UI lives under `src/features` and uses CSS Modules. Team navigation
+and the shared portal shell live under `src/widgets/team-shell`.
 
-## Demo data and privacy
-
-The JSON fixtures in the web app's `Data/` are the source of sample pricing, registrations, and tutor roster data. Team credentials are no longer bundled with the frontend; the API verifies passwords and issues an encrypted HttpOnly session cookie. See `science-bees-api/README.md` for provisioning new team passwords. Tutor applications, PDF CVs, and Academic Head decisions are handled by the separate API project and saved to `science-bees-api/Data/applications.json`.
-
-The API team login and Academic Head application-review routes require authentication. Other director/tutor demo workspace data is still frontend-side and is not yet a production authorization boundary. Do not expose the JSON-backed API publicly or submit sensitive information until production security, storage, and access controls are in place.
-
-The optional `VITE_DIRECTOR_WEBHOOK_URL` setting sends registration details to the configured endpoint. Leave it unset for a session-only demo. Do not use real student information until a secure backend and approved data-handling process are in place.
-
-## Other commands
-
-- `npm run build` - create a production build in `dist/`
-- `npm run preview` - preview the production build locally (run the build first)
-- `npm run lint` - check the code with ESLint
-
-The standalone `prototype/index.html` is a separate legacy demo. Its changes also reset on refresh and it has no external data connection.
-
-## Finding how to start a project
-
-For a new project, first look for its `README.md` for setup instructions. If it does not explain the start command, open `package.json` and look under `"scripts"`; run the relevant script with the package manager used by that project. Here, `"dev": "vite"` means `npm run dev` starts the development server. If there is a lockfile such as `package-lock.json`, use its matching install command (`npm ci` for npm projects with a package-lock).
+- Tutor Applications uses feature-scoped styling, division filters styled as
+  tabs, and a collapsible Tutor Application sidebar group for Applications and
+  Interview rooms. Application rows identify the selected modules and their
+  levels.
+- Tutor Applications and Finance tables use TanStack Table pagination, with
+  50 rows per page by default.
+- Application review actions are available from the CV review view rather than
+  the list columns. Interview Rooms shows bookings and the 60-minute room
+  reservation window; interview requests remain visibly processing if email
+  delivery outlasts the web request timeout.
+- Team Members shows member information before editing and handles an empty
+  selection safely. Profile fields are edited in the member detail view; bank
+  details are changed only through the Financial Officer authorization flow.
+- Company Info shows organization, banking, files, and social links in view
+  mode first. Editing actions are enabled explicitly per section.
+- Profile Settings is view-first and supports editing one personal profile
+  section at a time. Staff and tutors can request bank-detail change access
+  there; after a Financial Officer approves, the authenticated requester gets
+  a 24-hour, one-time bank editor. Successful submission closes the editor.

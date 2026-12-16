@@ -1,10 +1,22 @@
-import demoPricing from '../../../Data/pricing.json';
+export const HS_GRADES = ['Grade 10', 'Grade 11', 'Grade 12'];
 
 export const DEFAULT_PRICING = {
-  ...demoPricing,
+  hs1Subject: 250,
+  hs2Subjects: 500,
+  hs3PlusSubjects: 750,
+  hsExtraSubjectPrice: 250,
+  hs2PromotionPrice: 450,
+  hs3PromotionPrice: 600,
+  uniPerModule: 250,
+  discountActive: false,
+  discountDivision: 'HS',
+  discountName: 'Promo Special',
+  discountPercent: 20,
+  monthlyFixedOverhead: 0,
+  companyCommissionPercent: 15,
+  companyReserveBalance: 0,
+  valuationMultiple: 2,
 };
-
-export const HS_GRADES = ['Grade 10', 'Grade 11', 'Grade 12'];
 
 export const HS_FREQUENCIES = [
   'Once a week',

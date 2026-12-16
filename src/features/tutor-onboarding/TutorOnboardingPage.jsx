@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import Logo from '../../shared/ui/Logo.jsx';
-import { submitTutorOnboarding, verifyTutorOnboarding } from '../../entities/tutor/api/tutorApplications.js';
-import HoneypotField from '../../shared/ui/HoneypotField.jsx';
-import TurnstileWidget from '../../shared/ui/TurnstileWidget.jsx';
+import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
+import { submitTutorOnboarding, verifyTutorOnboarding } from '@entities/tutor-application';
 
 const BANKS = [
   ['Absa', '632005'],
@@ -37,14 +35,20 @@ const INITIAL_VALUES = {
   province: '',
   postalCode: '',
   bankName: '',
+  customBankName: '',
   branchCode: '',
   accountType: '',
   accountHolderName: '',
   accountNumber: '',
   confirmAccountNumber: '',
-  emergencyContactName: '',
-  emergencyContactRelationship: '',
-  emergencyContactPhone: '',
+  contact1FullName: '',
+  contact1Relationship: '',
+  contact1Phone: '',
+  contact1Email: '',
+  contact2FullName: '',
+  contact2Relationship: '',
+  contact2Phone: '',
+  contact2Email: '',
   charterAccepted: false,
 };
 
@@ -72,14 +76,13 @@ export default function TutorOnboardingPage({ token, onBack }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [notificationWarning, setNotificationWarning] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const handleTurnstileVerify = useCallback((value) => setTurnstileToken(value), []);
 
   useEffect(() => {
-    if (!token) {
-      return undefined;
-    }
+    if (!token) return undefined;
 
     const controller = new AbortController();
     verifyTutorOnboarding(token, controller.signal)
@@ -113,6 +116,7 @@ export default function TutorOnboardingPage({ token, onBack }) {
         : {}),
     }));
   };
+
   const displayedVerificationError = token
     ? verificationError
     : 'This onboarding link is missing its token.';
@@ -128,15 +132,50 @@ export default function TutorOnboardingPage({ token, onBack }) {
 
     setSubmitting(true);
     try {
-      const honeypotValue =
-        event.currentTarget.elements.namedItem('companyWebsite')?.value || '';
-      await submitTutorOnboarding(
+      const formData = new FormData(event.currentTarget);
+      const customBank = values.bankName === 'Other';
+      const result = await submitTutorOnboarding({
         token,
-        values,
+        legalFullName: values.legalFullName,
+        idOrPassportNumber: values.idOrPassportNumber,
+        taxReferenceNumber: values.taxReferenceNumber,
+        address: {
+          streetAddress: values.streetAddress,
+          suburb: values.suburb,
+          city: values.city,
+          province: values.province,
+          postalCode: values.postalCode,
+        },
+        bankDetails: {
+          bankName: customBank ? values.customBankName : values.bankName,
+          branchCode: values.branchCode,
+          accountType: values.accountType,
+          accountHolderName: values.accountHolderName,
+          accountNumber: values.accountNumber,
+          confirmAccountNumber: values.confirmAccountNumber,
+        },
+        contactPersons: [
+          {
+            slotNumber: 1,
+            fullName: values.contact1FullName,
+            relationship: values.contact1Relationship,
+            phone: values.contact1Phone,
+            email: values.contact1Email,
+          },
+          {
+            slotNumber: 2,
+            fullName: values.contact2FullName,
+            relationship: values.contact2Relationship,
+            phone: values.contact2Phone,
+            email: values.contact2Email,
+          },
+        ],
+        charterAccepted: values.charterAccepted,
         bankConfirmationFile,
-        honeypotValue,
-        turnstileToken
-      );
+        honeypotValue: formData.get('sb_contact_check') || '',
+        turnstileToken,
+      });
+      setNotificationWarning(result.notificationWarning || '');
       setSubmitted(true);
     } catch (error) {
       setSubmitError(error.message);
@@ -150,14 +189,20 @@ export default function TutorOnboardingPage({ token, onBack }) {
   return (
     <main className="application-page tutor-onboarding-page">
       <header className="application-header">
-        <a className="application-brand" href="/" onClick={(event) => {
-          event.preventDefault();
-          onBack?.();
-        }}>
+        <a
+          className="application-brand"
+          href="/"
+          onClick={(event) => {
+            event.preventDefault();
+            onBack?.();
+          }}
+        >
           <Logo variant="official" size={38} />
           <span>SCIENCE BEES · TUTOR ONBOARDING</span>
         </a>
-        <button type="button" className="btn application-back" onClick={onBack}>Return to website</button>
+        <button type="button" className="btn application-back" onClick={onBack}>
+          Return to website
+        </button>
       </header>
 
       <div className="application-content tutor-onboarding-content">
@@ -187,7 +232,10 @@ export default function TutorOnboardingPage({ token, onBack }) {
         {submitted && verification && (
           <section className="application-form" role="status">
             <h2>Onboarding received</h2>
-            <p>Your onboarding form has already been submitted. The Science Bees team will review your details.</p>
+            <p>Your onboarding form has been submitted. The Science Bees team will review your details.</p>
+            {notificationWarning && (
+              <p className="portal-form-error" role="alert">{notificationWarning}</p>
+            )}
           </section>
         )}
 
@@ -231,24 +279,12 @@ export default function TutorOnboardingPage({ token, onBack }) {
                 <Field
                   label="Custom bank name"
                   name="customBankName"
-                  value={values.customBankName || ''}
-                  onChange={(event) => setValues((current) => ({
-                    ...current,
-                    customBankName: event.target.value,
-                    bankName: event.target.value,
-                  }))}
+                  value={values.customBankName}
+                  onChange={handleChange}
                   maxLength={100}
                 />
               )}
-              <Field
-                label="Universal branch code"
-                name="branchCode"
-                value={values.branchCode}
-                onChange={handleChange}
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-              />
+              <Field label="Universal branch code" name="branchCode" value={values.branchCode} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} />
               <label className="portal-pricing-field">
                 <span>Account type *</span>
                 <select name="accountType" value={values.accountType} onChange={handleChange} required>
@@ -272,9 +308,10 @@ export default function TutorOnboardingPage({ token, onBack }) {
 
             <h2>Emergency contact &amp; POPIA notice</h2>
             <div className="portal-pricing-grid">
-              <Field label="Emergency contact full name" name="emergencyContactName" value={values.emergencyContactName} onChange={handleChange} maxLength={150} />
-              <Field label="Relationship" name="emergencyContactRelationship" value={values.emergencyContactRelationship} onChange={handleChange} maxLength={80} />
-              <Field label="Emergency contact phone" name="emergencyContactPhone" value={values.emergencyContactPhone} onChange={handleChange} type="tel" maxLength={24} autoComplete="tel" />
+              <Field label="Emergency contact full name" name="contact1FullName" value={values.contact1FullName} onChange={handleChange} maxLength={150} />
+              <Field label="Relationship" name="contact1Relationship" value={values.contact1Relationship} onChange={handleChange} maxLength={80} />
+              <Field label="Emergency contact phone" name="contact1Phone" value={values.contact1Phone} onChange={handleChange} type="tel" maxLength={24} autoComplete="tel" />
+              <Field label="Emergency contact email" name="contact1Email" value={values.contact1Email} onChange={handleChange} type="email" required={false} maxLength={254} autoComplete="email" />
             </div>
             <p className="application-response-note">
               Please tell your emergency contact that you are providing their name, relationship and
@@ -282,9 +319,17 @@ export default function TutorOnboardingPage({ token, onBack }) {
               contact us to exercise their rights under POPIA.
             </p>
 
+            <h2>Additional contact (optional)</h2>
+            <div className="portal-pricing-grid">
+              <Field label="Full name" name="contact2FullName" value={values.contact2FullName} onChange={handleChange} required={false} maxLength={150} />
+              <Field label="Relationship" name="contact2Relationship" value={values.contact2Relationship} onChange={handleChange} required={false} maxLength={80} />
+              <Field label="Phone" name="contact2Phone" value={values.contact2Phone} onChange={handleChange} required={false} type="tel" maxLength={24} />
+              <Field label="Email" name="contact2Email" value={values.contact2Email} onChange={handleChange} required={false} type="email" maxLength={254} />
+            </div>
+
             <h2>Independent Contractor Tutor Charter sign-off</h2>
             <ul className="tutor-onboarding-charter">
-              <li>Your current tutor share is <strong>{verification.activeTutorCommissionPercent}%</strong>, based on the active company commission.</li>
+              <li>Your tutor share and payout terms will be confirmed by Science Bees before your first payment.</li>
               <li>Session logs must be submitted within 24 hours of each session ending.</li>
               <li>The 12-month anti-poaching restriction in the Tutor Contractor Charter applies after the engagement ends.</li>
             </ul>

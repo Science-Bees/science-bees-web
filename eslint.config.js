@@ -4,6 +4,20 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+const publicApiImportPatterns = [
+  {
+    group: [
+      '@shared/*/*',
+      '@entities/*/*',
+      '@features/*/*',
+      '@widgets/*/*',
+      '@pages/*/*',
+    ],
+    message:
+      'Import from the slice public index.js (e.g. @shared/api or @entities/finance) instead of internal files.',
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -19,80 +33,63 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.{js,jsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: publicApiImportPatterns },
+      ],
+    },
+  },
+  {
     files: ['src/shared/**/*.{js,jsx}'],
     rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/app/**', '**/pages/**', '**/widgets/**', '**/features/**', '**/entities/**', '@app/**', '@pages/**', '@widgets/**', '@features/**', '@entities/**'],
-          message: 'The shared layer cannot depend on higher FSD layers.',
-        }],
-      }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...publicApiImportPatterns,
+            {
+              group: ['@entities/*', '@features/*', '@widgets/*', '@pages/*', '@app/*'],
+              message: 'shared cannot import from higher FSD layers.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ['src/entities/**/*.{js,jsx}'],
     rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/app/**', '**/pages/**', '**/widgets/**', '**/features/**', '@app/**', '@pages/**', '@widgets/**', '@features/**'],
-          message: 'The entities layer may depend only on entities and shared.',
-        }, {
-          group: [
-            '**/audit-log/**', '**/company-profile/**', '**/course-offering/**',
-            '**/finance/**', '**/meet-link/**', '**/notification/**',
-            '**/operations/**', '**/pricing/**', '**/registration/**',
-            '**/session-log/**', '**/staff-member/**', '**/tutor/**',
-            '@entities/audit-log/**', '@entities/company-profile/**', '@entities/course-offering/**',
-            '@entities/finance/**', '@entities/meet-link/**', '@entities/notification/**',
-            '@entities/operations/**', '@entities/pricing/**', '@entities/registration/**',
-            '@entities/session-log/**', '@entities/staff-member/**', '@entities/tutor/**',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...publicApiImportPatterns,
+            {
+              group: ['@features/*', '@widgets/*', '@pages/*', '@app/*'],
+              message: 'entities cannot import from features, widgets, pages, or app.',
+            },
           ],
-          message: 'Entity slices cannot import one another; share domain behavior at a higher layer.',
-        }],
-      }],
+        },
+      ],
     },
   },
   {
     files: ['src/features/**/*.{js,jsx}'],
     rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/app/**', '**/pages/**', '**/widgets/**', '@app/**', '@pages/**', '@widgets/**'],
-          message: 'The features layer cannot depend on higher FSD layers.',
-        }, {
-          group: [
-            '../auth/**', '../student-enrollment/**', '../tutor-onboarding/**',
-            '../tutor-operations/**', '../director-catalog/**', '../director-meet-pool/**',
-            '../director-finance/**', '../director-governance/**',
-            '@features/auth/**', '@features/student-enrollment/**', '@features/tutor-onboarding/**',
-            '@features/tutor-operations/**', '@features/director-catalog/**', '@features/director-meet-pool/**',
-            '@features/director-finance/**', '@features/director-governance/**',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...publicApiImportPatterns,
+            {
+              group: ['@features/*', '@widgets/*', '@pages/*', '@app/*'],
+              message: 'features cannot import other feature slices or higher FSD layers.',
+            },
           ],
-          message: 'Feature slices cannot import one another; move shared logic to entities or shared.',
-        }],
-      }],
-    },
-  },
-  {
-    files: ['src/widgets/**/*.{js,jsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/app/**', '**/pages/**', '@app/**', '@pages/**'],
-          message: 'The widgets layer may depend only on widgets and lower FSD layers.',
-        }],
-      }],
-    },
-  },
-  {
-    files: ['src/pages/**/*.{js,jsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/app/**', '@app/**'],
-          message: 'The pages layer cannot depend on the app layer.',
-        }],
-      }],
+        },
+      ],
     },
   },
 ])

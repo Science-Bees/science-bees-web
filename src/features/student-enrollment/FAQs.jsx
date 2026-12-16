@@ -1,7 +1,7 @@
 import { ArrowUpRight, CircleHelp } from 'lucide-react';
 import {
   DEFAULT_PRICING,
-} from '../../shared/config/subjects.js';
+} from '@shared/config';
 
 export default function FAQs({ pricing, companyProfile }) {
   const discountDivision = pricing.discountDivision || DEFAULT_PRICING.discountDivision;

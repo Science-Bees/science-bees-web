@@ -1,16 +1,13 @@
 const honeypotStyle = {
   position: 'absolute',
-  left: '-10000px',
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
+  display: 'none',
 };
 
 export default function HoneypotField() {
   return (
     <input
       type="text"
-      name="companyWebsite"
+      name="sb_contact_check"
       aria-hidden="true"
       tabIndex={-1}
       autoComplete="off"

@@ -1,5 +1,5 @@
 {
-  "name": "science-bees-web",
+  "name": "sciencebees-web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-table": "^8.21.3",
     "chart.js": "^4.6.2",
     "lucide-react": "^1.86.0",
     "react": "^19.3.1",

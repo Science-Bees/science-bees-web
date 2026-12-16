@@ -1,0 +1,63 @@
+.page { min-height: calc(100vh - 112px); color: #0f172a; }
+.heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.25rem; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
+.heading h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+.heading p:last-child { margin: 0.4rem 0 0; color: #64748b; font-size: 0.9rem; }
+.kicker { margin: 0 0 0.3rem; color: #8c50fc; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem; padding: 0.35rem; border: 1px solid #e2e8f0; border-radius: 11px; background: #f8fafc; }
+.tabs button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0.55rem 0.8rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #475569; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.tabs button:hover { background: #fff; color: #1e293b; }
+.tabs button:disabled { cursor: not-allowed; opacity: 0.55; }
+.tabs button.activeTab { border-color: #e8e4fc; background: #fff; color: #5b39a8; box-shadow: 0 1px 2px rgb(15 23 42 / 5%); }
+.panel { padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid #e2e8f0; border-radius: 13px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 5%); }
+.sectionHeading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.sectionHeading h3 { margin: 0; color: #0f172a; font-size: 1.05rem; }
+.sectionHeading p { margin: 0.3rem 0 0; color: #64748b; font-size: 0.79rem; }
+.editButton { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 38px; padding: 0.5rem 0.75rem; border: 1px solid #e8e4fc; border-radius: 8px; background: #f4f0fc; color: #5b39a8; font: inherit; font-size: 0.78rem; font-weight: 750; white-space: nowrap; cursor: pointer; }
+.editButton:hover { background: #ede7fb; }
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.detailGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 0; }
+.detail { min-width: 0; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+.detail dt { margin-bottom: 0.25rem; color: #64748b; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.detail dd { margin: 0; overflow-wrap: anywhere; color: #0f172a; font-size: 0.84rem; font-weight: 600; white-space: pre-wrap; }
+.field { display: grid; align-content: start; gap: 0.4rem; color: #475569; font-size: 0.76rem; font-weight: 700; }
+.field b { color: #dc2626; }
+.field input, .field textarea { width: 100%; min-height: 40px; box-sizing: border-box; padding: 0.6rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #0f172a; font: inherit; font-size: 0.84rem; font-weight: 400; }
+.field textarea { min-height: 86px; resize: vertical; }
+.field input:focus, .field textarea:focus { outline: 2px solid #c4a8ff; outline-offset: 1px; border-color: #8c50fc; }
+.wideField { grid-column: 1 / -1; }
+.primaryButton, .secondaryButton, .deleteButton { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 38px; padding: 0.55rem 0.8rem; border: 1px solid #8c50fc; border-radius: 8px; background: #8c50fc; color: #fff; font: inherit; font-size: 0.77rem; font-weight: 750; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.primaryButton:hover { background: #7839ee; }
+.primaryButton:disabled, .secondaryButton:disabled, .deleteButton:disabled { opacity: 0.55; cursor: wait; }
+.secondaryButton { border-color: #cbd5e1; background: #fff; color: #334155; }
+.secondaryButton:hover { background: #f8fafc; }
+.deleteButton { border-color: #fecaca; background: #fff; color: #b91c1c; }
+.deleteButton:hover { background: #fef2f2; }
+.filesSection { display: grid; gap: 1.25rem; }
+.logoCard { display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.logoPreview { display: grid; flex: 0 0 104px; width: 104px; height: 104px; place-items: center; overflow: hidden; border: 1px dashed #cbd5e1; border-radius: 10px; background: #fff; color: #94a3b8; }
+.logoPreview img { width: 100%; height: 100%; object-fit: contain; }
+.logoMeta { display: grid; justify-items: start; gap: 0.4rem; }
+.logoMeta strong, .fileMeta strong { color: #0f172a; font-size: 0.86rem; }
+.logoMeta > span, .fileMeta > span { color: #64748b; font-size: 0.73rem; }
+.logoMeta input[type="file"], .sectionHeading input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
+.logoMeta .secondaryButton { margin-top: 0.25rem; }
+.fileList, .socialList { display: grid; gap: 0.65rem; margin: -0.75rem 0 0; padding: 0; list-style: none; }
+.fileList li, .socialList li { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.8rem; border: 1px solid #e2e8f0; border-radius: 9px; color: #64748b; }
+.fileMeta { display: grid; flex: 1; min-width: 0; gap: 0.25rem; }
+.fileMeta a { overflow: hidden; color: #5b39a8; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.socialForm { display: grid; grid-template-columns: 1fr 2fr auto; align-items: end; gap: 0.75rem; margin-bottom: 1rem; padding: 0.9rem; border: 1px solid #e8e4fc; border-radius: 9px; background: #fcf8fc; }
+.emptyState, .loading { padding: 2rem 1rem; color: #64748b; text-align: center; }
+.error, .success { margin: 0 0 1rem; padding: 0.75rem 0.9rem; border-radius: 8px; font-size: 0.82rem; }
+.error { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; }
+.success { border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; }
+@media (max-width: 760px) {
+  .socialForm { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .sectionHeading { align-items: flex-start; flex-direction: column; }
+  .formGrid, .detailGrid { grid-template-columns: 1fr; }
+  .wideField { grid-column: auto; }
+  .logoCard, .fileList li, .socialList li { align-items: flex-start; flex-direction: column; }
+  .actions { width: 100%; }
+}

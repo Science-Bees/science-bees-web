@@ -1,0 +1,270 @@
+.applicationPage {
+  min-height: 100vh;
+  background: #f7f5ef;
+  color: #242a2d;
+}
+
+.applicationHeader {
+  min-height: 76px;
+  padding: 14px clamp(20px, 5vw, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e6e2d8;
+  background: #fff;
+}
+
+.applicationBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #183f52;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.applicationBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #d5d9d7;
+  border-radius: 8px;
+  background: #fff;
+  color: #3c4b50;
+  font: inherit;
+  cursor: pointer;
+}
+
+.applicationBack:hover {
+  background: #f5f7f5;
+}
+
+.applicationContent {
+  width: min(100% - 36px, 850px);
+  margin: 0 auto;
+  padding: 50px 0 72px;
+}
+
+.applicationIntro {
+  margin-bottom: 28px;
+}
+
+.applicationKicker {
+  margin: 0 0 8px;
+  color: #a56d13;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.applicationIntro h1 {
+  margin: 0 0 16px;
+  color: #173c4c;
+  font-size: clamp(2.1rem, 5vw, 3.2rem);
+  letter-spacing: -0.035em;
+}
+
+.applicationIntro > p:not(.applicationKicker) {
+  max-width: 720px;
+  color: #536168;
+  line-height: 1.7;
+}
+
+.applicationResponseNote {
+  padding-left: 14px;
+  border-left: 3px solid #d8a13d;
+}
+
+.applicationGuide,
+.applicationForm {
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid #e7e2d7;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(31 47 50 / 5%);
+}
+
+.applicationGuide {
+  margin-bottom: 22px;
+}
+
+.applicationGuide h2,
+.applicationForm h2 {
+  margin: 0 0 18px;
+  color: #173c4c;
+  font-size: 1.35rem;
+}
+
+.applicationGuide ul {
+  margin: 0;
+  padding-left: 22px;
+  color: #46555a;
+  line-height: 1.7;
+}
+
+.applicationGuide li + li {
+  margin-top: 8px;
+}
+
+.applicationGuide > p {
+  margin: 16px 0 0;
+  color: #687479;
+  font-size: 0.9rem;
+}
+
+.applicationForm {
+  display: grid;
+  gap: 18px;
+}
+
+.formField {
+  display: grid;
+  gap: 8px;
+  color: #314248;
+  font-weight: 650;
+}
+
+.formField input,
+.formField select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #cfd7d5;
+  border-radius: 8px;
+  background: #fff;
+  color: #26363b;
+  font: inherit;
+  font-weight: 400;
+}
+
+.formField input:focus,
+.formField select:focus {
+  border-color: #317b87;
+  outline: 3px solid rgb(49 123 135 / 14%);
+}
+
+.applicationSubjects {
+  min-width: 0;
+  margin: 2px 0 0;
+  padding: 18px;
+  border: 1px solid #dce2df;
+  border-radius: 10px;
+}
+
+.applicationSubjects legend {
+  padding: 0 6px;
+  color: #244c59;
+  font-weight: 750;
+}
+
+.applicationSubjects > p {
+  margin: 4px 0 14px;
+  color: #647177;
+}
+
+.subjectOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.subjectOptions label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #34464c;
+  line-height: 1.4;
+}
+
+.subjectOptions input {
+  margin-top: 3px;
+  accent-color: #287c83;
+}
+
+.applicationLevelNote,
+.applicationPrivacyNote {
+  margin: 0;
+  color: #68767a;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.applicationSubmitError,
+.applicationSubmitStatus {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  line-height: 1.5;
+}
+
+.applicationSubmitError {
+  background: #fff0ef;
+  color: #9c2c27;
+}
+
+.applicationSubmitStatus {
+  background: #edf7f0;
+  color: #23613f;
+}
+
+.applicationDeliveryWarning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff6df;
+  color: #795b1b;
+  line-height: 1.5;
+}
+
+.applicationSubmit {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #d7a136;
+  color: #203239;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.applicationSubmit:hover:not(:disabled) {
+  background: #e2b451;
+}
+
+.applicationSubmit:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+@media (max-width: 560px) {
+  .applicationHeader {
+    align-items: flex-start;
+  }
+
+  .applicationBrand {
+    align-items: flex-start;
+    font-size: 0.9rem;
+  }
+
+  .applicationBack {
+    padding: 9px;
+    font-size: 0;
+  }
+
+  .applicationBack svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .applicationContent {
+    padding-top: 34px;
+  }
+}

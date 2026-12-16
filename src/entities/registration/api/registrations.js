@@ -6,7 +6,7 @@ import {
   requestApiBlob,
   requestWithOfflineFallback,
   writeLocalJson,
-} from '../../../shared/api/apiClient.js';
+} from '@shared/api';
 
 const STORAGE_KEY = 'registrations';
 

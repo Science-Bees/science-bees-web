@@ -1,0 +1,319 @@
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+  color: #0f172a;
+}
+
+.heading {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.heading h2,
+.heading p {
+  margin: 0;
+}
+
+.heading h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.heading > div > p:last-child {
+  margin-top: 0.4rem;
+  color: #64748b;
+}
+
+.kicker {
+  margin-bottom: 0.25rem !important;
+  color: #8c50fc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sections {
+  display: grid;
+  gap: 1rem;
+}
+
+.section {
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.sectionHeader {
+  min-height: 36px;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.sectionHeader h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.editButton,
+.cancelButton,
+.saveButton {
+  min-height: 38px;
+  padding: 0.5rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.editButton {
+  border: 1px solid #e8e4fc;
+  background: #f4f0fc;
+  color: #5b39a8;
+}
+
+.form {
+  padding-top: 0.25rem;
+}
+
+.detailGrid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.detail {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.detail dt {
+  margin-bottom: 0.25rem;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.grid label {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.grid input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+}
+
+.grid input:focus {
+  border-color: #8c50fc;
+  outline: 2px solid rgba(140, 80, 252, 0.18);
+}
+
+.grid input[readonly] {
+  background: #f8fafc;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.grid small {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.hint {
+  margin: 0 0 1rem;
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.contacts {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.contacts fieldset,
+.contactCard {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.contacts legend {
+  padding: 0 0.35rem;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.contactCard h4 {
+  margin: 0 0 0.75rem;
+  color: #334155;
+  font-size: 0.82rem;
+}
+
+.actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+.cancelButton {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+}
+
+.saveButton {
+  border: 0;
+  background: #8c50fc;
+  color: #fff;
+}
+
+.actions button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.empty,
+.state {
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.empty {
+  margin: 0;
+}
+
+.error,
+.success {
+  margin: 0 0 1rem;
+}
+
+.error {
+  color: #b91c1c;
+}
+
+.success {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #15803d;
+}
+
+.warning {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #facc15;
+  border-radius: 8px;
+  background: #fefce8;
+  color: #854d0e;
+  font-size: 0.8rem;
+}
+
+.bankActions {
+  margin-top: 1rem;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.bankActions > div {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+
+.bankReason {
+  flex: 1 1 280px;
+  display: grid;
+  gap: 0.35rem;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.bankReason textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  font: inherit;
+  resize: vertical;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 1rem;
+  }
+
+  .grid,
+  .detailGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .wide {
+    grid-column: auto;
+  }
+}

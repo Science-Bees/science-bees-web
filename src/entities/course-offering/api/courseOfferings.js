@@ -1,5 +1,5 @@
-import { ApiUnavailableError, requestApi } from '../../../shared/api/apiClient.js';
-import { HS_GRADES, SUBJECTS } from '../../../shared/config/subjects.js';
+import { ApiUnavailableError, requestApi } from '@shared/api';
+import { HS_GRADES, SUBJECTS } from '@shared/config';
 
 export async function getAvailableCourseOptions(division, gradeOrYear, intake, signal) {
   const params = new URLSearchParams({ division });
@@ -38,6 +38,15 @@ export async function getAvailableCourseOptions(division, gradeOrYear, intake, s
 
 export function getCourseOfferings(signal) {
   return requestApi('/api/course-offerings', { signal });
+}
+
+export async function getCourseOfferingDetails(id, signal) {
+  const managed = await requestApi(
+    `/api/course-offerings/${encodeURIComponent(id)}`,
+    { signal },
+  );
+  const { offering, ...counts } = managed;
+  return { ...offering, ...counts };
 }
 
 export function createCourseOffering(payload) {
@@ -93,7 +102,16 @@ export async function saveTutorGroups(groups) {
   });
 }
 
-export async function getManagedCourseOfferings(signal) {
-  const managed = await requestApi('/api/course-offerings/manage', { signal });
+export async function getManagedCourseOfferings(signal, filters = {}) {
+  const query = new URLSearchParams({ status: filters.status || 'all' });
+  for (const [key, value] of Object.entries(filters)) {
+    if (key !== 'status' && value !== undefined && value !== null && value !== '') {
+      query.set(key, String(value));
+    }
+  }
+  const managed = await requestApi(
+    `/api/course-offerings/manage?${query.toString()}`,
+    { signal },
+  );
   return managed.map(({ offering, ...counts }) => ({ ...offering, ...counts }));
 }

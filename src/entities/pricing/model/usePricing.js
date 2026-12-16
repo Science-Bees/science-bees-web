@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_PRICING } from '../../../shared/config/subjects.js';
+import { DEFAULT_PRICING } from '@shared/config';
 import { getPricing, savePricing } from '../api/pricing.js';
 
 export function usePricing() {

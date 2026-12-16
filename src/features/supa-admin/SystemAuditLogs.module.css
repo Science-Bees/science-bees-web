@@ -1,0 +1,35 @@
+.section { min-height: calc(100vh - 112px); }
+.heading { margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
+.kicker { margin: 0 0 0.25rem; color: #8c50fc; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; }
+.heading h2 { margin: 0; color: #0f172a; font-size: clamp(1.5rem, 3vw, 2.25rem); }
+.tabs { display: flex; gap: 0.35rem; overflow-x: auto; margin-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
+.tabs button { flex: 0 0 auto; padding: 0.75rem 0.85rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #64748b; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.tabs button:hover, .tabs .activeTab { border-bottom-color: #8c50fc; color: #5b39a8; }
+.tableCard { overflow: hidden; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 0.82rem 1rem; border-bottom: 1px solid #eef2f7; text-align: left; }
+.table th { background: #f4f0fc; color: #5e526e; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+.table td { color: #334155; font-size: 0.82rem; }
+.table tbody tr:hover { background: #fcf8fc; }
+.description { display: block; min-width: 260px; max-width: 540px; white-space: normal; }
+.method, .securityFlag { display: inline-flex; align-items: center; padding: 0.22rem 0.48rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+.methodGET { background: #cffafe; color: #0e7490; }
+.methodPOST { background: #d1fae5; color: #047857; }
+.methodPUT { background: #dbeafe; color: #1d4ed8; }
+.methodPATCH { background: #e0e7ff; color: #4338ca; }
+.methodDELETE { background: #ffe4e6; color: #be123c; }
+.statusSuccess { color: #15803d; font-weight: 800; }
+.statusError { color: #b91c1c; font-weight: 800; }
+.securityFlag { background: #fee2e2; color: #b91c1c; }
+.noFlag { color: #94a3b8; }
+.pagination { min-height: 58px; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #64748b; font-size: 0.78rem; }
+.pageSize, .pageControls { display: flex; align-items: center; gap: 0.55rem; }
+.pageSize select { padding: 0.45rem 0.55rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #334155; }
+.pageControls button { min-height: 36px; padding: 0.45rem 0.7rem; border: 1px solid #e8e4fc; border-radius: 8px; background: #fff; color: #5b39a8; font-weight: 700; cursor: pointer; }
+.pageControls button:disabled { color: #94a3b8; cursor: not-allowed; }
+.error { margin: 0 0 1rem; color: #b91c1c; }
+@media (max-width: 680px) {
+  .pagination { align-items: flex-start; flex-wrap: wrap; }
+  .pageControls { width: 100%; justify-content: space-between; }
+}

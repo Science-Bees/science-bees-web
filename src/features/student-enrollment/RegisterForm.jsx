@@ -6,15 +6,16 @@ import {
   HS_FREQUENCIES,
   HS_GOALS,
   SUBJECT_COLORS,
-} from '../../shared/config/subjects.js';
+} from '@shared/config';
 import {
   getRegistrationRenewalToken,
   renewRegistration,
-} from '../../entities/registration/api/registrations.js';
-import { getAvailableCourseOptions } from '../../entities/course-offering/api/courseOfferings.js';
-import { getAcademicTermLabel } from '../../entities/course-offering/lib/academicTerms.js';
-import HoneypotField from '../../shared/ui/HoneypotField.jsx';
-import TurnstileWidget from '../../shared/ui/TurnstileWidget.jsx';
+} from '@entities/registration';
+import {
+  getAcademicTermLabel,
+  getAvailableCourseOptions,
+} from '@entities/course-offering';
+import { HoneypotField, TurnstileWidget } from '@shared/ui';
 
 const EMPTY_COURSE_OPTIONS = [];
 const EMPTY_ACTIVE_MODULES = [];
@@ -333,7 +334,7 @@ export default function RegisterForm({
     }
     setSubmitError('');
     setIsSubmitting(true);
-    const honeypotValue = e.currentTarget.elements.namedItem('companyWebsite')?.value || '';
+    const honeypotValue = e.currentTarget.elements.namedItem('sb_contact_check')?.value || '';
 
     const payload = {
       division,
