@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
 import { submitTutorOnboarding, verifyTutorOnboarding } from '@entities/tutor-application';
+import styles from './TutorOnboardingPage.module.css';
 
 const BANKS = [
   ['Absa', '632005'],
@@ -67,7 +69,8 @@ function Field({ label, name, value, onChange, required = true, ...props }) {
   );
 }
 
-export default function TutorOnboardingPage({ token, onBack }) {
+export default function TutorOnboardingPage({ token: initialToken, onBack }) {
+  const [token] = useState(initialToken);
   const [verification, setVerification] = useState(null);
   const [verificationError, setVerificationError] = useState('');
   const [loading, setLoading] = useState(Boolean(token));
@@ -187,7 +190,7 @@ export default function TutorOnboardingPage({ token, onBack }) {
   };
 
   return (
-    <main className="application-page tutor-onboarding-page">
+    <main className={`application-page tutor-onboarding-page ${styles.page}`}>
       <header className="application-header">
         <a
           className="application-brand"
@@ -221,7 +224,12 @@ export default function TutorOnboardingPage({ token, onBack }) {
           )}
         </section>
 
-        {loading && <section className="application-form" role="status">Verifying your secure link…</section>}
+        {loading && (
+          <section className={`application-form ${styles.loadingStatus}`} role="status" aria-live="polite">
+            <LoaderCircle size={18} aria-hidden="true" />
+            Verifying your secure link…
+          </section>
+        )}
         {displayedVerificationError && (
           <section className="application-form" role="alert">
             <h2>This onboarding link cannot be used</h2>
@@ -230,11 +238,11 @@ export default function TutorOnboardingPage({ token, onBack }) {
           </section>
         )}
         {submitted && verification && (
-          <section className="application-form" role="status">
-            <h2>Onboarding received</h2>
+          <section className={`application-form ${styles.submissionSuccess}`} role="status" aria-live="polite">
+            <h2>Success — onboarding received</h2>
             <p>Your onboarding form has been submitted. The Science Bees team will review your details.</p>
             {notificationWarning && (
-              <p className="portal-form-error" role="alert">{notificationWarning}</p>
+              <p className={styles.deliveryWarning} role="alert">{notificationWarning}</p>
             )}
           </section>
         )}
@@ -346,7 +354,13 @@ export default function TutorOnboardingPage({ token, onBack }) {
 
             <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
             {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
-            <button type="submit" className="btn btn-purple" disabled={submitting}>
+            <button
+              type="submit"
+              className="btn btn-purple"
+              disabled={submitting}
+              aria-busy={submitting}
+            >
+              {submitting && <LoaderCircle size={16} className={styles.loadingIcon} aria-hidden="true" />}
               {submitting ? 'Submitting securely…' : 'Submit tutor onboarding'}
             </button>
             <p className="portal-muted">The secure link expires after 7 days and is invalidated after successful submission.</p>

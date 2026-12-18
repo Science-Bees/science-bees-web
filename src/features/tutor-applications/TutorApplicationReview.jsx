@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCoreRowModel, getPaginationRowModel, useReactTable } from '@tanstack/react-table';
-import { Download, FileText, RefreshCw, Search, X } from 'lucide-react';
+import { Download, FileText, LoaderCircle, RefreshCw, Search, X } from 'lucide-react';
 import { getTutorApplicationCv } from '@entities/tutor-application';
 import TutorInterviewWorkflow from './TutorInterviewWorkflow.jsx';
 import styles from './TutorApplications.module.css';
@@ -101,6 +101,11 @@ export default function TutorApplicationReview({
   const [cvError, setCvError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [onboardingSelectionApplication, setOnboardingSelectionApplication] = useState(null);
+  const [selectedOnboardingOfferingIds, setSelectedOnboardingOfferingIds] = useState([]);
+  const [onboardingSelectionError, setOnboardingSelectionError] = useState('');
+  const [onboardingSendSuccess, setOnboardingSendSuccess] = useState('');
+  const [sendingOnboarding, setSendingOnboarding] = useState(false);
   const selectedApplication = applications.find((application) => application.id === selectedApplicationId);
 
   useEffect(() => {
@@ -250,22 +255,50 @@ export default function TutorApplicationReview({
     }
   };
 
-  const handleSendOnboarding = async (application) => {
+  const openOnboardingSelection = (application) => {
+    setSelectedOnboardingOfferingIds(
+      (application.courseOfferings || [])
+        .filter((offering) => offering.isSelectedForOnboarding !== false)
+        .map((offering) => offering.id)
+    );
+    setOnboardingSelectionError('');
+    setOnboardingSendSuccess('');
+    setOnboardingSelectionApplication(application);
+  };
+
+  const handleSendOnboarding = async () => {
+    if (!onboardingSelectionApplication) return;
+    if (selectedOnboardingOfferingIds.length === 0) {
+      setOnboardingSelectionError('Select at least one subject or module.');
+      return;
+    }
+
     setActionError('');
+    setOnboardingSelectionError('');
+    setSendingOnboarding(true);
     try {
-      const result = await onSendOnboarding(application.id);
+      const result = await onSendOnboarding(
+        onboardingSelectionApplication.id,
+        selectedOnboardingOfferingIds
+      );
       if (!result?.application) {
         throw new Error('The onboarding link request returned no application result. Refresh and try again.');
       }
       if (result.emailError) {
-        setActionError(`The onboarding link was prepared, but the email was not sent: ${result.emailError}`);
+        setOnboardingSelectionError(
+          `The onboarding link was prepared, but the email was not sent: ${result.emailError}`
+        );
       } else {
-        setNotice(result.emailSent
-          ? `Onboarding and banking link sent to ${application.email}.`
-          : `Onboarding status updated for ${application.applicantName}.`);
+        setOnboardingSendSuccess(result.emailSent
+          ? `Onboarding link sent successfully to ${onboardingSelectionApplication.email}.`
+          : `Onboarding request completed for ${onboardingSelectionApplication.applicantName}.`);
       }
     } catch (sendError) {
-      setActionError(sendError.message || 'The onboarding link could not be sent.');
+      setOnboardingSelectionError(
+        sendError.message || 'The onboarding link could not be sent.'
+      );
+    } finally {
+      setSendingOnboarding(false);
     }
   };
 
@@ -737,7 +770,8 @@ export default function TutorApplicationReview({
                         type="button"
                         className="btn tutor-review-outline-button"
                         disabled={Boolean(reviewingApplicationId)}
-                        onClick={() => handleSendOnboarding(selectedApplication)}
+                        aria-haspopup="dialog"
+                        onClick={() => openOnboardingSelection(selectedApplication)}
                       >
                         {selectedApplication.onboardingStatus === 'PendingSubmission'
                           ? 'Resend Onboarding & Banking Link'
@@ -774,6 +808,132 @@ export default function TutorApplicationReview({
                     </button>
                     <button type="button" className="btn tutor-review-outline-button tutor-review-reject-button" disabled={Boolean(reviewingApplicationId)} onClick={() => handleReview(selectedApplication, 'Rejected')}>
                       {reviewingApplicationId === selectedApplication.id ? 'Saving…' : 'Reject'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </footer>
+          </section>
+        </div>
+      )}
+      {onboardingSelectionApplication && (
+        <div
+          className="tutor-review-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !sendingOnboarding) {
+              setOnboardingSelectionApplication(null);
+            }
+          }}
+        >
+          <section
+            className={`tutor-review-modal ${styles.onboardingOfferingModal}`}
+            role="dialog"
+            aria-modal="true"
+            aria-busy={sendingOnboarding}
+            aria-labelledby="tutor-onboarding-offerings-title"
+          >
+            <header className="tutor-review-modal-header">
+              <div>
+                <p className="tutor-review-eyebrow">Tutor onboarding</p>
+                <h2 id="tutor-onboarding-offerings-title">
+                  Select approved subjects and modules
+                </h2>
+                <p>
+                  Choose the offerings {onboardingSelectionApplication.applicantName}
+                  {' '}has been selected for. Only these will be added to the tutor profile.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="tutor-review-modal-close"
+                aria-label="Close module selection"
+                disabled={sendingOnboarding}
+                onClick={() => setOnboardingSelectionApplication(null)}
+              >
+                <X size={20} />
+              </button>
+            </header>
+            <div className={styles.onboardingOfferingList}>
+              {(onboardingSelectionApplication.courseOfferings || []).map((offering) => (
+                <label
+                  className={styles.onboardingOfferingOption}
+                  key={offering.id}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedOnboardingOfferingIds.includes(offering.id)}
+                    disabled={sendingOnboarding || Boolean(onboardingSendSuccess)}
+                    onChange={(event) => {
+                      setSelectedOnboardingOfferingIds((current) => (
+                        event.target.checked
+                          ? [...current, offering.id]
+                          : current.filter((id) => id !== offering.id)
+                      ));
+                    }}
+                  />
+                  <span>
+                    <strong>{offering.name}</strong>
+                    {offering.gradeOrLevel && <small>{offering.gradeOrLevel}</small>}
+                  </span>
+                </label>
+              ))}
+              {(onboardingSelectionApplication.courseOfferings || []).length === 0 && (
+                <p className={styles.onboardingOfferingEmpty}>
+                  No applied-for subjects or modules are available to select.
+                </p>
+              )}
+            </div>
+            {onboardingSelectionError && (
+              <p className="tutor-review-alert tutor-review-alert--error" role="alert">
+                {onboardingSelectionError}
+              </p>
+            )}
+            {sendingOnboarding && (
+              <p className={styles.onboardingSendingStatus} role="status" aria-live="polite">
+                <LoaderCircle size={18} aria-hidden="true" />
+                Sending the onboarding link. Loading...
+              </p>
+            )}
+            {onboardingSendSuccess && (
+              <p className={styles.onboardingSendSuccess} role="status" aria-live="polite">
+                {onboardingSendSuccess}
+              </p>
+            )}
+            <footer className="tutor-review-modal-footer">
+              <span className={styles.onboardingSelectionCount}>
+                {selectedOnboardingOfferingIds.length} selected
+              </span>
+              <div className="tutor-review-row-actions">
+                {onboardingSendSuccess ? (
+                  <button
+                    type="button"
+                    className="btn tutor-review-outline-button"
+                    onClick={() => setOnboardingSelectionApplication(null)}
+                  >
+                    Done
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn tutor-review-outline-button"
+                      disabled={sendingOnboarding}
+                      onClick={() => setOnboardingSelectionApplication(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-purple"
+                      disabled={
+                        sendingOnboarding ||
+                        Boolean(reviewingApplicationId) ||
+                        selectedOnboardingOfferingIds.length === 0
+                      }
+                      onClick={handleSendOnboarding}
+                    >
+                      {sendingOnboarding ? 'Sending…' : 'Send onboarding link'}
                     </button>
                   </>
                 )}

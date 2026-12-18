@@ -27,10 +27,14 @@ export function updateTutorApplicationStatus(
   });
 }
 
-export function sendTutorOnboardingLink(id) {
+export function sendTutorOnboardingLink(id, courseOfferingIds) {
   return requestApi(
     `/api/tutor-applications/${encodeURIComponent(id)}/send-onboarding`,
-    { method: 'POST' }
+    {
+      method: 'POST',
+      timeoutMs: 90_000,
+      body: { courseOfferingIds },
+    }
   );
 }
 

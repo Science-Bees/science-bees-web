@@ -895,6 +895,77 @@
   margin-left: auto;
 }
 
+.reviewScope .onboardingOfferingModal {
+  width: min(100%, 620px);
+}
+.onboardingOfferingList {
+  display: grid;
+  max-height: min(55vh, 32rem);
+  gap: 0.6rem;
+  overflow-y: auto;
+  padding: 1rem 1.2rem;
+}
+.onboardingOfferingOption {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.onboardingOfferingOption input {
+  flex: 0 0 auto;
+  accent-color: #7040bb;
+}
+.onboardingOfferingOption span {
+  display: grid;
+  gap: 0.2rem;
+}
+.onboardingOfferingOption small,
+.onboardingOfferingEmpty,
+.onboardingSelectionCount {
+  color: var(--portal-muted);
+}
+.onboardingOfferingEmpty {
+  margin: 0;
+  padding: 0.75rem 0;
+}
+.onboardingSelectionCount {
+  margin-right: auto;
+}
+
+.onboardingSendingStatus,
+.onboardingSendSuccess {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 1.2rem 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid;
+  border-radius: 6px;
+  line-height: 1.5;
+}
+.onboardingSendingStatus {
+  border-color: #b6d5e0;
+  background: #edf7fa;
+  color: #174b5e;
+}
+.onboardingSendingStatus svg {
+  flex: 0 0 auto;
+  animation: onboardingSpin 1s linear infinite;
+}
+.onboardingSendSuccess {
+  border-color: #8bc7a4;
+  background: #edf8f1;
+  color: #174e2d;
+}
+@keyframes onboardingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 
 @media (max-width: 900px) {.reviewScope :global(.tutor-review-kpis) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

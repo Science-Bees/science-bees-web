@@ -119,10 +119,10 @@ export default function TutorApplications({ currentTeamUser, activeView }) {
     });
   };
 
-  const handleSendOnboarding = (applicationId) => {
+  const handleSendOnboarding = (applicationId, courseOfferingIds) => {
     const application = applications.find((item) => item.id === applicationId);
     return withReviewLock(applicationId, async () => {
-      const result = await sendTutorOnboardingLink(applicationId);
+      const result = await sendTutorOnboardingLink(applicationId, courseOfferingIds);
       refreshApplications();
       return {
         application: {
