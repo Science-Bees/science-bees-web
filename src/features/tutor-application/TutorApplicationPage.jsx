@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { HS_GRADES } from '@shared/config';
 import { submitTutorApplication } from '@entities/tutor-application';
-import { getAvailableCourseOptions } from '@entities/course-offering';
+import { getTutorApplicationCourseOptions } from '@entities/course-offering';
 import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
 import styles from './TutorApplicationPage.module.css';
 
@@ -60,7 +60,7 @@ export default function TutorApplicationPage({ onBack }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    getAvailableCourseOptions(division, '', '', controller.signal)
+    getTutorApplicationCourseOptions(division, controller.signal)
       .then((options) => {
         if (controller.signal.aborted) return;
         const subjectsForDivision = options;

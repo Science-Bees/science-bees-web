@@ -2,10 +2,13 @@ export {
   adjustCompanyReserve,
   closeFinancialMonth,
   confirmPayout,
+  correctRegistrationPrice,
   createFinanceTransaction,
   deleteFinanceTransaction,
   getAnnualFinancialSummary,
   getDepartmentBudgets,
+  getFinancePricingDetails,
+  getRegistrationPriceCorrectionCandidates,
   getFinanceTransactions,
   getFinancialSummary,
   getPayouts,
@@ -14,3 +17,4 @@ export {
   saveDepartmentBudget,
   updateFinanceTransaction,
 } from './api/financeApi.js';
+export { default as FinancePricingDetails } from './ui/FinancePricingDetails.jsx';

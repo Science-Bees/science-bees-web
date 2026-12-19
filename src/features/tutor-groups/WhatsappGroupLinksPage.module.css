@@ -1,0 +1,174 @@
+.page {
+  display: grid;
+  gap: 20px;
+  color: #26343a;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.header h1 {
+  margin: 0;
+  color: #193f51;
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+}
+
+.header p {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: #65747a;
+}
+
+.eyebrow {
+  margin: 0 0 6px !important;
+  color: #a56d13 !important;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.refreshButton,
+.saveButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #cbd6d6;
+  border-radius: 8px;
+  background: #fff;
+  color: #214958;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.saveButton {
+  border-color: #214958;
+  background: #214958;
+  color: #fff;
+}
+
+.refreshButton:disabled,
+.saveButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+.groupList {
+  display: grid;
+  gap: 12px;
+}
+
+.groupCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid #e0e7e4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.groupDetails h2 {
+  margin: 0;
+  color: #193f51;
+  font-size: 1.15rem;
+}
+
+.groupDetails > p:not(.eyebrow) {
+  margin: 8px 0;
+  color: #65747a;
+}
+
+.currentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #214958;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.linkForm {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
+.linkForm label {
+  color: #53656a;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.linkForm input {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #d5ddda;
+  border-radius: 8px;
+  color: #26343a;
+  font: inherit;
+}
+
+.saveButton {
+  justify-self: start;
+  margin-top: 2px;
+}
+
+.status {
+  padding: 16px;
+  border: 1px solid #e0e7e4;
+  border-radius: 8px;
+  background: #fff;
+  color: #65747a;
+}
+
+.error,
+.notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+
+.error {
+  background: #fff0ef;
+  color: #9c2c27;
+}
+
+.notice {
+  background: #eff8f2;
+  color: #24633d;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .header > button {
+    align-self: flex-start;
+  }
+
+  .groupCard {
+    grid-template-columns: 1fr;
+  }
+}

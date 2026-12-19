@@ -39,44 +39,29 @@ export default function TutorInterviewWorkflow({
   const [savedInterviewAt, setSavedInterviewAt] = useState(application.interviewAt || '');
   const [meetingUrl, setMeetingUrl] = useState(application.interviewMeetingLinkUrl || '');
   const [busy, setBusy] = useState(false);
-  const [deliveryProcessing, setDeliveryProcessing] = useState(
-    application.interviewInvitationStatus === 'Pending'
-  );
-  const [emailSent, setEmailSent] = useState(() => (
-    application.interviewInvitationStatus === 'Sent' ||
-    application.interviewInvitationSentAtUtc
+  const [deliveryOverride, setDeliveryOverride] = useState(null);
+  const [requestError, setRequestError] = useState('');
+  const invitationStatus = application.interviewInvitationStatus;
+  const overrideMatches =
+    deliveryOverride &&
+    (invitationStatus === deliveryOverride.baseStatus ||
+     invitationStatus === deliveryOverride.targetStatus);
+  const deliveryProcessing = overrideMatches
+    ? deliveryOverride.processing
+    : invitationStatus === 'Pending';
+  const emailSent = overrideMatches
+    ? deliveryOverride.emailSent
+    : invitationStatus === 'Sent' ||
+        application.interviewInvitationSentAtUtc
       ? true
-      : application.interviewInvitationStatus === 'Failed' ||
-        application.interviewInvitationError
+      : invitationStatus === 'Failed'
         ? false
-        : null
-  ));
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (application.interviewInvitationStatus === 'Pending') {
-      setDeliveryProcessing(true);
-      setEmailSent(null);
-      setError('');
-      return;
-    }
-
-    if (application.interviewInvitationStatus === 'Sent') {
-      setDeliveryProcessing(false);
-      setEmailSent(true);
-      setError('');
-      return;
-    }
-
-    if (application.interviewInvitationStatus === 'Failed') {
-      setDeliveryProcessing(false);
-      setEmailSent(false);
-      setError(application.interviewInvitationError || 'The interview invitation email could not be sent.');
-    }
-  }, [
-    application.interviewInvitationError,
-    application.interviewInvitationStatus,
-  ]);
+        : null;
+  const error = requestError ||
+    (invitationStatus === 'Failed'
+      ? application.interviewInvitationError ||
+        'The interview invitation email could not be sent.'
+      : '');
 
   useEffect(() => {
     const updateMinimumInterviewAt = () => {
@@ -91,7 +76,7 @@ export default function TutorInterviewWorkflow({
 
   const saveInterview = async (event) => {
     event.preventDefault();
-    setError('');
+    setRequestError('');
     setBusy(true);
     try {
       const selectedTime = new Date(interviewAt);
@@ -107,28 +92,38 @@ export default function TutorInterviewWorkflow({
       setSavedInterviewAt(result.application.interviewAt || interviewAt);
       setMeetingUrl(result.application.interviewMeetingLinkUrl || '');
       if (result.processing || result.application.interviewInvitationStatus === 'Pending') {
-        setDeliveryProcessing(true);
-        setEmailSent(null);
-        setError('');
+        setDeliveryOverride({
+          baseStatus: application.interviewInvitationStatus,
+          targetStatus: 'Pending',
+          processing: true,
+          emailSent: null,
+        });
+        setRequestError('');
         return;
       }
 
-      setDeliveryProcessing(false);
-      setEmailSent(result.emailSent === true);
+      setDeliveryOverride({
+        baseStatus: application.interviewInvitationStatus,
+        targetStatus: result.application.interviewInvitationStatus,
+        processing: false,
+        emailSent: result.emailSent === true,
+      });
       if (result.emailError) {
-        setError(`Interview scheduled, but the invitation email was not sent: ${result.emailError}`);
+        setRequestError(
+          `Interview scheduled, but the invitation email was not sent: ${result.emailError}`
+        );
       } else if (result.notificationWarning) {
-        setError(result.notificationWarning);
+        setRequestError(result.notificationWarning);
       }
     } catch (requestError) {
-      setError(requestError.message || 'The interview could not be scheduled.');
+      setRequestError(requestError.message || 'The interview could not be scheduled.');
     } finally {
       setBusy(false);
     }
   };
 
   const retryInvitation = async () => {
-    setError('');
+    setRequestError('');
     setBusy(true);
     try {
       const result = await onResendInvitation(application.id);
@@ -138,18 +133,28 @@ export default function TutorInterviewWorkflow({
       setSavedInterviewAt(result.application.interviewAt || savedInterviewAt);
       setMeetingUrl(result.application.interviewMeetingLinkUrl || meetingUrl);
       if (result.processing || result.application.interviewInvitationStatus === 'Pending') {
-        setDeliveryProcessing(true);
-        setEmailSent(null);
-        setError('');
+        setDeliveryOverride({
+          baseStatus: application.interviewInvitationStatus,
+          targetStatus: 'Pending',
+          processing: true,
+          emailSent: null,
+        });
+        setRequestError('');
         return;
       }
 
-      setDeliveryProcessing(false);
-      setEmailSent(result.emailSent === true);
-      if (result.emailError) setError(result.emailError);
-      else if (result.notificationWarning) setError(result.notificationWarning);
+      setDeliveryOverride({
+        baseStatus: application.interviewInvitationStatus,
+        targetStatus: result.application.interviewInvitationStatus,
+        processing: false,
+        emailSent: result.emailSent === true,
+      });
+      if (result.emailError) setRequestError(result.emailError);
+      else if (result.notificationWarning) setRequestError(result.notificationWarning);
     } catch (requestError) {
-      setError(requestError.message || 'The interview invitation could not be sent.');
+      setRequestError(
+        requestError.message || 'The interview invitation could not be sent.'
+      );
     } finally {
       setBusy(false);
     }

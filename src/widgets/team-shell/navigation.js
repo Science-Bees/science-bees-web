@@ -2,6 +2,7 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileSearch,
@@ -33,7 +34,10 @@ const TUTOR_APPLICATION_NAV = {
   icon: Users,
   children: [
     { id: 'tutor-applications', label: 'Applications', icon: ClipboardList },
-    { id: 'tutor-interview-rooms', label: 'Interview rooms', icon: CalendarDays },
+    { id: 'tutor-assessments', label: 'Assessments', icon: ClipboardCheck },
+    { id: 'tutor-interview-scheduling', label: 'Interview scheduling', icon: CalendarDays },
+    { id: 'tutor-interview-rooms', label: 'Shared meeting rooms', icon: CalendarDays },
+    { id: 'tutor-groups', label: 'Groups', icon: BookOpen },
   ],
 };
 
@@ -51,6 +55,8 @@ const SUPA_ADMIN_NAV = [
     items: [
       { id: 'team', label: 'Team Members', icon: Users },
       TUTOR_APPLICATION_NAV,
+      { id: 'tutor-whatsapp-groups', label: 'Tutor WhatsApp groups', icon: Users },
+      { id: 'tutor-availability-overview', label: 'Tutor schedules', icon: CalendarDays },
       { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
     ],
   },
@@ -59,6 +65,7 @@ const SUPA_ADMIN_NAV = [
     label: 'Organization',
     items: [
       { id: 'company-info', label: 'Company Info', icon: Building2 },
+      { id: 'price-settings', label: 'Price settings', icon: CreditCard },
     ],
   },
   {
@@ -78,6 +85,9 @@ const OPERATIONS_NAV = [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'team', label: 'Team Members', icon: Users },
       { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
+      { id: 'tutor-whatsapp-groups', label: 'Tutor WhatsApp groups', icon: Users },
+      { id: 'tutor-groups', label: 'Tutor groups', icon: BookOpen },
+      { id: 'tutor-availability-overview', label: 'Tutor schedules', icon: CalendarDays },
     ],
   },
   {
@@ -99,6 +109,7 @@ const ROLE_NAV = {
     { id: 'dashboard', label: 'Academic Dashboard', icon: LayoutDashboard },
     { id: 'registrations', label: 'Registrations', icon: ClipboardList },
     TUTOR_APPLICATION_NAV,
+    { id: 'tutor-availability-overview', label: 'Tutor schedules', icon: CalendarDays },
     { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
   ],
   finance: [

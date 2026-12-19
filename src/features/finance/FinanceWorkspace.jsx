@@ -6,6 +6,7 @@ import {
   confirmPayout,
   createFinanceTransaction,
   deleteFinanceTransaction,
+  FinancePricingDetails,
   getAnnualFinancialSummary,
   getDepartmentBudgets,
   getFinanceTransactions,
@@ -486,6 +487,7 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
     );
   };
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
   const transactionTable = useReactTable({
     data: transactions,
     columns: TRANSACTION_COLUMNS,
@@ -569,6 +571,10 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
       {error?.key === requestKey && <p className={styles.error} role="alert">{error.message}</p>}
       {message?.key === pageKey && <p className={styles.success} role="status">{message.text}</p>}
       {loading && <p className={styles.notice} role="status">Loading financial records…</p>}
+
+      {!loading && ['dashboard', 'finances'].includes(activeView) && (
+        <FinancePricingDetails />
+      )}
 
       {!loading && summary && (activeView === 'dashboard' || activeView === 'finances') && (
         <div className={styles.metrics}>

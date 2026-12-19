@@ -203,9 +203,20 @@
   justify-content: space-between;
   color: #64748b;
   font-size: 0.78rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
-.pagination button {
+.pagination label,
+.pageControls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.pagination select,
+.pagination button,
+.pageControls button {
   min-height: 38px;
   padding: 0.55rem 0.8rem;
   border: 1px solid #cbd5e1;
@@ -214,6 +225,10 @@
   color: #5b39a8;
   font-weight: 700;
   cursor: pointer;
+}
+
+.pageControls button {
+  min-height: 38px;
 }
 
 .pagination button:disabled {

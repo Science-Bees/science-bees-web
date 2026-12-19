@@ -137,6 +137,30 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
     try {
       const formData = new FormData(event.currentTarget);
       const customBank = values.bankName === 'Other';
+      const contactPersons = [
+        {
+          slotNumber: 1,
+          fullName: values.contact1FullName,
+          relationship: values.contact1Relationship,
+          phone: values.contact1Phone,
+          email: values.contact1Email,
+        },
+      ];
+      if ([
+        values.contact2FullName,
+        values.contact2Relationship,
+        values.contact2Phone,
+        values.contact2Email,
+      ].some((value) => value.trim())) {
+        contactPersons.push({
+          slotNumber: 2,
+          fullName: values.contact2FullName,
+          relationship: values.contact2Relationship,
+          phone: values.contact2Phone,
+          email: values.contact2Email,
+        });
+      }
+
       const result = await submitTutorOnboarding({
         token,
         legalFullName: values.legalFullName,
@@ -157,22 +181,7 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
           accountNumber: values.accountNumber,
           confirmAccountNumber: values.confirmAccountNumber,
         },
-        contactPersons: [
-          {
-            slotNumber: 1,
-            fullName: values.contact1FullName,
-            relationship: values.contact1Relationship,
-            phone: values.contact1Phone,
-            email: values.contact1Email,
-          },
-          {
-            slotNumber: 2,
-            fullName: values.contact2FullName,
-            relationship: values.contact2Relationship,
-            phone: values.contact2Phone,
-            email: values.contact2Email,
-          },
-        ],
+        contactPersons,
         charterAccepted: values.charterAccepted,
         bankConfirmationFile,
         honeypotValue: formData.get('sb_contact_check') || '',

@@ -32,6 +32,17 @@ function schedulesOverlap(first, second) {
   }));
 }
 
+function normalizeLevel(value) {
+  return String(value || '').trim().replace(/^grade\s+/i, '').toLowerCase();
+}
+
+function formatInvoiceDate(value) {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString('en-ZA')
+    : 'Date unavailable';
+}
+
 function SelectedGroupPicker({
   division,
   selectedSubjects,
@@ -240,7 +251,7 @@ export default function RegisterForm({
   const continuingFullYearModules = renewalSource?.activeFullYearModules || EMPTY_ACTIVE_MODULES;
   const optionsForLevel = useMemo(
     () => courseOptions.filter((option) =>
-      option.gradeOrYear === selectedLevel &&
+      normalizeLevel(option.gradeOrYear) === normalizeLevel(selectedLevel) &&
       !(option.term === 'FULL_YEAR' && continuingFullYearModules.some((module) =>
         module.subject === option.subject && module.academicYear === option.academicYear
       ))
@@ -335,6 +346,17 @@ export default function RegisterForm({
     setSubmitError('');
     setIsSubmitting(true);
     const honeypotValue = e.currentTarget.elements.namedItem('sb_contact_check')?.value || '';
+    const selectedTutorGroups = selectedSubjects.map((subject) => {
+      const option = optionsForLevel.find((item) => item.subject === subject);
+      const group = option?.groups.find((item) => item.id === selectedGroupIds[subject]);
+      return {
+        subject,
+        tutorGroupId: selectedGroupIds[subject],
+        academicYear: option?.academicYear,
+        term: option?.term,
+        schedule: group?.schedule || [],
+      };
+    });
 
     const payload = {
       division,
@@ -353,15 +375,12 @@ export default function RegisterForm({
       ...(division === 'UNI' ? {
         intake,
       } : {}),
-      selectedTutorGroups: selectedSubjects.map((subject) => {
-        const option = optionsForLevel.find((item) => item.subject === subject);
-        return {
-          subject,
-          tutorGroupId: selectedGroupIds[subject],
-          academicYear: option?.academicYear,
-          term: option?.term,
-        };
-      }),
+      selectedTutorGroups: selectedTutorGroups.map((selection) => ({
+        subject: selection.subject,
+        tutorGroupId: selection.tutorGroupId,
+        academicYear: selection.academicYear,
+        term: selection.term,
+      })),
       ...(division === 'HS'
         ? { frequency, currentLevel, schoolName, primaryGoal }
         : {}),
@@ -376,7 +395,16 @@ export default function RegisterForm({
             selectedTutorGroups: payload.selectedTutorGroups,
           })
         : await onRegister(payload);
-      setConfirmedInvoice(record);
+      setConfirmedInvoice({
+        ...record,
+        createdAtUtc: record.createdAtUtc || new Date().toISOString(),
+        packageAmount: record.packageAmount ?? billing.packageTotal,
+        additionalAmount: record.additionalAmount ?? billing.addOnTotal,
+        discountAmount: record.discountAmount ?? billing.discountAmount,
+        discountApplied: record.discountApplied ??
+          (billing.discountAmount > 0 ? pricing.discountName : null),
+        selectedTutorGroups,
+      });
       setStudentName('');
       setStudentEmail('');
       setWhatsapp('');
@@ -407,7 +435,7 @@ export default function RegisterForm({
       `• Subjects: ${inv.subjects.join(', ')}\n` +
       (inv.frequency ? `• Preferred frequency: ${inv.frequency}\n` : '') +
       (inv.selectedTutorGroups?.length
-        ? `• Selected classes: ${inv.selectedTutorGroups.map((selection) => `${selection.subject} · ${getAcademicTermLabel(selection.term)} ${selection.academicYear} (${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}-${slot.endTime}`).join(', ')})`).join('; ')}\n`
+        ? `• Selected classes: ${inv.selectedTutorGroups.map((selection) => `${selection.subject} · ${getAcademicTermLabel(selection.term)} ${selection.academicYear} (${(selection.schedule || []).map((slot) => `${slot.day} ${slot.startTime}-${slot.endTime}`).join(', ')})`).join('; ')}\n`
         : '') +
       `• Monthly quote: R${inv.totalAmount}\n` +
       `Please confirm the payment instructions. I will send proof of payment after I have paid.`;
@@ -452,7 +480,7 @@ export default function RegisterForm({
               </header>
               <div className="registration-invoice-meta">
                 <p><strong>Invoice No:</strong> {confirmedInvoice.id}</p>
-                <p><strong>Date:</strong> {new Date(confirmedInvoice.createdAt).toLocaleDateString('en-ZA')}</p>
+                <p><strong>Date:</strong> {formatInvoiceDate(confirmedInvoice.createdAtUtc || confirmedInvoice.createdAt)}</p>
               </div>
               <h4>Billed to</h4>
               <p><strong>Guarantor:</strong> {confirmedInvoice.guarantorName} · {confirmedInvoice.invoiceEmail}</p>
@@ -462,7 +490,7 @@ export default function RegisterForm({
                 .map((selection) => `${selection.subject} · ${getAcademicTermLabel(selection.term)} ${selection.academicYear}`)
                 .join('; ') || confirmedInvoice.subjects.join(', ')}</p>
               <p><strong>Selected class times:</strong> {(confirmedInvoice.selectedTutorGroups || [])
-                .map((selection) => `${selection.subject} · ${selection.schedule.map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`)
+                .map((selection) => `${selection.subject} · ${(selection.schedule || []).map((slot) => `${slot.day} ${slot.startTime}–${slot.endTime}`).join(', ')}`)
                 .join('; ')}</p>
               <table className="registration-invoice-lines">
                 <tbody>

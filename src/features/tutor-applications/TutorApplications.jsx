@@ -7,21 +7,31 @@ import {
   sendTutorOnboardingLink,
   updateTutorApplicationStatus,
 } from '@entities/tutor-application';
+import { createTutorAssessmentAssignment } from '@entities/tutor-assessment';
 import TutorApplicationReview from './TutorApplicationReview.jsx';
-import TutorInterviewMeetingLinkManager from './TutorInterviewMeetingLinkManager.jsx';
+import TutorAssessmentWorkspace from './TutorAssessmentWorkspace.jsx';
+import InterviewMeetingLinkManager from './InterviewMeetingLinkManager.jsx';
+import TutorInterviewSchedulingPage from './TutorInterviewSchedulingPage.jsx';
 import styles from './TutorApplications.module.css';
 
 function adaptApplication(application) {
   const courseOfferings = application.courseOfferings || [];
+  const isApproved = application.status?.toLowerCase() === 'approved';
+  const approvedCourseOfferings = application.approvedCourseOfferings || [];
+  const displayedOfferings = isApproved && approvedCourseOfferings.length
+    ? approvedCourseOfferings
+    : courseOfferings;
   return {
     ...application,
     applicantName: `${application.firstName} ${application.surname}`.trim(),
     qualification: application.occupation,
     submittedAt: application.submittedAtUtc,
     courseOfferings,
-    subjects: courseOfferings.length
-      ? courseOfferings.map(({ name, gradeOrLevel }) => (
-        gradeOrLevel ? `${name} · ${gradeOrLevel}` : name
+    approvedCourseOfferings,
+    assignedTutorGroups: application.assignedTutorGroups || [],
+    subjects: displayedOfferings.length
+      ? displayedOfferings.map(({ name, gradeOrLevel, code }) => (
+        `${code ? `${code} · ` : ''}${name}${gradeOrLevel ? ` · ${gradeOrLevel}` : ''}`
       ))
       : application.subjects || [],
     cv: application.hasCv
@@ -98,26 +108,54 @@ export default function TutorApplications({ currentTeamUser, activeView }) {
   const handleReview = (applicationId, status, reviewPath, overrideOnboarding) => {
     const application = applications.find((item) => item.id === applicationId);
     return withReviewLock(applicationId, async () => {
-      const result = await updateTutorApplicationStatus(
-        applicationId,
-        status,
-        reviewPath,
-        overrideOnboarding
-      );
-      refreshApplications();
-      return {
-        application: {
+      try {
+        const result = await updateTutorApplicationStatus(
+          applicationId,
+          status,
+          reviewPath,
+          overrideOnboarding
+        );
+        const updatedApplication = {
           ...application,
           status: result.status,
           reviewPath: result.reviewPath,
           onboardingStatus: result.onboardingStatus,
-        },
-        emailSent: result.emailSent,
-        emailError: result.deliveryWarning,
-        accountProvisioned: result.accountProvisioned,
-      };
+        };
+        setApplications((current) => current.map((item) => (
+          item.id === applicationId ? updatedApplication : item
+        )));
+        refreshApplications();
+        return {
+          application: updatedApplication,
+          emailSent: result.emailSent,
+          emailQueued: result.emailQueued,
+          emailError: result.deliveryWarning,
+          accountProvisioned: result.accountProvisioned,
+        };
+      } catch (error) {
+        if (error.details === 'timeout') refreshApplications();
+        throw error;
+      }
     });
   };
+
+  const handleIssueAssessment = (applicationId, request) => withReviewLock(
+    applicationId,
+    async () => {
+      try {
+        const result = await createTutorAssessmentAssignment({
+          applicationId,
+          questions: request.questions,
+          timeLimitMinutes: request.timeLimitMinutes,
+        });
+        refreshApplications();
+        return result;
+      } catch (error) {
+        if (error.details === 'timeout') refreshApplications();
+        throw error;
+      }
+    }
+  );
 
   const handleSendOnboarding = (applicationId, courseOfferingIds) => {
     const application = applications.find((item) => item.id === applicationId);
@@ -225,9 +263,31 @@ export default function TutorApplications({ currentTeamUser, activeView }) {
   };
 
   return (
-    <section className={styles.workspace} aria-label="Tutor application review workspace">
+    <section className={styles.workspace} aria-label="Tutor recruitment workspace">
       {activeView === 'tutor-interview-rooms' ? (
-        <TutorInterviewMeetingLinkManager />
+        <InterviewMeetingLinkManager />
+      ) : activeView === 'tutor-assessments' ? (
+        <TutorAssessmentWorkspace
+          applications={applications}
+          loading={loading}
+          error={loadError}
+          reviewingApplicationId={reviewingApplicationId}
+          refreshSignal={refreshKey}
+          onRefresh={refreshApplications}
+          onIssueAssessment={handleIssueAssessment}
+          onReviewed={refreshApplications}
+        />
+      ) : activeView === 'tutor-interview-scheduling' ? (
+        <TutorInterviewSchedulingPage
+          applications={applications}
+          loading={loading}
+          error={loadError}
+          reviewingApplicationId={reviewingApplicationId}
+          onRefresh={refreshApplications}
+          onScheduleInterview={handleScheduleInterview}
+          onResendInterviewInvitation={handleResendInterviewInvitation}
+          onCompleteInterview={handleCompleteInterview}
+        />
       ) : (
         <TutorApplicationReview
           applications={applications}
@@ -237,9 +297,6 @@ export default function TutorApplications({ currentTeamUser, activeView }) {
           onRefresh={refreshApplications}
           onReview={handleReview}
           onSendOnboarding={handleSendOnboarding}
-          onScheduleInterview={handleScheduleInterview}
-          onResendInterviewInvitation={handleResendInterviewInvitation}
-          onCompleteInterview={handleCompleteInterview}
           allowOnboardingOverride={currentTeamUser?.role === 'supa_director'}
         />
       )}

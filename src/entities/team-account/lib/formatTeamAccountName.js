@@ -4,7 +4,7 @@ export function formatTeamAccountName(person, { includeHonorific = true } = {}) 
   const displayName = [firstName, surname].filter(Boolean).join(' ');
 
   if (!displayName) {
-    return person?.name?.trim() || person?.fullName?.trim() || '';
+    return person?.name?.trim() || '';
   }
 
   const honorific = includeHonorific

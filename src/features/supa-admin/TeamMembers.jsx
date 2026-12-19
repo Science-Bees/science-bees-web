@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   flexRender,
   getCoreRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
@@ -36,6 +37,8 @@ const EMPTY_ADD_FORM = {
   department: '',
   status: '',
 };
+
+const PAGE_SIZES = [10, 25, 50, 100];
 
 function DetailGrid({ children }) {
   return <dl className={styles.detailGrid}>{children}</dl>;
@@ -108,6 +111,7 @@ export default function TeamMembers({ currentUser }) {
       : 'tutors',
   );
   const [search, setSearch] = useState('');
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
   const [division, setDivision] = useState('');
   const [status, setStatus] = useState('');
   const [items, setItems] = useState([]);
@@ -211,7 +215,7 @@ export default function TeamMembers({ currentUser }) {
 
   const staffColumns = useMemo(() => [
     {
-      id: 'fullName',
+      id: 'name',
       header: 'Name',
       accessorFn: (staff) => formatTeamAccountName(staff),
     },
@@ -236,17 +240,31 @@ export default function TeamMembers({ currentUser }) {
     },
   ], []);
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
   const table = useReactTable({
     data: items,
     columns: activeTab === 'tutors' ? tutorColumns : staffColumns,
     getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    state: { pagination },
+    onPaginationChange: setPagination,
   });
+  const firstVisibleMember = items.length === 0
+    ? 0
+    : pagination.pageIndex * pagination.pageSize + 1;
+  const lastVisibleMember = Math.min(
+    (pagination.pageIndex + 1) * pagination.pageSize,
+    items.length,
+  );
   const memberProfileOpen = Boolean(selectedMember);
   const staffProfileOpen = activeTab === 'staff' && Boolean(selectedMember);
+  const isApprovedTutorDetail = selectedMember?.applicantStatus?.toLowerCase() === 'approved';
+  const approvedTutorOfferings = selectedMember?.approvedCourseOfferings || [];
 
   const switchTab = (tab) => {
     setActiveTab(tab);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
     setSearch('');
     setDivision('');
     setStatus('');
@@ -380,12 +398,13 @@ export default function TeamMembers({ currentUser }) {
     }
   };
   const handleStaffUpdated = (profile, updates) => {
+    const firstName = profile.firstName ?? selectedMember?.firstName;
+    const surname = profile.surname ?? selectedMember?.surname;
     setSelectedMember((current) => current && ({
       ...current,
-      name: profile.name || profile.fullName || current.name,
-      fullName: profile.fullName || profile.name || current.fullName,
-      firstName: profile.firstName ?? current.firstName,
-      surname: profile.surname ?? current.surname,
+      name: [firstName, surname].filter(Boolean).join(' ') || current.name,
+      firstName,
+      surname,
       honorificTitle: profile.honorificTitle ?? current.honorificTitle,
       username: profile.username ?? current.username,
       status: profile.status || updates.status || current.status,
@@ -453,7 +472,10 @@ export default function TeamMembers({ currentUser }) {
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPagination((current) => ({ ...current, pageIndex: 0 }));
+              }}
               placeholder={activeTab === 'tutors'
                 ? 'Search tutors'
                 : 'Search staff members'}
@@ -463,7 +485,10 @@ export default function TeamMembers({ currentUser }) {
             <select
               className={styles.filter}
               value={division}
-              onChange={(event) => setDivision(event.target.value)}
+              onChange={(event) => {
+                setDivision(event.target.value);
+                setPagination((current) => ({ ...current, pageIndex: 0 }));
+              }}
               aria-label="Filter tutors by division"
             >
               <option value="">All divisions</option>
@@ -474,7 +499,10 @@ export default function TeamMembers({ currentUser }) {
             <select
               className={styles.filter}
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPagination((current) => ({ ...current, pageIndex: 0 }));
+              }}
               aria-label="Filter staff by status"
             >
               <option value="">All statuses</option>
@@ -554,14 +582,47 @@ export default function TeamMembers({ currentUser }) {
           </table>
         </div>
 
-        {nextCursor && (
-          <div className={styles.pagination}>
-            <span>{items.length} records loaded</span>
+        <footer className={styles.pagination}>
+          <label>
+            Rows per page
+            <select
+              value={pagination.pageSize}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
+            >
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          <span>
+            Showing {firstVisibleMember}–{lastVisibleMember} of {items.length}
+            {nextCursor ? ' loaded' : ''}
+          </span>
+          <div className={styles.pageControls}>
+            <button
+              type="button"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Previous
+            </button>
+            <span>
+              Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
+            </span>
+            <button
+              type="button"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next
+            </button>
+          </div>
+          {nextCursor && (
             <button type="button" onClick={loadMore} disabled={loadingMore}>
               {loadingMore ? 'Loading…' : 'Load 50 more'}
             </button>
-          </div>
-        )}
+          )}
+        </footer>
       </div>
 
       {selectedMember && activeTab === 'staff' && (
@@ -743,7 +804,12 @@ export default function TeamMembers({ currentUser }) {
                     <DetailItem label="Role" value={selectedMember.role} />
                     <DetailItem label="Title" value={selectedMember.title} />
                     <DetailItem label="Division" value={selectedMember.division} />
-                    <DetailItem label="Primary subject" value={selectedMember.subject} />
+                    <DetailItem
+                      label="Primary subject"
+                      value={selectedMember.applicantStatus?.toLowerCase() === 'approved'
+                        ? selectedMember.approvedCourseOfferings?.[0]?.name || selectedMember.subject
+                        : selectedMember.subject}
+                    />
                     <DetailItem label="City" value={selectedMember.city} />
                     <DetailItem label="Province" value={selectedMember.province} />
                     <DetailItem label="Street address" value={selectedMember.address?.streetAddress} />
@@ -765,11 +831,23 @@ export default function TeamMembers({ currentUser }) {
                   </DetailGrid>
 
                   <DetailSection title="Subjects">
-                    {selectedMember.subjects?.length
-                      ? selectedMember.subjects.map((subject) => (
+                    {isApprovedTutorDetail
+                      ? approvedTutorOfferings.length
+                        ? approvedTutorOfferings.map((offering) => (
+                          <span className={styles.tag} key={offering.id}>
+                            {offering.code} · {offering.name} · {offering.gradeOrLevel}
+                          </span>
+                        ))
+                        : selectedMember.subjects?.length
+                          ? selectedMember.subjects.map((subject) => (
+                            <span className={styles.tag} key={subject}>{subject}</span>
+                          ))
+                          : <p className={styles.emptyDetail}>No linked course offerings recorded.</p>
+                      : selectedMember.subjects?.length
+                        ? selectedMember.subjects.map((subject) => (
                           <span className={styles.tag} key={subject}>{subject}</span>
                         ))
-                      : <p className={styles.emptyDetail}>No subjects recorded.</p>}
+                        : <p className={styles.emptyDetail}>No subjects recorded.</p>}
                   </DetailSection>
 
                   <DetailSection title="Contact persons">
@@ -785,7 +863,19 @@ export default function TeamMembers({ currentUser }) {
                   </DetailSection>
 
                   <DetailSection title="Tutor Groups">
-                    {selectedMember.tutorGroups?.length
+                    {isApprovedTutorDetail
+                      ? selectedMember.assignedTutorGroups?.length
+                        ? <ul className={styles.detailList}>
+                            {selectedMember.assignedTutorGroups.map((group) => (
+                              <li key={group.id}>
+                                {group.courseCode} · {group.courseName} · Tier {group.tier}
+                                {' · '}{group.division} · {group.gradeOrLevel}
+                                {' · '}{group.isActive ? 'Active' : 'Inactive'}
+                              </li>
+                            ))}
+                          </ul>
+                        : <p className={styles.emptyDetail}>No group yet.</p>
+                      : selectedMember.tutorGroups?.length
                       ? <ul className={styles.detailList}>
                           {selectedMember.tutorGroups.map((group) => (
                             <li key={group}>{group}</li>

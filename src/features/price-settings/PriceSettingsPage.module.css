@@ -1,0 +1,176 @@
+.page {
+  display: grid;
+  gap: 1.15rem;
+  padding-bottom: 2rem;
+  color: #140c28;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e8e4fc;
+}
+
+.heading h2 {
+  margin: 0.2rem 0 0;
+  color: #140c28;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.heading p {
+  margin: 0.45rem 0 0;
+  color: #716a7e;
+  line-height: 1.55;
+}
+
+.kicker {
+  color: #7c3aed !important;
+  font-size: 0.65rem !important;
+  font-weight: 850 !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.reference {
+  color: #766b88;
+  font-size: 0.65rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.form {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.form fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 1.15rem;
+  border: 1px solid #e8e4fc;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.form legend {
+  padding: 0 0.35rem;
+  color: #140c28;
+  font-weight: 850;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+}
+
+.grid label {
+  display: grid;
+  gap: 0.35rem;
+  color: #716a7e;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.grid input,
+.grid select {
+  min-height: 42px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #dcd4fc;
+  border-radius: 8px;
+  background: #fff;
+  color: #140c28;
+  font: inherit;
+}
+
+.grid input:hover,
+.grid select:hover {
+  border-color: #bba9f8;
+}
+
+.grid input:focus-visible,
+.grid select:focus-visible {
+  outline: 2px solid #8c50fc;
+  outline-offset: 2px;
+}
+
+.grid input[type='checkbox'] {
+  width: 22px;
+  min-height: 22px;
+}
+
+.form button {
+  justify-self: start;
+  padding: 0.75rem 1.1rem;
+  border: 0;
+  border-radius: 9px;
+  background: #8c50fc;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.form button:hover:not(:disabled) {
+  background: #7839ee;
+}
+
+.form button:focus-visible {
+  outline: 2px solid #8c50fc;
+  outline-offset: 3px;
+}
+
+.form button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.error,
+.success {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+}
+
+.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.loading {
+  margin: 0;
+  color: #716a7e;
+}
+
+@media (max-width: 700px) {
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .reference {
+    text-align: left;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form button {
+    width: 100%;
+  }
+}

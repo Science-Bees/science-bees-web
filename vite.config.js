@@ -6,6 +6,9 @@ const sourcePath = (layer) => fileURLToPath(new URL(`./src/${layer}`, import.met
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    chunkSizeWarningLimit: 900,
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:5000',

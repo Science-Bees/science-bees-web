@@ -3,7 +3,10 @@ import { HS_GRADES, SUBJECTS } from '@shared/config';
 
 export async function getAvailableCourseOptions(division, gradeOrYear, intake, signal) {
   const params = new URLSearchParams({ division });
-  if (gradeOrYear) params.set('gradeOrYear', gradeOrYear);
+  const normalizedLevel = division === 'HS' && typeof gradeOrYear === 'string'
+    ? gradeOrYear.trim().replace(/^Grade\s+/i, '')
+    : gradeOrYear;
+  if (normalizedLevel) params.set('gradeOrYear', normalizedLevel);
   if (intake) params.set('intake', intake);
   let options;
   try {
@@ -34,6 +37,14 @@ export async function getAvailableCourseOptions(division, gradeOrYear, intake, s
     );
   }
   return options;
+}
+
+export function getTutorApplicationCourseOptions(division, signal) {
+  const params = new URLSearchParams({ division });
+  return requestApi(
+    `/api/course-offerings/tutor-application-options?${params.toString()}`,
+    { signal },
+  );
 }
 
 export function getCourseOfferings(signal) {

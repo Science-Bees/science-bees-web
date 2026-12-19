@@ -339,6 +339,7 @@ export default function OfferedModules({ currentUser }) {
       },
     },
   ], []);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
   const table = useReactTable({
     data: offerings,
     columns,

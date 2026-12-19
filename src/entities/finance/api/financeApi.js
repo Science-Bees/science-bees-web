@@ -1,5 +1,26 @@
 import { requestApi } from '@shared/api';
 
+export function getFinancePricingDetails(signal) {
+  return requestApi('/api/finances/pricing-details', { signal });
+}
+
+export function getRegistrationPriceCorrectionCandidates({ limit = 50, search = '' } = {}, signal) {
+  return requestApi('/api/finances/registration-price-corrections', {
+    query: { limit, search },
+    signal,
+  });
+}
+
+export function correctRegistrationPrice(registrationId, correction) {
+  return requestApi(
+    `/api/finances/registrations/${encodeURIComponent(registrationId)}/price-correction`,
+    {
+      method: 'PUT',
+      body: correction,
+    }
+  );
+}
+
 export function getFinancialSummary(period, signal) {
   return requestApi('/api/finances/summary', { query: { period }, signal });
 }

@@ -23,6 +23,7 @@ export function updateTutorApplicationStatus(
 ) {
   return requestApi(`/api/tutor-applications/${encodeURIComponent(id)}`, {
     method: 'PATCH',
+    timeoutMs: 30_000,
     body: { status, reviewPath, overrideOnboarding },
   });
 }
@@ -60,20 +61,20 @@ export function completeTutorInterview(id) {
   );
 }
 
-export function getTutorInterviewMeetingLinks(options = {}) {
-  return requestApi('/api/tutor-interview-meeting-links', options);
+export function getInterviewMeetingLinks(options = {}) {
+  return requestApi('/api/google-meet-links/interview', options);
 }
 
-export function createTutorInterviewMeetingLink(name, url) {
-  return requestApi('/api/tutor-interview-meeting-links', {
+export function createInterviewMeetingLink(name, url) {
+  return requestApi('/api/google-meet-links/interview', {
     method: 'POST',
     body: { name, url },
   });
 }
 
-export function setTutorInterviewMeetingLinkActive(id, isActive) {
+export function setInterviewMeetingLinkActive(id, isActive) {
   return requestApi(
-    `/api/tutor-interview-meeting-links/${encodeURIComponent(id)}/active`,
+    `/api/google-meet-links/interview/${encodeURIComponent(id)}/active`,
     { method: 'PATCH', body: { isActive } }
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { API_BASE_URL } from '@shared/api';
 
 const TURNSTILE_SCRIPT_URL =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -42,8 +43,20 @@ function loadTurnstileScript() {
   return turnstileScriptPromise;
 }
 
+function shouldBypassTurnstileInDevelopment() {
+  if (!import.meta.env.DEV) return false;
+
+  try {
+    const apiUrl = new URL(API_BASE_URL || window.location.origin, window.location.origin);
+    return ['localhost', '127.0.0.1', '::1'].includes(apiUrl.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export default function TurnstileWidget({ onVerify, resetKey = 0 }) {
   const siteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
+  const bypassInDevelopment = shouldBypassTurnstileInDevelopment();
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
   const onVerifyRef = useRef(onVerify);
@@ -54,7 +67,7 @@ export default function TurnstileWidget({ onVerify, resetKey = 0 }) {
   }, [onVerify]);
 
   useEffect(() => {
-    if (!siteKey) {
+    if (!siteKey || bypassInDevelopment) {
       onVerifyRef.current?.('');
       return undefined;
     }
@@ -91,7 +104,7 @@ export default function TurnstileWidget({ onVerify, resetKey = 0 }) {
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey]);
+  }, [siteKey, bypassInDevelopment]);
 
   useEffect(() => {
     if (widgetIdRef.current && window.turnstile) {
@@ -99,7 +112,7 @@ export default function TurnstileWidget({ onVerify, resetKey = 0 }) {
     }
   }, [resetKey]);
 
-  if (!siteKey) return null;
+  if (!siteKey || bypassInDevelopment) return null;
 
   return (
     <>

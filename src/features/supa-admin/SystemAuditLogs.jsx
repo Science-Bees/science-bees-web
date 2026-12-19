@@ -79,6 +79,7 @@ export default function SystemAuditLogs() {
     retry: false,
   });
   const page = query.data;
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
   const table = useReactTable({
     data: page?.items ?? [],
     columns,

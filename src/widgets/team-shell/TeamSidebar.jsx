@@ -12,6 +12,7 @@ import { formatTeamAccountName } from '@entities/team-account';
 import { Logo } from '@shared/ui';
 import { getTeamNavigation } from './navigation.js';
 import styles from './TeamSidebar.module.css';
+import './portal-pages.css';
 
 export default function TeamSidebar({
   currentUser,
@@ -237,7 +238,7 @@ export default function TeamSidebar({
           </div>
         </header>
         <main className={styles.main}>
-          <div className={styles.content}>{children}</div>
+          <div className={`${styles.content} team-portal-content`}>{children}</div>
         </main>
         {notificationsOpen && (
           <div className={styles.notificationPanel}>

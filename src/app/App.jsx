@@ -5,6 +5,7 @@ import { useRegistrations } from '@entities/registration';
 import { getCompanyProfile } from '@entities/company-profile';
 import { usePricing } from '@entities/pricing';
 import { PublicHomePage, TutorApplicationPage, TutorOnboardingPage } from '@pages/public';
+import { StudentFeedbackPage } from '@features/student-feedback';
 import { Navbar } from '@widgets/public-navigation';
 import { Logo } from '@shared/ui';
 import {
@@ -19,7 +20,18 @@ import { TeamLogin, TeamPasswordChange } from '@features/auth';
 import { SupaAdminDashboard, TeamMembers, SystemAuditLogs } from '@features/supa-admin';
 import { OfferedModules } from '@features/course-offerings';
 import { CompanyInformation } from '@features/company-info';
-import { TutorApplications, TutorAssessmentPage } from '@features/tutor-applications';
+import { PriceSettingsPage } from '@features/price-settings';
+import { RegistrationManagementPage } from '@features/registration-management';
+import {
+  TutorApplications,
+  TutorAssessmentPage,
+  TutorGroupAssignmentDialog,
+} from '@features/tutor-applications';
+import { TutorGroupsPage, WhatsappGroupLinksPage } from '@features/tutor-groups';
+import {
+  TutorAvailabilityOverviewPage,
+  TutorAvailabilityPage,
+} from '@features/tutor-availability';
 import { getTeamNavigation, TeamSidebar } from '@widgets/team-shell';
 import { TeamPortalWorkspace } from '@features/team-portal';
 import { FinanceWorkspace } from '@features/finance';
@@ -42,29 +54,15 @@ export default function App() {
   const [teamAuthLoading, setTeamAuthLoading] = useState(true);
   const [teamAuthError, setTeamAuthError] = useState('');
   const [activeTeamView, setActiveTeamView] = useState('dashboard');
+  const [tutorGroupCreateRequest, setTutorGroupCreateRequest] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [companyProfile, setCompanyProfile] = useState(null);
   const [companyProfileError, setCompanyProfileError] = useState('');
-  const {
-    registrations,
-    addRegistration,
-    shiftToEnrolled,
-    retryEnrollment,
-    replaceSubject,
-    toggleTutorConfirm,
-    loadRegistrations,
-    loadMoreRegistrations,
-    hasMoreRegistrations,
-    loadingMoreRegistrations,
-    registrationError,
-  } = useRegistrations();
+  const { addRegistration } = useRegistrations();
   const {
     pricing,
     pricingError,
     calculateTotal,
-    toggleDiscount,
-    updatePricing,
-    savePricingNow,
   } = usePricing();
   const [division, setDivision] = useState(() =>
     new URLSearchParams(window.location.search).get('division')?.toUpperCase() === 'UNI'
@@ -96,7 +94,9 @@ export default function App() {
   useEffect(() => {
     if (pathname !== '/team') return undefined;
     let active = true;
-    setTeamAuthLoading(true);
+    queueMicrotask(() => {
+      if (active) setTeamAuthLoading(true);
+    });
     getTeamSession()
       .then((session) => {
         if (!active) return;
@@ -181,6 +181,10 @@ export default function App() {
     );
   }
 
+  if (pathname.toLowerCase() === '/feedback') {
+    return <StudentFeedbackPage onBack={() => navigateTo('/')} />;
+  }
+
   if (pathname.toLowerCase() === '/tutor-assessment') {
     return (
       <TutorAssessmentPage
@@ -202,6 +206,7 @@ export default function App() {
       return (
         <TeamLogin
           onLoginSuccess={(user) => {
+            setTutorGroupCreateRequest(null);
             setCurrentTeamUser(user);
             setActiveTeamView(getDefaultTeamView(user));
           }}
@@ -215,6 +220,7 @@ export default function App() {
       try {
         await logoutTeam();
       } finally {
+        setTutorGroupCreateRequest(null);
         setCurrentTeamUser(null);
         setActiveTeamView('dashboard');
         setTeamAuthError('');
@@ -244,6 +250,13 @@ export default function App() {
       teamContent = (
         <CompanyInformation onProfileUpdated={setCompanyProfile} />
       );
+    } else if (activeTeamView === 'price-settings' && isSupaAdmin) {
+      teamContent = <PriceSettingsPage />;
+    } else if (
+      activeTeamView === 'registrations' &&
+      ['academic_head', 'supa_director'].includes(currentTeamUser.role)
+    ) {
+      teamContent = <RegistrationManagementPage />;
     } else if (activeTeamView === 'profile-settings') {
       teamContent = (
         <ProfileSettings
@@ -259,7 +272,60 @@ export default function App() {
     } else if (activeTeamView === 'bank-change-requests' && isFinancialOfficer) {
       teamContent = <BankDetailChangeRequests />;
     } else if (
-      ['tutor-applications', 'tutor-interview-rooms'].includes(activeTeamView) &&
+      activeTeamView === 'tutor-groups' &&
+      ['academic_head', 'supa_director', 'operations_manager'].includes(currentTeamUser.role)
+    ) {
+      teamContent = (
+        <>
+          <TutorGroupsPage
+            canAssignTutor={isOperationsManager}
+            onCreateGroup={(application, onComplete) => {
+              setTutorGroupCreateRequest({ application, onComplete });
+            }}
+          />
+          {tutorGroupCreateRequest && (
+            <TutorGroupAssignmentDialog
+              application={{
+                ...tutorGroupCreateRequest.application,
+                applicantName: `${tutorGroupCreateRequest.application.firstName} ${tutorGroupCreateRequest.application.surname}`.trim(),
+              }}
+              mode="create"
+              onClose={() => setTutorGroupCreateRequest(null)}
+              onComplete={() => {
+                tutorGroupCreateRequest.onComplete();
+                setTutorGroupCreateRequest(null);
+              }}
+            />
+          )}
+        </>
+      );
+    } else if (
+      activeTeamView === 'tutor-whatsapp-groups' &&
+      ['operations_manager', 'supa_director'].includes(currentTeamUser.role)
+    ) {
+      teamContent = <WhatsappGroupLinksPage />;
+    } else if (
+      activeTeamView === 'tutor-availability' &&
+      currentTeamUser.role === 'tutor'
+    ) {
+      teamContent = <TutorAvailabilityPage />;
+    } else if (
+      activeTeamView === 'tutor-availability-overview' &&
+      ['academic_head', 'supa_director', 'operations_manager'].includes(currentTeamUser.role)
+    ) {
+      teamContent = (
+        <TutorAvailabilityOverviewPage
+          canSyncOffering={['academic_head', 'supa_director'].includes(currentTeamUser.role)}
+          canAssignAvailabilityGroup={['operations_manager', 'supa_director'].includes(currentTeamUser.role)}
+        />
+      );
+    } else if (
+      [
+        'tutor-applications',
+        'tutor-assessments',
+        'tutor-interview-scheduling',
+        'tutor-interview-rooms',
+      ].includes(activeTeamView) &&
       ['academic_head', 'supa_director'].includes(currentTeamUser.role)
     ) {
       teamContent = (
@@ -317,15 +383,38 @@ export default function App() {
           if (view === 'team' && !isSupaAdmin && !isOperationsManager && !isFinancialOfficer) return;
           if (view === 'audit-logs' && !isSupaAdmin && !isOperationsManager) return;
           if (view === 'company-info' && !isSupaAdmin) return;
+          if (
+            view === 'tutor-whatsapp-groups' &&
+            !['operations_manager', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
           if (view === 'bank-change-requests' && !isFinancialOfficer) return;
           if (
-            ['tutor-applications', 'tutor-interview-rooms'].includes(view) &&
+            view === 'registrations' &&
             !['academic_head', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
+          if (view === 'tutor-availability' && currentTeamUser.role !== 'tutor') return;
+          if (
+            view === 'tutor-availability-overview' &&
+            !['academic_head', 'supa_director', 'operations_manager'].includes(currentTeamUser.role)
+          ) return;
+          if (
+            [
+              'tutor-applications',
+              'tutor-assessments',
+              'tutor-interview-scheduling',
+              'tutor-interview-rooms',
+            ].includes(view) &&
+            !['academic_head', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
+          if (
+            view === 'tutor-groups' &&
+            !['academic_head', 'supa_director', 'operations_manager'].includes(currentTeamUser.role)
           ) return;
           if (
             view === 'course-offerings' &&
             !['supa_director', 'academic_head', 'operations_manager'].includes(currentTeamUser.role)
           ) return;
+          setTutorGroupCreateRequest(null);
           setActiveTeamView(view);
         }}
         onLogout={handleTeamLogout}

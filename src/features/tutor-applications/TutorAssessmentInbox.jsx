@@ -42,7 +42,7 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString();
 }
 
-export default function TutorAssessmentInbox({ onReviewed }) {
+export default function TutorAssessmentInbox({ onReviewed, refreshSignal = 0 }) {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,7 +84,7 @@ export default function TutorAssessmentInbox({ onReviewed }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshSignal]);
 
   const openSubmission = async (id) => {
     setSelectedId(id);
@@ -113,7 +113,8 @@ export default function TutorAssessmentInbox({ onReviewed }) {
     setReviewError('');
     setReviewNotice('');
     try {
-      const result = await reviewTutorAssessment(submission.assignment.id, {
+      const assignmentId = submission.assignment.id;
+      const result = await reviewTutorAssessment(assignmentId, {
         passed: passed === 'true',
         reviewNotes,
         grades: grades.map((grade) => ({
@@ -121,14 +122,37 @@ export default function TutorAssessmentInbox({ onReviewed }) {
           score: Number(grade.score),
         })),
       });
-      setSubmission(result.assignment);
-      setReviewNotice(result.emailSent
-        ? 'Assessment reviewed. The application is now waiting for your final decision, and the applicant was emailed.'
-        : `Assessment review saved and the application is waiting for your final decision, but the result email failed: ${result.emailError}`);
+
+      let updatedSubmission = result?.assignment;
+      if (!updatedSubmission) {
+        updatedSubmission = await getTutorAssessmentAssignment(assignmentId);
+        if (updatedSubmission?.assignment?.status !== 'Reviewed') {
+          throw new Error(
+            'The review response was empty, and the saved assessment review could not be confirmed. Refresh before retrying.'
+          );
+        }
+      }
+
+      setSubmission(updatedSubmission);
+      if (result?.emailSent === true) {
+        setReviewNotice(
+          'Assessment reviewed. The application is now waiting for your final decision, and the applicant was emailed.'
+        );
+      } else if (result?.emailSent === false) {
+        setReviewNotice(
+          `Assessment review saved and the application is waiting for your final decision, but the result email failed: ${result.emailError || 'delivery status unavailable'}`
+        );
+      } else {
+        setReviewNotice(
+          'Assessment review saved and confirmed. The API did not return the result-email delivery status.'
+        );
+      }
       await refresh();
       await onReviewed?.();
     } catch (requestError) {
       setReviewError(requestError.message);
+      await refresh();
+      await onReviewed?.();
     } finally {
       setReviewing(false);
     }
@@ -192,7 +216,9 @@ export default function TutorAssessmentInbox({ onReviewed }) {
               {resendResults[assignment.id] && (
                 <div className="tutor-assessment-resend-result">
                   <small>
-                    {resendResults[assignment.id].emailSent
+                    {resendResults[assignment.id].emailQueued
+                      ? 'Invitation queued for delivery; the prior link is now invalid.'
+                      : resendResults[assignment.id].emailSent
                       ? 'Invitation email sent; the prior link is now invalid.'
                       : `Invitation email failed: ${resendResults[assignment.id].emailError}`}
                   </small>

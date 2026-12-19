@@ -1,0 +1,237 @@
+.page {
+  display: grid;
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: #24202b;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  color: var(--hive-green-dark);
+}
+
+.heading h1,
+.tutorHeading h2 {
+  margin: 0;
+  color: #24202b;
+}
+
+.heading > div > p:last-child,
+.tutorHeading > div > p:last-child {
+  margin: 0.4rem 0 0;
+  color: #675f6f;
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  color: #675f6f;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.tutorList {
+  display: grid;
+  max-height: 75vh;
+  gap: 0.5rem;
+  overflow: auto;
+}
+
+.tutorButton {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.8rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.6rem;
+  color: #24202b;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tutorButton span,
+.tutorButton small {
+  color: #675f6f;
+}
+
+.tutorButton .assignmentWarning {
+  color: #8d2424;
+  font-weight: 700;
+}
+
+.tutorButton.selected {
+  border-color: var(--hive-green-dark);
+  box-shadow: 0 0 0 1px var(--hive-green-dark);
+}
+
+.schedulePanel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.tutorHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tutorHeading h2 {
+  font-size: 1.15rem;
+}
+
+.tierBadge {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  color: #17613c;
+  background: #e8f5ed;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.selectionSummary {
+  color: #494252;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.meetRoomPanel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.65rem;
+  background: #fbfafc;
+}
+
+.meetRoomPanel h3 {
+  margin: 0;
+  color: #24202b;
+  font-size: 1rem;
+}
+
+.meetRoomPanel a {
+  display: inline-block;
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.roomSelect {
+  display: grid;
+  gap: 0.4rem;
+  color: #494252;
+  font-weight: 700;
+}
+
+.roomSelect select {
+  min-height: 2.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.45rem;
+  color: #24202b;
+  background: #fff;
+  font: inherit;
+}
+
+.warning,
+.error,
+.status {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.warning {
+  color: #80530d;
+  background: #fff3d8;
+}
+
+.warning ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.warning p {
+  margin: 0;
+}
+
+.syncButton {
+  margin-top: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.4rem;
+  color: #fff;
+  background: var(--hive-green-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.syncButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.error {
+  color: #8d2424;
+  background: #fff0ef;
+}
+
+.status {
+  color: #494252;
+  background: #f7f5fa;
+}
+
+.success {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.5rem;
+  color: #17613c;
+  background: #e8f5ed;
+}
+
+.status .spinner,
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tutorList {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    max-height: 40vh;
+  }
+}
+
+@media (max-width: 580px) {
+  .tutorHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

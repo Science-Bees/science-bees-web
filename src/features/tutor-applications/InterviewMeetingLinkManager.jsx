@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Plus, RefreshCw } from 'lucide-react';
 import {
-  createTutorInterviewMeetingLink,
-  getTutorInterviewMeetingLinks,
-  setTutorInterviewMeetingLinkActive,
+  createInterviewMeetingLink,
+  getInterviewMeetingLinks,
+  setInterviewMeetingLinkActive,
 } from '@entities/tutor-application';
 
 function formatSouthAfricanTime(value) {
@@ -17,7 +17,7 @@ function formatSouthAfricanTime(value) {
     });
 }
 
-export default function TutorInterviewMeetingLinkManager() {
+export default function InterviewMeetingLinkManager() {
   const [links, setLinks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -30,9 +30,9 @@ export default function TutorInterviewMeetingLinkManager() {
     setLoading(true);
     setError('');
     try {
-      setLinks(await getTutorInterviewMeetingLinks(signal ? { signal } : {}));
+      setLinks(await getInterviewMeetingLinks(signal ? { signal } : {}));
     } catch (requestError) {
-      if (!signal?.aborted) setError(requestError.message || 'Interview rooms could not be loaded.');
+      if (!signal?.aborted) setError(requestError.message || 'Shared meeting rooms could not be loaded.');
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -40,11 +40,11 @@ export default function TutorInterviewMeetingLinkManager() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getTutorInterviewMeetingLinks({ signal: controller.signal })
+    getInterviewMeetingLinks({ signal: controller.signal })
       .then((meetingLinks) => setLinks(meetingLinks))
       .catch((requestError) => {
         if (!controller.signal.aborted) {
-          setError(requestError.message || 'Interview rooms could not be loaded.');
+          setError(requestError.message || 'Shared meeting rooms could not be loaded.');
         }
       })
       .finally(() => {
@@ -59,13 +59,13 @@ export default function TutorInterviewMeetingLinkManager() {
     setError('');
     setNotice('');
     try {
-      const link = await createTutorInterviewMeetingLink(name.trim(), url.trim());
+      const link = await createInterviewMeetingLink(name.trim(), url.trim());
       setLinks((current) => [...current, link].sort((first, second) => first.name.localeCompare(second.name)));
       setName('');
       setUrl('');
-      setNotice('Interview room added to the available pool.');
+      setNotice('Shared meeting room added to the available pool.');
     } catch (requestError) {
-      setError(requestError.message || 'The interview room could not be added.');
+      setError(requestError.message || 'The shared meeting room could not be added.');
     } finally {
       setSaving(false);
     }
@@ -76,11 +76,11 @@ export default function TutorInterviewMeetingLinkManager() {
     setError('');
     setNotice('');
     try {
-      const updatedLink = await setTutorInterviewMeetingLinkActive(link.id, !link.isActive);
+      const updatedLink = await setInterviewMeetingLinkActive(link.id, !link.isActive);
       setLinks((current) => current.map((item) => item.id === updatedLink.id ? updatedLink : item));
       setNotice(`${updatedLink.name} ${updatedLink.isActive ? 'enabled' : 'disabled'}.`);
     } catch (requestError) {
-      setError(requestError.message || 'The interview room status could not be changed.');
+      setError(requestError.message || 'The shared meeting room status could not be changed.');
     } finally {
       setSaving(false);
     }
@@ -89,9 +89,11 @@ export default function TutorInterviewMeetingLinkManager() {
   return (
     <div className="portal-student-list tutor-interview-link-manager">
       <article className="portal-card">
-        <h3 className="portal-section-title">Interview meeting rooms</h3>
+        <h3 className="portal-section-title">Shared meeting rooms</h3>
         <p className="portal-muted">
-          Add meeting rooms for tutor interviews. Each room is reserved for 60 minutes. Disabling a room prevents new bookings but preserves already scheduled interviews.
+          Add valid Google Meet rooms for tutor classes and interviews. A room
+          cannot be assigned when its scheduled class or interview times overlap.
+          Disabling a room prevents new assignments and interview bookings.
         </p>
         <form className="tutor-interview-link-form" onSubmit={handleCreate}>
           <label>
@@ -105,7 +107,7 @@ export default function TutorInterviewMeetingLinkManager() {
             />
           </label>
           <label>
-            <span>Google Meet URL</span>
+            <span>Valid Google Meet URL</span>
             <input
               required
               type="url"
@@ -126,8 +128,8 @@ export default function TutorInterviewMeetingLinkManager() {
       <article className="portal-card">
         <div className="tutor-interview-link-heading">
           <div>
-            <h3 className="portal-section-title">Room availability</h3>
-            <p className="portal-muted">Upcoming and current bookings are shown in South African time.</p>
+            <h3 className="portal-section-title">Room assignments</h3>
+            <p className="portal-muted">Current usage, class schedules, and upcoming interviews are shown in South African time.</p>
           </div>
           <button type="button" className="btn portal-quiet-button" onClick={() => refresh()} disabled={loading || saving}>
             <RefreshCw size={15} className={loading ? 'is-spinning' : ''} />
@@ -135,9 +137,9 @@ export default function TutorInterviewMeetingLinkManager() {
           </button>
         </div>
         {loading && links.length === 0 ? (
-          <p className="portal-muted" role="status">Loading interview rooms…</p>
+          <p className="portal-muted" role="status">Loading shared meeting rooms…</p>
         ) : links.length === 0 ? (
-          <p className="portal-muted">No interview rooms have been added. Scheduling is blocked until at least one active room is available.</p>
+          <p className="portal-muted">No shared meeting rooms have been added. Class and interview room assignment is blocked until a valid room is available.</p>
         ) : (
           <div className="tutor-interview-link-list">
             {links.map((link) => (
@@ -151,7 +153,7 @@ export default function TutorInterviewMeetingLinkManager() {
                   </div>
                   <div className="tutor-interview-link-actions">
                     <span className={`tutor-interview-link-status${link.isInUse ? ' is-in-use' : ''}`}>
-                      {link.isInUse ? 'In use' : link.reservations.length > 0 ? 'Reserved' : link.isActive ? 'Active' : 'Disabled'}
+                      {link.isInUse ? 'In use' : link.reservations.length > 0 || link.classReservations?.length > 0 ? 'Reserved' : link.isActive ? 'Active' : 'Disabled'}
                     </span>
                     <button
                       type="button"
@@ -171,6 +173,20 @@ export default function TutorInterviewMeetingLinkManager() {
                         <span>
                           <strong>Reserved for:</strong>{' '}
                           {formatSouthAfricanTime(reservation.startsAtUtc)} – {formatSouthAfricanTime(reservation.endsAtUtc)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {link.classReservations?.length > 0 && (
+                  <ul className="tutor-interview-reservations">
+                    {link.classReservations.map((reservation) => (
+                      <li key={reservation.groupId}>
+                        <strong>{reservation.courseCode} · Tier {reservation.tier}</strong>
+                        <span>
+                          {reservation.tutorName} · {reservation.schedule
+                            .map((slot) => `${slot.dayOfWeek} ${slot.startTime}–${slot.endTime}`)
+                            .join(', ')}
                         </span>
                       </li>
                     ))}

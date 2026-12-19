@@ -158,7 +158,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
           <form onSubmit={handleSubmit} className={styles.form}>
             <HoneypotField />
             <label className={styles.field} htmlFor="team-identifier">
-              <span>Staff username or tutor email</span>
+              <span>Staff username or account email</span>
               <input
                 id="team-identifier"
                 type="text"
@@ -166,7 +166,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
                 maxLength={254}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Enter your staff username or tutor email"
+                placeholder="Enter your staff username or account email"
                 autoComplete="username"
               />
             </label>

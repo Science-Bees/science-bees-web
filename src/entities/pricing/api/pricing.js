@@ -37,6 +37,14 @@ export function getPricingManagement(signal) {
   return requestApi('/api/pricing/management', { signal });
 }
 
+export function savePricingManagement(settings) {
+  return requestApi('/api/pricing', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+}
+
 export function getCommissionNotice(signal) {
   return requestApi('/api/pricing/commission-notice', { signal });
 }

@@ -36,7 +36,7 @@ function formatName(member) {
   const honorific = member.honorificTitle
     ? `${member.honorificTitle}.`
     : '';
-  return [honorific, personName || member.fullName].filter(Boolean).join(' ');
+  return [honorific, personName].filter(Boolean).join(' ');
 }
 
 function getInitials(member) {
