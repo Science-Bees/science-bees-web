@@ -49,7 +49,11 @@
 .formGrid input,
 .formGrid select,
 .formGrid textarea,
-.tableWrap input {
+.tableWrap input,
+.tableWrap select,
+.vaultFilters select,
+.vaultFilters input,
+.overrideField input {
   min-width: 0;
   padding: 0.65rem 0.75rem;
   border: 1px solid #cbd5e1;
@@ -98,6 +102,197 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.readiness {
+  padding: 1rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.readinessHeader,
+.exportActions,
+.financeTabs,
+.vaultFilters,
+.vaultActions,
+.vaultCategories {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.readinessHeader {
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+
+.readinessHeader h3,
+.readinessHeader p,
+.alertsTable h4 {
+  margin: 0.25rem 0;
+}
+
+.readinessHeader p,
+.vaultDocument p,
+.panelHeader p {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.exportActions button,
+.financeTabs button,
+.vaultActions button,
+.chip,
+.selectedChip {
+  padding: 0.48rem 0.7rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #4c3482;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.financeTabs button[aria-pressed="true"],
+.selectedChip {
+  border-color: var(--portal-purple);
+  background: #f1eaff;
+}
+
+.readinessItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.55rem;
+}
+
+.readinessItem {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem;
+  border-radius: 0.55rem;
+  background: #f8fafc;
+  font-size: 0.76rem;
+}
+
+.readinessItem span {
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.readinessItem small {
+  color: #64748b;
+}
+
+.readinesspass {
+  color: #047857;
+}
+
+.readinessfail {
+  color: #b91c1c;
+}
+
+.readinesswarning,
+.readinesspending,
+.readinessExpiringIn30d {
+  color: #a16207;
+}
+
+.readinessExpired {
+  color: #b91c1c;
+}
+
+.alertsTable {
+  margin-top: 0.9rem;
+}
+
+.analytics {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.analytics summary {
+  color: #4c3482;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.financeTabs {
+  margin-top: 0.25rem;
+}
+
+.vaultFilters {
+  margin: 0.8rem 0;
+}
+
+.vaultFilters label,
+.overrideField {
+  display: grid;
+  gap: 0.3rem;
+  min-width: min(100%, 14rem);
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.vaultCategories {
+  align-items: flex-start;
+  margin: 0.8rem 0;
+}
+
+.chip {
+  text-align: left;
+}
+
+.vaultUpload,
+.vaultDocument {
+  padding: 0.9rem;
+  margin-top: 0.8rem;
+  border: 1px solid var(--portal-border);
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+.vaultModalBackdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 55%);
+}
+
+.vaultUpload {
+  width: min(100%, 48rem);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: 0 1rem 3rem rgb(15 23 42 / 25%);
+}
+
+.vaultDocument h4 {
+  margin: 0;
+}
+
+.vaultList {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.vaultActions {
+  margin-top: 0.6rem;
+}
+
+.payoutGeneration {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
 }
 
 .panel h4 {
@@ -294,11 +489,26 @@
   .columns {
     grid-template-columns: 1fr;
   }
+
+  .readinessHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .payoutGeneration {
+    justify-items: stretch;
+  }
 }
 
 @media (max-width: 480px) {
   .formGrid {
     grid-template-columns: 1fr;
+  }
+
+  @media print {
+    .workspace > :not(.readiness) {
+      display: none !important;
+    }
   }
 
   .fullWidth {

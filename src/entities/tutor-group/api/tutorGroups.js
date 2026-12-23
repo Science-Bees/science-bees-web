@@ -60,3 +60,10 @@ export function setTutorGroupWhatsappLink(groupId, url) {
     { method: 'PUT', body: { url } },
   );
 }
+
+export function removeTutorGroupWhatsappLink(groupId) {
+  return requestApi(
+    `/api/operations/tutor-group-whatsapp/${encodeURIComponent(groupId)}`,
+    { method: 'DELETE' },
+  );
+}

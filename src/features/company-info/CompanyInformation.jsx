@@ -30,6 +30,7 @@ const PROFILE_QUERY_KEY = ['company-profile'];
 const SECTIONS = [
   { id: 'organization', label: 'Organization & Contact', icon: Building2 },
   { id: 'banking', label: 'Banking', icon: CreditCard },
+  { id: 'agreements', label: 'Client agreements', icon: FileText },
   { id: 'files', label: 'Logo & Company Files', icon: FileText },
   { id: 'social', label: 'Social Links', icon: Link2 },
 ];
@@ -52,6 +53,22 @@ const PROFILE_FIELDS = {
     { key: 'bankAccountNumber', label: 'Account number', maxLength: 64 },
     { key: 'bankBranchCode', label: 'Branch code', maxLength: 32 },
   ],
+  agreements: [
+    {
+      key: 'highSchoolClientParentAgreementUrl',
+      label: 'High School client-parent agreement URL',
+      type: 'url',
+      maxLength: 2048,
+      link: true,
+    },
+    {
+      key: 'universityClientAgreementUrl',
+      label: 'University client agreement URL',
+      type: 'url',
+      maxLength: 2048,
+      link: true,
+    },
+  ],
 };
 
 function profileDraftFrom(profile = {}) {
@@ -65,6 +82,8 @@ function profileDraftFrom(profile = {}) {
     supportPhone: profile.supportPhone || '',
     address: profile.address || '',
     adminWhatsapp: profile.adminWhatsapp || '',
+    highSchoolClientParentAgreementUrl: profile.highSchoolClientParentAgreementUrl || '',
+    universityClientAgreementUrl: profile.universityClientAgreementUrl || '',
     bankName: profile.bankName || '',
     bankAccountName: profile.bankAccountName || '',
     bankAccountNumber: profile.bankAccountNumber || '',
@@ -84,11 +103,15 @@ function displayValue(value) {
   return value?.trim() || 'Not provided';
 }
 
-function Detail({ label, value }) {
+function Detail({ label, value, link = false }) {
   return (
     <div className={styles.detail}>
       <dt>{label}</dt>
-      <dd>{displayValue(value)}</dd>
+      <dd>
+        {link && value?.trim()
+          ? <a href={value} target="_blank" rel="noreferrer">{value}</a>
+          : displayValue(value)}
+      </dd>
     </div>
   );
 }
@@ -149,7 +172,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
 
   const saveProfile = async (event) => {
     event.preventDefault();
-    if (editingSection !== 'organization' && editingSection !== 'banking') return;
+    if (!['organization', 'banking', 'agreements'].includes(editingSection)) return;
     setProfileSaving(true);
     setError('');
     setNotice('');
@@ -428,6 +451,49 @@ export default function CompanyInformation({ onProfileUpdated }) {
                       key={field.key}
                       label={field.label}
                       value={profile[field.key]}
+                    />
+                  ))}
+                </dl>
+              )}
+            </div>
+          )}
+
+          {section === 'agreements' && (
+            <div>
+              <div className={styles.sectionHeading}>
+                <div>
+                  <h3>Client agreements</h3>
+                  <p>
+                    Add the agreement link sent with each registration invoice.
+                    High School registrations use the client-parent agreement;
+                    University registrations use the University client agreement.
+                  </p>
+                </div>
+                {!editingSection && (
+                  <button
+                    type="button"
+                    className={styles.editButton}
+                    onClick={() => beginEditing('agreements')}
+                  >
+                    <Pencil size={15} /> Edit
+                  </button>
+                )}
+              </div>
+              {editingSection === 'agreements' ? (
+                <form onSubmit={saveProfile}>
+                  <div className={styles.formGrid}>
+                    {renderProfileFields(PROFILE_FIELDS.agreements)}
+                  </div>
+                  {renderProfileEditActions()}
+                </form>
+              ) : (
+                <dl className={styles.detailGrid}>
+                  {PROFILE_FIELDS.agreements.map((field) => (
+                    <Detail
+                      key={field.key}
+                      label={field.label}
+                      value={profile[field.key]}
+                      link={field.link}
                     />
                   ))}
                 </dl>

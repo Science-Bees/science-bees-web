@@ -50,7 +50,7 @@ export const getApiBaseUrl = () => API_BASE_URL;
 export async function requestApi(path, options = {}) {
   const {
     responseType,
-    timeoutMs = 8000,
+    timeoutMs = 20_000,
     signal,
     ...requestOptions
   } = options;

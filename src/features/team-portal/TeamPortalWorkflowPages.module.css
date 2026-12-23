@@ -1,0 +1,169 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  color: #0f172a;
+}
+
+.page header h2 {
+  margin: 0.25rem 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.page header p {
+  margin: 0.25rem 0;
+  color: #475569;
+}
+
+.kicker {
+  color: #64748b !important;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.metric,
+.card,
+.logCard {
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  background: #fff;
+  box-shadow: 0 0.75rem 2rem rgb(15 23 42 / 5%);
+}
+
+.metric {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.metric span,
+.logCard span {
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.metric strong {
+  font-size: 1.5rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.card h3 {
+  margin: 0;
+}
+
+.card label,
+.pulseForm label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+}
+
+.card input,
+.card select,
+.card textarea,
+.pulseForm select,
+.pulseForm textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+.pulseForm textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.card textarea {
+  resize: vertical;
+}
+
+.card button,
+.pulseForm button,
+.tableWrap button {
+  width: fit-content;
+  min-height: 2.4rem;
+  padding: 0.5rem 0.85rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #123d35;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card button:disabled,
+.pulseForm button:disabled,
+.tableWrap button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tableWrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tableWrap th,
+.tableWrap td {
+  padding: 0.65rem;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.tableWrap th {
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.error {
+  color: #b42318 !important;
+}
+
+.logCard {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.logCard > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.pulseForm {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.5fr) minmax(220px, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+@media (max-width: 700px) {
+  .pulseForm {
+    grid-template-columns: 1fr;
+  }
+}

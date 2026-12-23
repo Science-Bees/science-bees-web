@@ -88,11 +88,11 @@ export function deleteCourseOffering(id) {
   return requestApi(`/api/course-offerings/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export function rollOverSemester(academicYear, sendRenewalEmails) {
+export function rollOverSemester(academicYear, sendRenewalEmails, fromTerm = 'S1') {
   return requestApi('/api/registrations/rollover-semester', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ academicYear, sendRenewalEmails }),
+    body: JSON.stringify({ academicYear, sendRenewalEmails, fromTerm }),
   });
 }
 

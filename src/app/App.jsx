@@ -21,7 +21,10 @@ import { SupaAdminDashboard, TeamMembers, SystemAuditLogs } from '@features/supa
 import { OfferedModules } from '@features/course-offerings';
 import { CompanyInformation } from '@features/company-info';
 import { PriceSettingsPage } from '@features/price-settings';
-import { RegistrationManagementPage } from '@features/registration-management';
+import {
+  PaymentVerificationPage,
+  RegistrationManagementPage,
+} from '@features/registration-management';
 import {
   TutorApplications,
   TutorAssessmentPage,
@@ -257,6 +260,11 @@ export default function App() {
       ['academic_head', 'supa_director'].includes(currentTeamUser.role)
     ) {
       teamContent = <RegistrationManagementPage />;
+    } else if (
+      activeTeamView === 'payment-verification' &&
+      ['financial_officer', 'operations_manager', 'supa_director'].includes(currentTeamUser.role)
+    ) {
+      teamContent = <PaymentVerificationPage currentUser={currentTeamUser} />;
     } else if (activeTeamView === 'profile-settings') {
       teamContent = (
         <ProfileSettings
@@ -269,8 +277,11 @@ export default function App() {
           }}
         />
       );
-    } else if (activeTeamView === 'bank-change-requests' && isFinancialOfficer) {
-      teamContent = <BankDetailChangeRequests />;
+    } else if (
+      activeTeamView === 'bank-change-requests' &&
+      (isFinancialOfficer || isSupaAdmin)
+    ) {
+      teamContent = <BankDetailChangeRequests currentUser={currentTeamUser} />;
     } else if (
       activeTeamView === 'tutor-groups' &&
       ['academic_head', 'supa_director', 'operations_manager'].includes(currentTeamUser.role)
@@ -279,6 +290,7 @@ export default function App() {
         <>
           <TutorGroupsPage
             canAssignTutor={isOperationsManager}
+            canManageGroups
             onCreateGroup={(application, onComplete) => {
               setTutorGroupCreateRequest({ application, onComplete });
             }}
@@ -387,10 +399,14 @@ export default function App() {
             view === 'tutor-whatsapp-groups' &&
             !['operations_manager', 'supa_director'].includes(currentTeamUser.role)
           ) return;
-          if (view === 'bank-change-requests' && !isFinancialOfficer) return;
+          if (view === 'bank-change-requests' && !isFinancialOfficer && !isSupaAdmin) return;
           if (
             view === 'registrations' &&
             !['academic_head', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
+          if (
+            view === 'payment-verification' &&
+            !['financial_officer', 'operations_manager', 'supa_director'].includes(currentTeamUser.role)
           ) return;
           if (view === 'tutor-availability' && currentTeamUser.role !== 'tutor') return;
           if (

@@ -1,4 +1,11 @@
 import { formatTeamAccountName } from '@entities/team-account';
+import {
+  MarketingSummaryPage,
+  OperationsDashboardPage,
+  TutorSessionDeliveryPage,
+  WelfarePulsePage,
+  WorkflowExperimentsPage,
+} from './TeamPortalWorkflowPages.jsx';
 import styles from './TeamPortalWorkspace.module.css';
 
 const PORTAL_LABELS = {
@@ -14,6 +21,25 @@ const PORTAL_LABELS = {
 
 export default function TeamPortalWorkspace({ currentUser, pageTitle }) {
   const portalLabel = PORTAL_LABELS[currentUser?.portalScope] || 'Team';
+
+  if (currentUser?.portalScope === 'operations' && pageTitle === 'Dashboard') {
+    return <OperationsDashboardPage />;
+  }
+  if (currentUser?.portalScope === 'tutor' && pageTitle === 'My Sessions') {
+    return <TutorSessionDeliveryPage currentUser={currentUser} />;
+  }
+  if (currentUser?.portalScope === 'marketing') {
+    return <MarketingSummaryPage />;
+  }
+  if (currentUser?.portalScope === 'wellness') {
+    return <WelfarePulsePage />;
+  }
+  if (
+    currentUser?.portalScope === 'supa_admin' &&
+    pageTitle === 'Workflow experiments'
+  ) {
+    return <WorkflowExperimentsPage />;
+  }
 
   return (
     <section className={styles.workspace} aria-labelledby="team-workspace-title">

@@ -8,6 +8,7 @@ import {
   FileSearch,
   HeartPulse,
   LayoutDashboard,
+  Link2,
   Megaphone,
   PiggyBank,
   Settings2,
@@ -55,9 +56,10 @@ const SUPA_ADMIN_NAV = [
     items: [
       { id: 'team', label: 'Team Members', icon: Users },
       TUTOR_APPLICATION_NAV,
-      { id: 'tutor-whatsapp-groups', label: 'Tutor WhatsApp groups', icon: Users },
+      { id: 'tutor-whatsapp-groups', label: 'Class links', icon: Link2 },
       { id: 'tutor-availability-overview', label: 'Tutor schedules', icon: CalendarDays },
       { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
+      { id: 'payment-verification', label: 'Payment verification', icon: CreditCard },
     ],
   },
   {
@@ -72,6 +74,7 @@ const SUPA_ADMIN_NAV = [
     id: 'system',
     label: 'System',
     items: [
+      { id: 'workflow-experiments', label: 'Workflow experiments', icon: ClipboardList },
       { id: 'audit-logs', label: 'System Audit Logs', icon: FileSearch },
     ],
   },
@@ -85,7 +88,8 @@ const OPERATIONS_NAV = [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'team', label: 'Team Members', icon: Users },
       { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
-      { id: 'tutor-whatsapp-groups', label: 'Tutor WhatsApp groups', icon: Users },
+      { id: 'payment-verification', label: 'Payment verification', icon: CreditCard },
+      { id: 'tutor-whatsapp-groups', label: 'Class links', icon: Link2 },
       { id: 'tutor-groups', label: 'Tutor groups', icon: BookOpen },
       { id: 'tutor-availability-overview', label: 'Tutor schedules', icon: CalendarDays },
     ],
@@ -114,6 +118,7 @@ const ROLE_NAV = {
   ],
   finance: [
     { id: 'dashboard', label: 'Finance Dashboard', icon: LayoutDashboard },
+    { id: 'payment-verification', label: 'Payment verification', icon: CreditCard },
     { id: 'team', label: 'Team Members', icon: Users },
     { id: 'finances', label: 'Finances', icon: CreditCard },
     { id: 'bank-change-requests', label: 'Bank change requests', icon: ShieldCheck },

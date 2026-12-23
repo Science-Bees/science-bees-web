@@ -61,24 +61,6 @@ export function completeTutorInterview(id) {
   );
 }
 
-export function getInterviewMeetingLinks(options = {}) {
-  return requestApi('/api/google-meet-links/interview', options);
-}
-
-export function createInterviewMeetingLink(name, url) {
-  return requestApi('/api/google-meet-links/interview', {
-    method: 'POST',
-    body: { name, url },
-  });
-}
-
-export function setInterviewMeetingLinkActive(id, isActive) {
-  return requestApi(
-    `/api/google-meet-links/interview/${encodeURIComponent(id)}/active`,
-    { method: 'PATCH', body: { isActive } }
-  );
-}
-
 export async function submitTutorApplication(payload) {
   try {
     return await requestApi('/api/tutor-applications', {

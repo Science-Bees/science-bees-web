@@ -7,6 +7,12 @@ import {
 } from '@entities/tutor-assessment';
 import { requestApiBlob } from '@shared/api';
 
+const automaticallyGradedQuestionTypes = new Set([
+  'multiple-choice',
+  'checklist',
+  'image-selection',
+]);
+
 function MediaPreview({ mediaId, kind }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
@@ -94,11 +100,13 @@ export default function TutorAssessmentInbox({ onReviewed, refreshSignal = 0 }) 
     try {
       const response = await getTutorAssessmentAssignment(id);
       setSubmission(response);
-      setGrades(response.questions.map((item) => ({
-        questionId: item.question.id,
-        score: item.grade?.score ?? '',
-        feedback: item.grade?.feedback || '',
-      })));
+      setGrades(response.questions
+        .filter((item) => !automaticallyGradedQuestionTypes.has(item.question.type))
+        .map((item) => ({
+          questionId: item.question.id,
+          score: item.grade?.score ?? '',
+          feedback: item.grade?.feedback || '',
+        })));
       setReviewNotes(response.reviewNotes || '');
       setPassed(response.assignment.passed === null ? '' : String(response.assignment.passed));
     } catch (requestError) {
@@ -258,8 +266,9 @@ export default function TutorAssessmentInbox({ onReviewed, refreshSignal = 0 }) 
                     Started {formatDate(submission.assignment.startedAtUtc)} · Submitted {formatDate(submission.assignment.submittedAtUtc)}
                     {submission.assignment.timeLimitMinutes ? ` · ${submission.assignment.timeLimitMinutes} minute limit` : ''}
                   </p>
-                  {submission.questions.map(({ question, answer }, index) => {
+                  {submission.questions.map(({ question, answer, grade: savedGrade }, index) => {
                     const grade = grades.find((item) => item.questionId === question.id);
+                    const isAutomaticallyGraded = automaticallyGradedQuestionTypes.has(question.type);
                     return (
                       <article className="tutor-assessment-answer-card" key={question.id}>
                         <h3>{index + 1}. {question.courseOfferingName} · {question.maxPoints} points</h3>
@@ -287,7 +296,7 @@ export default function TutorAssessmentInbox({ onReviewed, refreshSignal = 0 }) 
                           <p className="tutor-assessment-written-answer">{answer?.text || 'No written response provided.'}</p>
                         )}
                         {question.rubric && <p className="tutor-assessment-rubric"><strong>Private rubric:</strong> {question.rubric}</p>}
-                        {submission.assignment.status !== 'Reviewed' && (
+                        {submission.assignment.status !== 'Reviewed' && !isAutomaticallyGraded && (
                           <div className="tutor-assessment-grade-fields">
                             <label className="tutor-assessment-field">
                               <span>Score (0–{question.maxPoints})</span>
@@ -306,8 +315,11 @@ export default function TutorAssessmentInbox({ onReviewed, refreshSignal = 0 }) 
                             </label>
                           </div>
                         )}
-                        {submission.assignment.status === 'Reviewed' && grade && (
-                          <p><strong>Grade:</strong> {grade.score}/{question.maxPoints} · {grade.feedback || 'No question feedback'}</p>
+                        {isAutomaticallyGraded && savedGrade && (
+                          <p><strong>Auto-grade:</strong> {savedGrade.score}/{question.maxPoints} · Exact correct-option match</p>
+                        )}
+                        {submission.assignment.status === 'Reviewed' && !isAutomaticallyGraded && savedGrade && (
+                          <p><strong>Grade:</strong> {savedGrade.score}/{question.maxPoints} · {savedGrade.feedback || 'No question feedback'}</p>
                         )}
                       </article>
                     );

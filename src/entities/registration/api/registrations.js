@@ -102,6 +102,37 @@ export function getMarketingRegistrationSummary(signal) {
   return requestApi('/api/registrations/marketing-summary', { signal });
 }
 
+export function getRegistrationPaymentReview(signal) {
+  return requestApi('/api/registrations/payment-review', { signal });
+}
+
+export function updateFinancePaymentCheck(registrationId, confirmed, note = '') {
+  return requestApi(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment-checks/finance`,
+    {
+      method: 'PUT',
+      body: { confirmed, note },
+    }
+  );
+}
+
+export function updateOperationsProofCheck(registrationId, confirmed, note = '') {
+  return requestApi(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment-checks/operations`,
+    {
+      method: 'PUT',
+      body: { confirmed, note },
+    }
+  );
+}
+
+export function finalizeRegistrationPayment(registrationId) {
+  return requestApi(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment-finalization`,
+    { method: 'POST' }
+  );
+}
+
 export async function createRegistration(payload) {
   let result;
   try {

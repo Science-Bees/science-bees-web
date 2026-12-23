@@ -43,6 +43,17 @@ function formatInvoiceDate(value) {
     : 'Date unavailable';
 }
 
+function getInvoiceDeliveryMessage(invoice) {
+  const deliveryPhrase = invoice.emailSent ? 'was emailed' : 'is addressed';
+  if (invoice.division === 'HS') {
+    return `The invoice ${deliveryPhrase} to the parent or guardian at ${invoice.invoiceEmail}, with ${invoice.studentEmail} copied.`;
+  }
+  if (invoice.invoiceEmail && invoice.invoiceEmail !== invoice.studentEmail) {
+    return `The invoice ${deliveryPhrase} to ${invoice.studentEmail}, with ${invoice.invoiceEmail} copied.`;
+  }
+  return `The invoice ${deliveryPhrase} to ${invoice.studentEmail}.`;
+}
+
 function SelectedGroupPicker({
   division,
   selectedSubjects,
@@ -133,6 +144,12 @@ export default function RegisterForm({
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const handleTurnstileVerify = useCallback((token) => setTurnstileToken(token), []);
+  const clientAgreementUrl = division === 'UNI'
+    ? companyProfile?.universityClientAgreementUrl
+    : companyProfile?.highSchoolClientParentAgreementUrl;
+  const requiredAgreementName = division === 'UNI'
+    ? 'University client agreement'
+    : 'High School client-parent agreement';
 
   // High School Specific Fields
   const [grade, setGrade] = useState(HS_GRADES[0]);
@@ -163,25 +180,12 @@ export default function RegisterForm({
   const [invoicePrintError, setInvoicePrintError] = useState('');
 
   const handlePrintInvoice = () => {
-    if (!confirmedInvoice?.invoicePdf) {
-      setInvoicePrintError('The invoice PDF is unavailable. Please contact Science Bees Admin.');
+    if (!confirmedInvoice) {
+      setInvoicePrintError('Invoice details are unavailable. Please contact Science Bees Admin.');
       return;
     }
-
-    const invoiceUrl = URL.createObjectURL(confirmedInvoice.invoicePdf);
-    const printWindow = window.open(invoiceUrl, '_blank');
-    if (!printWindow) {
-      URL.revokeObjectURL(invoiceUrl);
-      setInvoicePrintError('Allow pop-ups to open and print your invoice.');
-      return;
-    }
-
     setInvoicePrintError('');
-    printWindow.addEventListener('load', () => {
-      printWindow.focus();
-      printWindow.print();
-    }, { once: true });
-    window.setTimeout(() => URL.revokeObjectURL(invoiceUrl), 60_000);
+    window.print();
   };
 
   const handleDivisionChange = (newDiv) => {
@@ -219,7 +223,6 @@ export default function RegisterForm({
         setGuarantorEmail(source.invoiceEmail || '');
         setWhatsapp(source.whatsapp || '');
         setUniversityLevel(source.gradeOrYear || '');
-        setIntake('S2');
         setRenewalError('');
       })
       .catch((error) => {
@@ -339,6 +342,12 @@ export default function RegisterForm({
       setSubmitError('Company contact details are unavailable. Please refresh the page and try again.');
       return;
     }
+    if (!clientAgreementUrl) {
+      setSubmitError(
+        `The ${requiredAgreementName.toLowerCase()} link is not configured. Please contact Science Bees before registering.`
+      );
+      return;
+    }
     if (division === 'UNI' && !agreedTerms) {
       setSubmitError('Please agree to the Academic Integrity & Tutor Boundaries policy.');
       return;
@@ -426,7 +435,7 @@ export default function RegisterForm({
   const buildAdminRequestLink = (inv) => {
     const msg =
       `Hi ${companyProfile?.companyName || 'Science Bees'} Admin, I would like to request tutoring. Please confirm availability and next steps before I make payment.\n\n` +
-      `• Request reference: ${inv.id}\n` +
+      `• Request reference: ${inv.paymentReference || inv.id}\n` +
       `• Student: ${inv.studentName}\n` +
       `• Student email: ${inv.studentEmail}\n` +
       `• WhatsApp: ${inv.whatsapp}\n` +
@@ -449,7 +458,7 @@ export default function RegisterForm({
           <p className="section-kicker">05 / Your next step</p>
           <h2 className="section-title">Build a plan that starts with your goals.</h2>
           <p>
-            Choose a division and subjects to see a live monthly quote. After registration, your invoice and agreement are emailed to the student and guarantor in the background.
+            Choose a division and subjects to see a live monthly quote. After registration, your invoice is emailed to the correct billing contact.
           </p>
         </div>
 
@@ -463,9 +472,9 @@ export default function RegisterForm({
               ? 'registration-email-status'
               : 'registration-email-status is-error'} role={confirmedInvoice.emailSent || confirmedInvoice.emailPending ? 'status' : 'alert'}>
               {confirmedInvoice.emailSent
-                ? `Your agreement and invoice were emailed to ${confirmedInvoice.studentEmail} and ${confirmedInvoice.invoiceEmail}.`
+                ? getInvoiceDeliveryMessage(confirmedInvoice)
                 : confirmedInvoice.emailPending
-                  ? 'Your invoice is ready to print now. A copy is being emailed in the background.'
+                  ? `Your invoice is ready to print. The invoice email is queued. ${getInvoiceDeliveryMessage(confirmedInvoice)}`
                 : confirmedInvoice.emailError || `Your registration was saved, but we could not send the invoice email. Please contact ${companyProfile?.companyName || 'Science Bees'} Admin.`}
             </p>
 
@@ -483,7 +492,9 @@ export default function RegisterForm({
                 <p><strong>Date:</strong> {formatInvoiceDate(confirmedInvoice.createdAtUtc || confirmedInvoice.createdAt)}</p>
               </div>
               <h4>Billed to</h4>
-              <p><strong>Guarantor:</strong> {confirmedInvoice.guarantorName} · {confirmedInvoice.invoiceEmail}</p>
+              {confirmedInvoice.invoiceEmail !== confirmedInvoice.studentEmail && (
+                <p><strong>Parent / guardian:</strong> {confirmedInvoice.guarantorName || 'Parent or guardian'} · {confirmedInvoice.invoiceEmail}</p>
+              )}
               <p><strong>Student:</strong> {confirmedInvoice.studentName} · {confirmedInvoice.studentEmail}</p>
               <p><strong>Division / level:</strong> {confirmedInvoice.division} · {confirmedInvoice.gradeOrYear}</p>
               <p><strong>Subjects / modules:</strong> {(confirmedInvoice.selectedTutorGroups || [])
@@ -506,7 +517,7 @@ export default function RegisterForm({
               </table>
               <h4>Banking details for EFT</h4>
               <p>{companyProfile?.bankName} · Account Name: {companyProfile?.bankAccountName} · Account No: {companyProfile?.bankAccountNumber} · Branch Code: {companyProfile?.bankBranchCode}</p>
-              <p><strong>Payment reference:</strong> {confirmedInvoice.studentName} - {confirmedInvoice.division}</p>
+              <p><strong>Payment reference:</strong> {confirmedInvoice.paymentReference || confirmedInvoice.id}</p>
               <p>Please send proof of payment to {companyProfile?.adminWhatsapp} to activate your subscription and receive your class links.</p>
             </div>
 
@@ -659,11 +670,11 @@ export default function RegisterForm({
 
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Full Name (first and surname) *</label>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Parent / guardian full name *</label>
                       <input type="text" required autoComplete="name" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Email Address *</label>
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Parent / guardian email *</label>
                       <input type="email" required autoComplete="email" value={guarantorEmail} onChange={(e) => setGuarantorEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
                     </div>
                   </div>
@@ -768,12 +779,12 @@ export default function RegisterForm({
 
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Full Name (first and surname) *</label>
-                      <input type="text" required autoComplete="name" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Parent / guardian full name (optional)</label>
+                      <input type="text" autoComplete="name" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Guarantor Email Address *</label>
-                      <input type="email" required autoComplete="email" value={guarantorEmail} onChange={(e) => setGuarantorEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Parent / guardian email (optional)</label>
+                      <input type="email" autoComplete="email" value={guarantorEmail} onChange={(e) => setGuarantorEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
                     </div>
                   </div>
 
@@ -805,9 +816,19 @@ export default function RegisterForm({
                   The API is unreachable, so the built-in subject list is shown. Tutor-group availability must be restored before registration can be submitted.
                 </p>
               )}
+              {companyProfile && !companyProfile.adminWhatsapp && (
+                <p className="portal-form-error" role="alert">
+                  Company contact details are unavailable. Registration cannot be submitted until an Admin WhatsApp contact is configured.
+                </p>
+              )}
+              {companyProfile && !clientAgreementUrl && (
+                <p className="portal-form-error" role="alert">
+                  The {requiredAgreementName.toLowerCase()} link has not been configured. Registration cannot be submitted yet.
+                </p>
+              )}
               <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
-              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected}>
+              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected || !companyProfile?.adminWhatsapp || !clientAgreementUrl}>
                 {isSubmitting ? 'Saving request…' : courseOptionsLoading || renewalLoading ? 'Loading available groups…' : 'Save my request'}
               </button>
             </form>

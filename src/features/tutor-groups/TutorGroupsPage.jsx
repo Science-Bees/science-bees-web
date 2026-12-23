@@ -8,7 +8,8 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { Plus, RefreshCw, Search, X } from 'lucide-react';
-import { getApprovedTutorGroupCandidates, getTutorGroupOverview } from '@entities/tutor-group';
+import { getTutorGroups as getManagedTutorGroups, saveTutorGroups } from '@entities/course-offering';
+import { getApprovedTutorGroupCandidates } from '@entities/tutor-group';
 import TutorGroupAssignmentDialog from '../tutor-applications/TutorGroupAssignmentDialog.jsx';
 import styles from './TutorGroupsPage.module.css';
 
@@ -39,7 +40,11 @@ function statusClassName(status) {
   return styles.inactiveStatus;
 }
 
-export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false }) {
+export default function TutorGroupsPage({
+  onCreateGroup,
+  canAssignTutor = false,
+  canManageGroups = false,
+}) {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [search, setSearch] = useState('');
   const [courseOfferingId, setCourseOfferingId] = useState('');
@@ -49,17 +54,25 @@ export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false 
   const [pickerMode, setPickerMode] = useState('');
   const [assignmentApplication, setAssignmentApplication] = useState(null);
   const [selectedApplicationId, setSelectedApplicationId] = useState('');
+  const [workingGroupId, setWorkingGroupId] = useState('');
+  const [managementError, setManagementError] = useState('');
   const {
-    data = EMPTY_GROUPS,
+    data: allGroups = EMPTY_GROUPS,
     error,
     isPending,
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['tutor-group-overview', includeInactive],
-    queryFn: ({ signal }) => getTutorGroupOverview({ includeInactive, signal }),
+    queryKey: ['managed-tutor-groups'],
+    queryFn: ({ signal }) => getManagedTutorGroups(signal),
     retry: false,
   });
+  const data = useMemo(
+    () => includeInactive
+      ? allGroups
+      : allGroups.filter(({ group }) => group.isActive),
+    [allGroups, includeInactive],
+  );
   const {
     data: applications = EMPTY_APPLICATIONS,
     error: applicationsError,
@@ -109,6 +122,28 @@ export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false 
       ].filter(Boolean).join(' ').toLowerCase().includes(searchTerm);
     });
   }, [courseOfferingId, data, search, statusFilter]);
+
+  async function toggleGroupActive(item) {
+    const nextIsActive = !item.group.isActive;
+    if (item.group.isActive &&
+        !window.confirm(`Deactivate Tier ${item.group.tier} for ${item.group.courseName}?`)) {
+      return;
+    }
+
+    setWorkingGroupId(item.group.id);
+    setManagementError('');
+    try {
+      await saveTutorGroups([{
+        groupId: item.group.id,
+        isActive: nextIsActive,
+      }]);
+      await refetch();
+    } catch (saveError) {
+      setManagementError(saveError.message || 'The tutor group could not be updated.');
+    } finally {
+      setWorkingGroupId('');
+    }
+  }
 
   const columns = useMemo(() => [
     {
@@ -168,6 +203,34 @@ export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false 
         );
       },
     },
+    {
+      id: 'actions',
+      header: 'Actions',
+      cell: ({ row, table: currentTable }) => {
+        const {
+          canManageGroups: canManage,
+          workingGroupId: currentWorkingGroupId,
+          onToggleGroupActive,
+        } = currentTable.options.meta;
+        if (!canManage) return null;
+
+        const item = row.original;
+        return (
+          <button
+            type="button"
+            className={styles.refreshButton}
+            disabled={Boolean(currentWorkingGroupId)}
+            onClick={() => onToggleGroupActive(item)}
+          >
+            {currentWorkingGroupId === item.group.id
+              ? 'Updating…'
+              : item.group.isActive
+                ? 'Deactivate'
+                : 'Reactivate'}
+          </button>
+        );
+      },
+    },
   ], []);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
@@ -180,6 +243,11 @@ export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false 
     onPaginationChange: setPagination,
     onSortingChange: setSorting,
     state: { pagination, sorting },
+    meta: {
+      canManageGroups,
+      workingGroupId,
+      onToggleGroupActive: toggleGroupActive,
+    },
   });
 
   useEffect(() => {
@@ -260,6 +328,13 @@ export default function TutorGroupsPage({ onCreateGroup, canAssignTutor = false 
           </button>
         </div>
       </header>
+
+      {managementError && (
+        <div className={styles.error} role="alert">
+          <span>{managementError}</span>
+          <button type="button" onClick={() => setManagementError('')}>Dismiss</button>
+        </div>
+      )}
 
       <div className={styles.summary} aria-label="Group availability totals">
         <article><span>Total groups</span><strong>{data.length}</strong></article>

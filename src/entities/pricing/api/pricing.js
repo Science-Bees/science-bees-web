@@ -49,6 +49,14 @@ export function getCommissionNotice(signal) {
   return requestApi('/api/pricing/commission-notice', { signal });
 }
 
+export function updateCommissionNotice(settings) {
+  return requestApi('/api/pricing/commission-notice', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+}
+
 export async function savePricing(pricing) {
   const settings = Object.fromEntries(
     Object.entries(pricing).filter(([key]) => key !== 'offline')

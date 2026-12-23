@@ -1,4 +1,4 @@
-import { requestApi } from '@shared/api';
+import { requestApi, requestApiBlob } from '@shared/api';
 
 export function getFinancePricingDetails(signal) {
   return requestApi('/api/finances/pricing-details', { signal });
@@ -23,6 +23,49 @@ export function correctRegistrationPrice(registrationId, correction) {
 
 export function getFinancialSummary(period, signal) {
   return requestApi('/api/finances/summary', { query: { period }, signal });
+}
+
+export function getFinanceReadiness(period, signal) {
+  return requestApi('/api/finances/readiness', { query: { period }, signal });
+}
+
+export function getFinancePeriodPack(period, format = 'json', signal) {
+  const options = { query: { period, format }, signal };
+  return format === 'csv'
+    ? requestApiBlob('/api/finances/period-pack', options)
+    : requestApi('/api/finances/period-pack', options);
+}
+
+export function getComplianceDocumentCategories(signal) {
+  return requestApi('/api/compliance-documents/categories', { signal });
+}
+
+export function getComplianceDocuments(filters = {}, signal) {
+  return requestApi('/api/compliance-documents', { query: filters, signal });
+}
+
+export function uploadComplianceDocument(formData) {
+  return requestApi('/api/compliance-documents', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export function getComplianceDocumentUrl(id, signal) {
+  return requestApi(`/api/compliance-documents/${encodeURIComponent(id)}/url`, { signal });
+}
+
+export function verifyComplianceDocument(id, dates) {
+  return requestApi(`/api/compliance-documents/${encodeURIComponent(id)}/verify`, {
+    method: 'PATCH',
+    body: dates,
+  });
+}
+
+export function archiveComplianceDocument(id) {
+  return requestApi(`/api/compliance-documents/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
 export function getAnnualFinancialSummary(year, signal) {
@@ -57,17 +100,17 @@ export function getPayouts(period, signal) {
   return requestApi('/api/finances/payouts', { query: { period }, signal });
 }
 
-export function generatePayouts(period) {
+export function generatePayouts(period, overrideReason = '') {
   return requestApi('/api/finances/payouts/generate', {
     method: 'POST',
-    body: { period },
+    body: { period, overrideReason },
   });
 }
 
-export function confirmPayout(id, paymentReference) {
+export function confirmPayout(id, paymentReference, overrideReason = '', proofDocumentId = '') {
   return requestApi(`/api/finances/payouts/${encodeURIComponent(id)}/confirm`, {
     method: 'POST',
-    body: { paymentReference },
+    body: { paymentReference, overrideReason, proofDocumentId: proofDocumentId || null },
   });
 }
 

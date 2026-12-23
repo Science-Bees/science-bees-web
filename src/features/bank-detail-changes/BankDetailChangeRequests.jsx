@@ -18,7 +18,7 @@ function statusClass(status) {
   return styles[`status${status}`] || styles.statusDefault;
 }
 
-export default function BankDetailChangeRequests() {
+export default function BankDetailChangeRequests({ currentUser }) {
   const [requests, setRequests] = useState(EMPTY_REQUESTS);
   const [filter, setFilter] = useState('Pending');
   const [declineNotes, setDeclineNotes] = useState({});
@@ -95,7 +95,7 @@ export default function BankDetailChangeRequests() {
     <section className={styles.page} aria-labelledby="bank-change-title">
       <header className={styles.heading}>
         <div>
-          <p className={styles.kicker}>Financial Officer</p>
+          <p className={styles.kicker}>Financial Officer · Supa Director</p>
           <h2 id="bank-change-title">Bank change requests</h2>
           <p>Review requests from staff and tutors. Bank account details are never shown here.</p>
         </div>
@@ -167,6 +167,12 @@ export default function BankDetailChangeRequests() {
               </dl>
               {request.status === 'Pending' && (
                 <div className={styles.actions}>
+                  {request.requesterTeamAccountId === currentUser?.id ? (
+                    <p className={styles.warning} role="note">
+                      Self-approval blocked: you cannot decide your own request.
+                    </p>
+                  ) : (
+                    <>
                   <button
                     type="button"
                     className={styles.approveButton}
@@ -200,6 +206,8 @@ export default function BankDetailChangeRequests() {
                       : <X size={16} />}
                     Decline
                   </button>
+                    </>
+                  )}
                 </div>
               )}
             </article>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  getCommissionNotice,
   getPricingManagement,
   savePricingManagement,
+  updateCommissionNotice,
 } from '@entities/pricing';
 import styles from './PriceSettingsPage.module.css';
 
@@ -25,12 +27,27 @@ function numberValue(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function toLocalDateTimeInput(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+}
+
 export default function PriceSettingsPage() {
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
+  const [commissionNotice, setCommissionNotice] = useState(null);
+  const [commissionForm, setCommissionForm] = useState({
+    scheduledCompanyCommissionPercent: '',
+    effectiveAtLocal: '',
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [commissionSaving, setCommissionSaving] = useState(false);
   const [error, setError] = useState('');
+  const [commissionError, setCommissionError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [commissionSaved, setCommissionSaved] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,6 +60,20 @@ export default function PriceSettingsPage() {
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
+      });
+    getCommissionNotice(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setCommissionNotice(result);
+          setCommissionForm({
+            scheduledCompanyCommissionPercent:
+              result.scheduledCompanyCommissionPercent ?? '',
+            effectiveAtLocal: toLocalDateTimeInput(result.effectiveDateUtc),
+          });
+        }
+      })
+      .catch((caught) => {
+        if (!controller.signal.aborted) setError(caught.message);
       });
     return () => controller.abort();
   }, []);
@@ -65,6 +96,54 @@ export default function PriceSettingsPage() {
       setError(caught.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const submitCommissionSchedule = async (event) => {
+    event.preventDefault();
+    setCommissionSaving(true);
+    setCommissionSaved(false);
+    setCommissionError('');
+    try {
+      const result = await updateCommissionNotice({
+        scheduledCompanyCommissionPercent: Number(
+          commissionForm.scheduledCompanyCommissionPercent
+        ),
+        effectiveAtUtc: new Date(commissionForm.effectiveAtLocal).toISOString(),
+      });
+      setCommissionNotice(result);
+      setCommissionForm({
+        scheduledCompanyCommissionPercent:
+          result.scheduledCompanyCommissionPercent ?? '',
+        effectiveAtLocal: toLocalDateTimeInput(result.effectiveDateUtc),
+      });
+      setCommissionSaved(true);
+    } catch (caught) {
+      setCommissionError(caught.message);
+    } finally {
+      setCommissionSaving(false);
+    }
+  };
+
+  const cancelCommissionSchedule = async () => {
+    setCommissionSaving(true);
+    setCommissionSaved(false);
+    setCommissionError('');
+    try {
+      const result = await updateCommissionNotice({
+        scheduledCompanyCommissionPercent: null,
+        effectiveAtUtc: null,
+      });
+      setCommissionNotice(result);
+      setCommissionForm({
+        scheduledCompanyCommissionPercent: '',
+        effectiveAtLocal: '',
+      });
+      setCommissionSaved(true);
+    } catch (caught) {
+      setCommissionError(caught.message);
+    } finally {
+      setCommissionSaving(false);
     }
   };
 
@@ -91,6 +170,14 @@ export default function PriceSettingsPage() {
       {saved && (
         <p className={styles.success} role="status" aria-live="polite">
           Price settings saved.
+        </p>
+      )}
+      {commissionNotice && (
+        <p role="status">
+          Company commission: {commissionNotice.currentCompanyCommissionPercent}%.
+          {commissionNotice.scheduledCompanyCommissionPercent == null
+            ? ' No future rate is scheduled.'
+            : ` ${commissionNotice.scheduledCompanyCommissionPercent}% takes effect ${commissionNotice.effectiveDateUtc ? new Date(commissionNotice.effectiveDateUtc).toLocaleDateString() : 'on an unconfigured date'}${commissionNotice.daysUntilEffective == null ? '' : ` (${commissionNotice.daysUntilEffective} days)`}.`}
         </p>
       )}
 
@@ -160,6 +247,67 @@ export default function PriceSettingsPage() {
 
         <button type="submit" disabled={saving} aria-busy={saving}>
           {saving ? 'Saving…' : 'Save price settings'}
+        </button>
+      </form>
+
+      <form className={styles.form} onSubmit={submitCommissionSchedule}>
+        <fieldset>
+          <legend>Company commission schedule</legend>
+          <p>Schedule a future company commission rate from 5% to 30%.</p>
+          <div className={styles.grid}>
+            <label>
+              <span>Future company commission (%)</span>
+              <input
+                type="number"
+                min="5"
+                max="30"
+                step="0.01"
+                required
+                value={commissionForm.scheduledCompanyCommissionPercent}
+                onChange={(event) => {
+                  setCommissionSaved(false);
+                  setCommissionForm((current) => ({
+                    ...current,
+                    scheduledCompanyCommissionPercent: event.target.value,
+                  }));
+                }}
+              />
+            </label>
+            <label>
+              <span>Effective date and time (local)</span>
+              <input
+                type="datetime-local"
+                required
+                value={commissionForm.effectiveAtLocal}
+                onChange={(event) => {
+                  setCommissionSaved(false);
+                  setCommissionForm((current) => ({
+                    ...current,
+                    effectiveAtLocal: event.target.value,
+                  }));
+                }}
+              />
+            </label>
+          </div>
+          <p>The effective instant is saved in UTC and applied automatically.</p>
+        </fieldset>
+        {commissionError && (
+          <p className={styles.error} role="alert">{commissionError}</p>
+        )}
+        {commissionSaved && (
+          <p className={styles.success} role="status" aria-live="polite">
+            Commission schedule saved.
+          </p>
+        )}
+        <button type="submit" disabled={commissionSaving} aria-busy={commissionSaving}>
+          {commissionSaving ? 'Saving…' : 'Schedule commission change'}
+        </button>
+        <button
+          type="button"
+          disabled={commissionSaving || commissionNotice?.scheduledCompanyCommissionPercent == null}
+          onClick={cancelCommissionSchedule}
+        >
+          Cancel scheduled change
         </button>
       </form>
     </section>

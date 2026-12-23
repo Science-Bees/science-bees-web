@@ -92,8 +92,20 @@
   color: #65747a;
 }
 
+.groupDetails {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+
+.groupDetails .eyebrow,
+.groupDetails > p:not(.eyebrow) {
+  margin: 0;
+}
+
 .currentLink {
   display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: 5px;
   color: #214958;
@@ -113,7 +125,8 @@
   font-weight: 700;
 }
 
-.linkForm input {
+.linkForm input,
+.linkForm select {
   min-height: 42px;
   padding: 8px 10px;
   border: 1px solid #d5ddda;
@@ -122,9 +135,57 @@
   font: inherit;
 }
 
-.saveButton {
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linkActions .saveButton {
   justify-self: start;
   margin-top: 2px;
+}
+
+.meetingForm {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid #e0e7e4;
+}
+
+.meetingForm .saveButton {
+  justify-self: start;
+}
+
+.removeButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d9c8c6;
+  border-radius: 8px;
+  background: #fff;
+  color: #8a332f;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.removeButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.helpText {
+  margin: 0;
+  color: #65747a;
+  font-size: 0.9rem;
+}
+
+.listHeading {
+  margin: 0 0 8px;
+  color: #193f51;
 }
 
 .status {
@@ -170,5 +231,9 @@
 
   .groupCard {
     grid-template-columns: 1fr;
+  }
+
+  .meetingForm {
+    grid-column: auto;
   }
 }
