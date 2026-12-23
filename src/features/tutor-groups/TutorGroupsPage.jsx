@@ -7,10 +7,22 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Plus, RefreshCw, Search } from 'lucide-react';
 import { getTutorGroups as getManagedTutorGroups, saveTutorGroups } from '@entities/course-offering';
 import { getApprovedTutorGroupCandidates } from '@entities/tutor-group';
 import TutorGroupAssignmentDialog from '../tutor-applications/TutorGroupAssignmentDialog.jsx';
+import {
+  Alert,
+  Button,
+  DataTable,
+  EmptyState,
+  Input,
+  Modal,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+} from '@shared/ui';
 import styles from './TutorGroupsPage.module.css';
 
 const EMPTY_GROUPS = [];
@@ -34,10 +46,10 @@ function formatSchedule(schedule) {
     .join(', ');
 }
 
-function statusClassName(status) {
-  if (status === 'Available') return styles.availableStatus;
-  if (status === 'Full') return styles.fullStatus;
-  return styles.inactiveStatus;
+function statusTone(status) {
+  if (status === 'Available') return 'success';
+  if (status === 'Full') return 'warning';
+  return 'neutral';
 }
 
 export default function TutorGroupsPage({
@@ -55,6 +67,7 @@ export default function TutorGroupsPage({
   const [assignmentApplication, setAssignmentApplication] = useState(null);
   const [selectedApplicationId, setSelectedApplicationId] = useState('');
   const [workingGroupId, setWorkingGroupId] = useState('');
+  const [confirmGroup, setConfirmGroup] = useState(null);
   const [managementError, setManagementError] = useState('');
   const {
     data: allGroups = EMPTY_GROUPS,
@@ -125,11 +138,6 @@ export default function TutorGroupsPage({
 
   async function toggleGroupActive(item) {
     const nextIsActive = !item.group.isActive;
-    if (item.group.isActive &&
-        !window.confirm(`Deactivate Tier ${item.group.tier} for ${item.group.courseName}?`)) {
-      return;
-    }
-
     setWorkingGroupId(item.group.id);
     setManagementError('');
     try {
@@ -143,6 +151,14 @@ export default function TutorGroupsPage({
     } finally {
       setWorkingGroupId('');
     }
+  }
+
+  function requestGroupToggle(item) {
+    if (item.group.isActive) {
+      setConfirmGroup(item);
+      return;
+    }
+    return toggleGroupActive(item);
   }
 
   const columns = useMemo(() => [
@@ -197,9 +213,9 @@ export default function TutorGroupsPage({
       cell: ({ getValue }) => {
         const status = getValue();
         return (
-          <span className={`${styles.status} ${statusClassName(status)}`}>
+          <StatusBadge status={statusTone(status)}>
             {status === 'Full' ? 'Full / taken' : status}
-          </span>
+          </StatusBadge>
         );
       },
     },
@@ -216,10 +232,10 @@ export default function TutorGroupsPage({
 
         const item = row.original;
         return (
-          <button
-            type="button"
-            className={styles.refreshButton}
+          <Button
+            variant="secondary"
             disabled={Boolean(currentWorkingGroupId)}
+            loading={currentWorkingGroupId === item.group.id}
             onClick={() => onToggleGroupActive(item)}
           >
             {currentWorkingGroupId === item.group.id
@@ -227,7 +243,7 @@ export default function TutorGroupsPage({
               : item.group.isActive
                 ? 'Deactivate'
                 : 'Reactivate'}
-          </button>
+          </Button>
         );
       },
     },
@@ -246,7 +262,7 @@ export default function TutorGroupsPage({
     meta: {
       canManageGroups,
       workingGroupId,
-      onToggleGroupActive: toggleGroupActive,
+      onToggleGroupActive: requestGroupToggle,
     },
   });
 
@@ -259,6 +275,82 @@ export default function TutorGroupsPage({
     counts[status] = (counts[status] || 0) + 1;
     return counts;
   }, { available: 0, full: 0, inactive: 0 }), [data]);
+  const tableColumns = table.getHeaderGroups()[0]?.headers.map((header) => ({
+    key: header.id,
+    header: header.column.getCanSort() ? (
+      <Button
+        variant="ghost"
+        className={styles.sortButton}
+        onClick={header.column.getToggleSortingHandler()}
+      >
+        {header.column.columnDef.header}
+        {{ asc: ' ↑', desc: ' ↓' }[header.column.getIsSorted()] || ''}
+      </Button>
+    ) : header.column.columnDef.header,
+    numeric: header.id === 'seats',
+    render: (_value, row) => {
+      const cell = row.getVisibleCells().find((visibleCell) => visibleCell.column.id === header.id);
+      return cell ? flexRender(cell.column.columnDef.cell, cell.getContext()) : null;
+    },
+  })) ?? [];
+  const tableContent = (
+    <>
+      <DataTable
+        columns={tableColumns}
+        rows={table.getRowModel().rows}
+        rowKey={(row) => row.id}
+        stickyHeader
+        loading={isPending}
+        loadingRows={6}
+        label="Tutor groups"
+        className={styles.tableCard}
+        emptyState={error ? (
+          <EmptyState
+            title="Tutor groups unavailable"
+            description="Group information could not be loaded. Try again."
+          />
+        ) : (
+          <EmptyState
+            title={data.length ? 'No groups match these filters' : 'No tutor groups found'}
+            description={data.length
+              ? 'Change or clear the search and availability filters to see groups.'
+              : 'Active and inactive tutor groups will appear here when available.'}
+          />
+        )}
+      />
+      {!isPending && filteredGroups.length > 0 && (
+      <footer className={styles.pagination}>
+        <span className={styles.tabular}>
+          {filteredGroups.length ? table.getState().pagination.pageIndex * pagination.pageSize + 1 : 0}
+          {'–'}{Math.min(
+            (pagination.pageIndex + 1) * pagination.pageSize,
+            filteredGroups.length,
+          )} of {filteredGroups.length} groups
+        </span>
+        <div className={styles.pageControls}>
+          <label>
+            Rows
+            <Select
+              value={pagination.pageSize}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
+              aria-label="Rows per page"
+            >
+              {[10, 25, 50].map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </Select>
+          </label>
+          <Button variant="secondary" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+            Previous
+          </Button>
+          <Button variant="secondary" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+            Next
+          </Button>
+        </div>
+      </footer>
+      )}
+    </>
+  );
 
   const openCreatePicker = () => {
     setSelectedApplicationId('');
@@ -301,59 +393,52 @@ export default function TutorGroupsPage({
           </p>
         </div>
         <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.createButton}
+          <Button
+            variant="primary"
             onClick={openCreatePicker}
           >
             <Plus size={17} /> Create group
-          </button>
+          </Button>
           {canAssignTutor && (
-            <button
-              type="button"
-              className={styles.createButton}
+            <Button
+              variant="secondary"
               onClick={openAssignPicker}
             >
               Assign approved tutor
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className={styles.refreshButton}
+          <Button
+            variant="secondary"
             onClick={() => refetch()}
             disabled={isFetching}
+            loading={isFetching}
           >
-            <RefreshCw size={16} className={isFetching ? styles.spinning : undefined} />
-            {isFetching ? 'Refreshing…' : 'Refresh'}
-          </button>
+            <RefreshCw size={16} />
+            Refresh
+          </Button>
         </div>
       </header>
 
-      {managementError && (
-        <div className={styles.error} role="alert">
-          <span>{managementError}</span>
-          <button type="button" onClick={() => setManagementError('')}>Dismiss</button>
-        </div>
-      )}
+      {managementError && <Alert tone="danger">{managementError}</Alert>}
 
       <div className={styles.summary} aria-label="Group availability totals">
-        <article><span>Total groups</span><strong>{data.length}</strong></article>
-        <article><span>Available</span><strong>{totals.available}</strong></article>
-        <article><span>Full / taken</span><strong>{totals.full}</strong></article>
-        <article><span>Inactive</span><strong>{totals.inactive}</strong></article>
+        <article><span>Total groups</span><strong className={styles.tabular}>{data.length}</strong></article>
+        <article><span>Available</span><strong className={styles.tabular}>{totals.available}</strong></article>
+        <article><span>Full / taken</span><strong className={styles.tabular}>{totals.full}</strong></article>
+        <article><span>Inactive</span><strong className={styles.tabular}>{totals.inactive}</strong></article>
       </div>
 
       <div className={styles.toolbar}>
         <label className={styles.search}>
           <Search size={17} aria-hidden="true" />
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search subject, group, or tutor"
           />
         </label>
-        <select
+        <Select
           className={styles.filter}
           value={courseOfferingId}
           onChange={(event) => setCourseOfferingId(event.target.value)}
@@ -363,17 +448,7 @@ export default function TutorGroupsPage({
           {offerings.map((offering) => (
             <option key={offering.id} value={offering.id}>{offering.label}</option>
           ))}
-        </select>
-        <select
-          className={styles.filter}
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          aria-label="Filter by availability"
-        >
-          {STATUS_FILTERS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
+        </Select>
         <label className={styles.inactiveToggle}>
           <input
             type="checkbox"
@@ -385,143 +460,44 @@ export default function TutorGroupsPage({
       </div>
 
       {error && (
-        <div className={styles.error} role="alert">
-          <span>{error.message || 'Tutor groups could not be loaded.'}</span>
-          <button type="button" onClick={() => refetch()}>Try again</button>
-        </div>
+        <Alert tone="danger">
+          {error.message || 'Tutor groups could not be loaded.'}
+          <Button variant="secondary" onClick={() => refetch()}>Try again</Button>
+        </Alert>
       )}
-
-      <div className={styles.tableCard}>
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th key={header.id}>
-                      {header.isPlaceholder ? null : (
-                        <button
-                          type="button"
-                          className={styles.sortButton}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {{ asc: ' ↑', desc: ' ↓' }[header.column.getIsSorted()] || ''}
-                        </button>
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {isPending ? (
-                <tr><td colSpan={columns.length}>Loading tutor groups…</td></tr>
-              ) : error ? (
-                <tr><td colSpan={columns.length}>Group information is unavailable.</td></tr>
-              ) : table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length}>
-                    {data.length ? 'No groups match these filters.' : 'No tutor groups found.'}
-                  </td>
-                </tr>
-              ) : table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <footer className={styles.pagination}>
-          <span>
-            {filteredGroups.length ? table.getState().pagination.pageIndex * pagination.pageSize + 1 : 0}
-            {'–'}{Math.min(
-              (pagination.pageIndex + 1) * pagination.pageSize,
-              filteredGroups.length,
-            )} of {filteredGroups.length} groups
-          </span>
-          <div className={styles.pageControls}>
-            <label>
-              Rows
-              <select
-                value={pagination.pageSize}
-                onChange={(event) => table.setPageSize(Number(event.target.value))}
-                aria-label="Rows per page"
-              >
-                {[10, 25, 50].map((size) => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              Next
-            </button>
-          </div>
-        </footer>
-      </div>
+      <Tabs
+        ariaLabel="Tutor group availability"
+        activeTab={statusFilter}
+        onChange={setStatusFilter}
+        tabs={STATUS_FILTERS.map((option) => ({
+          id: option.value,
+          label: option.label,
+          content: tableContent,
+        }))}
+      />
 
       {pickerMode && (
-        <div
-          className={styles.dialogBackdrop}
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeTutorPicker();
-          }}
+        <Modal
+          open={Boolean(pickerMode)}
+          title={pickerMode === 'assign' ? 'Assign an approved tutor' : 'Create a group'}
+          labelledBy="create-group-picker-title"
+          onClose={closeTutorPicker}
         >
-          <section
-            className={styles.createPicker}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-group-picker-title"
-          >
-            <header className={styles.createPickerHeader}>
-              <div>
-                <p className={styles.eyebrow}>Tutor groups</p>
-                <h2 id="create-group-picker-title">
-                  {pickerMode === 'assign' ? 'Assign an approved tutor' : 'Create a group'}
-                </h2>
-                <p>
-                  Select an approved tutor with an active offering.
-                </p>
-              </div>
-              <button
-                type="button"
-                className={styles.closePicker}
-                onClick={closeTutorPicker}
-                aria-label="Close create group"
-              >
-                <X size={18} />
-              </button>
-            </header>
+            <p className={styles.eyebrow}>Tutor groups</p>
+            <p>Select an approved tutor with an active offering.</p>
             <form className={styles.pickerForm} onSubmit={continueToGroupAction}>
               {applicationsPending ? (
-                <p className={styles.pickerStatus} role="status">
-                  Loading approved tutors…
-                </p>
+                <div role="status" aria-label="Loading approved tutors">
+                  <Skeleton height="2.75rem" />
+                </div>
               ) : applicationsError ? (
-                <p className={styles.error} role="alert">
+                <Alert tone="danger">
                   {applicationsError.message || 'Approved tutors could not be loaded.'}
-                </p>
+                </Alert>
               ) : eligibleApplications.length ? (
                 <label className={styles.applicationSelect}>
                   Approved tutor
-                  <select
+                  <Select
                     value={selectedApplicationId}
                     onChange={(event) => setSelectedApplicationId(event.target.value)}
                     required
@@ -533,24 +509,21 @@ export default function TutorGroupsPage({
                         {' · '}{application.approvedCourseOfferings.length} approved offerings
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               ) : (
-                <p className={styles.pickerStatus}>
-                  No approved tutors with active approved offerings are available.
-                </p>
+                <EmptyState
+                  title="No approved tutors available"
+                  description="An approved tutor with an active offering is required to create or assign a group."
+                />
               )}
               <footer className={styles.pickerFooter}>
-                <button
-                  type="button"
-                  className={styles.cancelButton}
-                  onClick={closeTutorPicker}
-                >
+                <Button variant="secondary" onClick={closeTutorPicker}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className={styles.createButton}
+                  variant="primary"
                   disabled={
                     applicationsPending ||
                     Boolean(applicationsError) ||
@@ -558,11 +531,10 @@ export default function TutorGroupsPage({
                   }
                 >
                   Continue
-                </button>
+                </Button>
               </footer>
             </form>
-          </section>
-        </div>
+        </Modal>
       )}
 
       {assignmentApplication && (
@@ -576,6 +548,35 @@ export default function TutorGroupsPage({
           }}
         />
       )}
+
+      <Modal
+        open={Boolean(confirmGroup)}
+        title="Deactivate this tutor group?"
+        labelledBy="deactivate-group-title"
+        onClose={() => setConfirmGroup(null)}
+      >
+        {confirmGroup && (
+          <p>
+            Deactivate Tier {confirmGroup.group.tier} for {confirmGroup.group.courseName}?
+            The group will no longer be available for new student registrations.
+          </p>
+        )}
+        <div className={styles.pickerFooter}>
+          <Button variant="secondary" onClick={() => setConfirmGroup(null)}>Cancel</Button>
+          <Button
+            variant="danger"
+            loading={Boolean(confirmGroup && workingGroupId === confirmGroup.group.id)}
+            onClick={async () => {
+              const item = confirmGroup;
+              if (!item) return;
+              setConfirmGroup(null);
+              await toggleGroupActive(item);
+            }}
+          >
+            Deactivate group
+          </Button>
+        </div>
+      </Modal>
 
     </section>
   );

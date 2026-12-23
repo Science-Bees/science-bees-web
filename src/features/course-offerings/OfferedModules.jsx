@@ -15,6 +15,18 @@ import {
   toggleCourseOfferingStatus,
   updateCourseOffering,
 } from '@entities/course-offering';
+import {
+  Alert,
+  Button,
+  DataTable,
+  EmptyState,
+  Input,
+  Modal,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+} from '@shared/ui';
 import styles from './OfferedModules.module.css';
 
 const TERM_OPTIONS = [
@@ -24,6 +36,12 @@ const TERM_OPTIONS = [
 ];
 
 const PAGE_SIZES = [10, 25, 50, 100];
+const STATUS_TABS = [
+  { id: 'all', label: 'All statuses' },
+  { id: 'active', label: 'Active' },
+  { id: 'archived', label: 'Archived' },
+  { id: 'deleted', label: 'Deleted' },
+];
 
 function createEmptyForm() {
   return {
@@ -64,6 +82,7 @@ export default function OfferedModules({ currentUser }) {
   const [editingId, setEditingId] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [detailsId, setDetailsId] = useState('');
+  const [confirmAction, setConfirmAction] = useState(null);
   const [saving, setSaving] = useState(false);
   const [workingId, setWorkingId] = useState('');
   const [error, setError] = useState('');
@@ -174,7 +193,7 @@ export default function OfferedModules({ currentUser }) {
     }
   };
 
-  const changeArchiveStatus = async (offering) => {
+  const updateArchiveStatus = async (offering) => {
     setWorkingId(offering.id);
     setError('');
     setSuccess('');
@@ -191,21 +210,27 @@ export default function OfferedModules({ currentUser }) {
     }
   };
 
-  const removeOffering = async (offering) => {
-    const references = [
-      countLabel(offering.registrationCount, 'registration'),
-      countLabel(offering.activeStudentEnrollmentCount, 'active enrollment'),
-      countLabel(offering.tutorGroupCount, 'tutor group'),
-      countLabel(offering.tutorAssignmentCount, 'tutor assignment'),
-      countLabel(offering.assessmentCount, 'assessment question'),
-    ].join(', ');
-    const confirmation = [
-      `Soft-delete ${offering.code} · ${offering.name}?`,
-      'Deleted offerings are retained in the database with the deleting account and timestamp.',
-      `Current references: ${references}.`,
-      'The API will reject deletion while linked records exist; archive it instead.',
-    ].join('\n\n');
-    if (!window.confirm(confirmation)) return;
+  const changeArchiveStatus = (offering) => {
+    if (offering.isActive) {
+      setConfirmAction({ type: 'archive', offering });
+      return;
+    }
+    return updateArchiveStatus(offering);
+  };
+
+  const removeOffering = (offering) => {
+    setConfirmAction({ type: 'delete', offering });
+  };
+
+  const confirmOfferingAction = async () => {
+    const action = confirmAction;
+    if (!action) return;
+    setConfirmAction(null);
+    if (action.type === 'archive') {
+      await updateArchiveStatus(action.offering);
+      return;
+    }
+    const { offering } = action;
 
     setWorkingId(offering.id);
     setError('');
@@ -229,7 +254,7 @@ export default function OfferedModules({ currentUser }) {
       cell: ({ row }) => (
         <>
           <strong>{row.original.code} · {row.original.name}</strong>
-          {row.original.isDemo && <span className={styles.demoBadge}>Demo</span>}
+          {row.original.isDemo && <StatusBadge status="neutral">Demo</StatusBadge>}
         </>
       ),
     },
@@ -276,9 +301,13 @@ export default function OfferedModules({ currentUser }) {
       id: 'status',
       header: 'Status',
       cell: ({ row }) => (
-        <span className={`${styles.status} ${styles[row.original.status] || ''}`}>
+        <StatusBadge
+          status={row.original.status === 'active'
+            ? 'success'
+            : row.original.status === 'archived' ? 'warning' : 'neutral'}
+        >
           {row.original.status}
-        </span>
+        </StatusBadge>
       ),
     },
     {
@@ -300,38 +329,34 @@ export default function OfferedModules({ currentUser }) {
 
         return (
           <div className={styles.rowActions}>
-            <button
-              type="button"
-              className={styles.quietButton}
+            <Button
+              variant="secondary"
               onClick={() => onShowDetails(offering.id)}
             >
               Details
-            </button>
+            </Button>
             {canManageOffering && !isDeleted && (
               <>
-                <button
-                  type="button"
-                  className={styles.quietButton}
+                <Button
+                  variant="secondary"
                   onClick={() => onEdit(offering)}
                 >
                   Edit
-                </button>
-                <button
-                  type="button"
-                  className={styles.quietButton}
+                </Button>
+                <Button
+                  variant="secondary"
                   disabled={isWorking}
                   onClick={() => onArchive(offering)}
                 >
                   {isWorking ? 'Updating…' : isArchived ? 'Restore' : 'Archive'}
-                </button>
-                <button
-                  type="button"
-                  className={styles.deleteButton}
+                </Button>
+                <Button
+                  variant="danger"
                   disabled={isWorking}
                   onClick={() => onDelete(offering)}
                 >
                   {isWorking ? 'Deleting…' : 'Delete'}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -361,6 +386,71 @@ export default function OfferedModules({ currentUser }) {
     (pagination.pageIndex + 1) * pagination.pageSize,
     offerings.length,
   );
+  const tableColumns = table.getHeaderGroups()[0]?.headers.map((header) => ({
+    key: header.id,
+    header: header.isPlaceholder
+      ? null
+      : flexRender(header.column.columnDef.header, header.getContext()),
+    numeric: header.id === 'maxSeatsPerGroup',
+    render: (_value, row) => {
+      const cell = row.getVisibleCells().find((visibleCell) => visibleCell.column.id === header.id);
+      return cell ? flexRender(cell.column.columnDef.cell, cell.getContext()) : null;
+    },
+  })) ?? [];
+  const tableRows = table.getRowModel().rows;
+  const tableContent = (
+    <div className={styles.tableCard}>
+      <DataTable
+        columns={tableColumns}
+        rows={tableRows}
+        rowKey={(row) => row.id}
+        stickyHeader
+        loading={offeringsQuery.isPending}
+        loadingRows={5}
+        label="Offered modules"
+        className={styles.tableWrap}
+        emptyState={(
+          <EmptyState
+            title={offeringsQuery.error ? 'Modules unavailable' : 'No modules found'}
+            description={offeringsQuery.error
+              ? 'The offerings could not be loaded. Review the error above and try again.'
+              : 'No offerings match the selected filters. Adjust the filters or create a module.'}
+          />
+        )}
+      />
+      {!offeringsQuery.isPending && offerings.length > 0 && (
+        <footer className={styles.pagination}>
+          <div className={styles.pageSize}>
+            <label htmlFor="offering-page-size">Rows per page</label>
+            <Select
+              id="offering-page-size"
+              value={pagination.pageSize}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
+            >
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </Select>
+          </div>
+          <span className={styles.tabular}>
+            Showing {firstVisibleOffering}–{lastVisibleOffering} of {offerings.length} offering{offerings.length === 1 ? '' : 's'}
+            {offeringsQuery.isFetching ? ' · Refreshing…' : ''}
+          </span>
+          <div className={styles.pageControls}>
+            <Button variant="secondary" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+              Previous
+            </Button>
+            <span className={styles.tabular}>
+              Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
+            </span>
+            <Button variant="secondary" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+              Next
+            </Button>
+          </div>
+        </footer>
+      )}
+    </div>
+  );
 
   return (
     <section className={styles.page} aria-labelledby="offered-modules-title">
@@ -373,19 +463,19 @@ export default function OfferedModules({ currentUser }) {
           <p>Review and manage the academic offerings used for registration and tutor allocation.</p>
         </div>
         {canManage && (
-          <button type="button" className={styles.primaryButton} onClick={openCreateForm}>
+          <Button variant="primary" onClick={openCreateForm}>
             Create Module
-          </button>
+          </Button>
         )}
       </header>
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {success && <p className={styles.success} role="status">{success}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {success && <Alert tone="success">{success}</Alert>}
 
       <div className={styles.filters} aria-label="Filter offered modules">
         <label className={styles.searchField}>
           <span>Search</span>
-          <input
+          <Input
             type="search"
             value={search}
             onChange={(event) => {
@@ -397,7 +487,7 @@ export default function OfferedModules({ currentUser }) {
         </label>
         <label>
           <span>Division</span>
-          <select
+          <Select
             value={division}
             onChange={(event) => {
               setDivision(event.target.value);
@@ -407,11 +497,11 @@ export default function OfferedModules({ currentUser }) {
             <option value="">All divisions</option>
             <option value="HS">High School</option>
             <option value="UNI">University</option>
-          </select>
+          </Select>
         </label>
         <label>
           <span>Term</span>
-          <select
+          <Select
             value={termType}
             onChange={(event) => {
               setTermType(event.target.value);
@@ -422,11 +512,11 @@ export default function OfferedModules({ currentUser }) {
             {TERM_OPTIONS.map((term) => (
               <option key={term.value} value={term.value}>{term.label}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           <span>Academic year</span>
-          <input
+          <Input
             type="number"
             min="2000"
             max="9999"
@@ -438,136 +528,32 @@ export default function OfferedModules({ currentUser }) {
             placeholder="All years"
           />
         </label>
-        <label>
-          <span>Status</span>
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              table.setPageIndex(0);
-            }}
-          >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-            <option value="deleted">Deleted</option>
-          </select>
-        </label>
       </div>
 
-      <div className={styles.tableCard}>
-        {offeringsQuery.error && (
-          <p className={styles.error} role="alert">{errorMessage(offeringsQuery.error)}</p>
-        )}
-        {offeringsQuery.isPending ? (
-          <p className={styles.tableMessage} role="status">Loading offered modules…</p>
-        ) : offerings.length === 0 ? (
-          <p className={styles.tableMessage}>No modules match these filters.</p>
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table} aria-busy={offeringsQuery.isFetching}>
-              <thead>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <th key={header.id}>
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody>
-                {table.getRowModel().rows.map((row) => (
-                  <tr key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {!offeringsQuery.isPending && offerings.length > 0 && (
-          <footer className={styles.pagination}>
-            <div className={styles.pageSize}>
-              <label htmlFor="offering-page-size">Rows per page</label>
-              <select
-                id="offering-page-size"
-                value={pagination.pageSize}
-                onChange={(event) => table.setPageSize(Number(event.target.value))}
-              >
-                {PAGE_SIZES.map((size) => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
-              </select>
-            </div>
-            <span>
-              Showing {firstVisibleOffering}–{lastVisibleOffering} of {offerings.length} offering{offerings.length === 1 ? '' : 's'}
-              {offeringsQuery.isFetching ? ' · Refreshing…' : ''}
-            </span>
-            <div className={styles.pageControls}>
-              <button
-                type="button"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-              >
-                Previous
-              </button>
-              <span>
-                Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
-              </span>
-              <button
-                type="button"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-              >
-                Next
-              </button>
-            </div>
-          </footer>
-        )}
-      </div>
+      {offeringsQuery.error && <Alert tone="danger">{errorMessage(offeringsQuery.error)}</Alert>}
+      <Tabs
+        ariaLabel="Offering status filter"
+        activeTab={status}
+        onChange={(nextStatus) => {
+          setStatus(nextStatus);
+          table.setPageIndex(0);
+        }}
+        tabs={STATUS_TABS.map((tab) => ({ ...tab, content: tableContent }))}
+      />
 
       {formOpen && (
-        <div
-          className={styles.backdrop}
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) resetForm();
-          }}
+        <Modal
+          open={formOpen}
+          title={editingId ? 'Edit Module' : 'Create Module'}
+          labelledBy="offering-form-title"
+          onClose={() => { if (!saving) resetForm(); }}
         >
-          <section
-            className={styles.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="offering-form-title"
-          >
-            <header className={styles.modalHeader}>
-              <div>
-                <p className={styles.kicker}>{editingId ? 'Edit offering' : 'New offering'}</p>
-                <h3 id="offering-form-title">{editingId ? 'Edit Module' : 'Create Module'}</h3>
-              </div>
-              <button
-                type="button"
-                className={styles.closeButton}
-                onClick={resetForm}
-                disabled={saving}
-                aria-label="Close module form"
-              >
-                ×
-              </button>
-            </header>
+            <p className={styles.kicker}>{editingId ? 'Edit offering' : 'New offering'}</p>
             <form className={styles.form} onSubmit={saveOffering}>
-              {error && <p className={styles.error} role="alert">{error}</p>}
+              {error && <Alert tone="danger">{error}</Alert>}
               <label>
                 <span>Module code</span>
-                <input
+                <Input
                   required
                   maxLength="40"
                   value={form.code}
@@ -576,7 +562,7 @@ export default function OfferedModules({ currentUser }) {
               </label>
               <label>
                 <span>Module name</span>
-                <input
+                <Input
                   required
                   maxLength="120"
                   value={form.name}
@@ -585,17 +571,17 @@ export default function OfferedModules({ currentUser }) {
               </label>
               <label>
                 <span>Division</span>
-                <select
+                <Select
                   value={form.division}
                   onChange={(event) => updateFormField('division', event.target.value)}
                 >
                   <option value="HS">High School</option>
                   <option value="UNI">University</option>
-                </select>
+                </Select>
               </label>
               <label>
                 <span>Grade / level</span>
-                <input
+                <Input
                   required
                   maxLength="100"
                   value={form.gradeOrLevel}
@@ -604,18 +590,18 @@ export default function OfferedModules({ currentUser }) {
               </label>
               <label>
                 <span>Term type</span>
-                <select
+                <Select
                   value={form.termType}
                   onChange={(event) => updateFormField('termType', event.target.value)}
                 >
                   {termOptions.map((term) => (
                     <option key={term.value} value={term.value}>{term.label}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 <span>Academic year</span>
-                <input
+                <Input
                   required
                   type="number"
                   min="2000"
@@ -626,7 +612,7 @@ export default function OfferedModules({ currentUser }) {
               </label>
               <label>
                 <span>Maximum seats per group</span>
-                <input
+                <Input
                   required
                   type="number"
                   min="1"
@@ -637,17 +623,17 @@ export default function OfferedModules({ currentUser }) {
               </label>
               <label>
                 <span>Status</span>
-                <select
+                <Select
                   value={form.isActive ? 'active' : 'archived'}
                   onChange={(event) => updateFormField('isActive', event.target.value === 'active')}
                 >
                   <option value="active">Active</option>
                   <option value="archived">Archived</option>
-                </select>
+                </Select>
               </label>
               {form.division === 'UNI' && form.termType === 'FULL_YEAR' && (
                 <label className={styles.checkboxField}>
-                  <input
+                  <Input
                     type="checkbox"
                     checked={form.openForMidYearIntake}
                     onChange={(event) => updateFormField('openForMidYearIntake', event.target.checked)}
@@ -655,77 +641,99 @@ export default function OfferedModules({ currentUser }) {
                   <span>Allow Semester 2 mid-year intake</span>
                 </label>
               )}
-              {error && <p className={styles.error} role="alert">{error}</p>}
               <footer className={styles.formActions}>
-                <button type="button" className={styles.quietButton} onClick={resetForm} disabled={saving}>
+                <Button variant="secondary" onClick={resetForm} disabled={saving}>
                   Cancel
-                </button>
-                <button type="submit" className={styles.primaryButton} disabled={saving}>
+                </Button>
+                <Button type="submit" variant="primary" loading={saving}>
                   {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create module'}
-                </button>
+                </Button>
               </footer>
             </form>
-          </section>
-        </div>
+        </Modal>
       )}
 
       {detailsId && (
-        <div
-          className={styles.backdrop}
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDetailsId('');
-          }}
+        <Modal
+          open={Boolean(detailsId)}
+          title={selectedDetails
+            ? `${selectedDetails.code} · ${selectedDetails.name}`
+            : 'Module details'}
+          labelledBy="offering-details-title"
+          onClose={() => setDetailsId('')}
         >
-          <section
-            className={styles.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="offering-details-title"
-          >
-            <header className={styles.modalHeader}>
-              <div>
-                <p className={styles.kicker}>Offering details</p>
-                <h3 id="offering-details-title">
-                  {selectedDetails
-                    ? `${selectedDetails.code} · ${selectedDetails.name}`
-                    : 'Module details'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                className={styles.closeButton}
-                onClick={() => setDetailsId('')}
-                aria-label="Close module details"
-              >
-                ×
-              </button>
-            </header>
+            <p className={styles.kicker}>Offering details</p>
             {detailsQuery.error ? (
-              <p className={styles.error} role="alert">{errorMessage(detailsQuery.error)}</p>
+              <Alert tone="danger">{errorMessage(detailsQuery.error)}</Alert>
             ) : detailsQuery.isPending ? (
-              <p className={styles.tableMessage} role="status">Loading module details…</p>
+              <div className={styles.skeletonStack} role="status" aria-label="Loading module details">
+                <Skeleton height="1.25rem" />
+                <Skeleton height="1.25rem" />
+                <Skeleton height="1.25rem" />
+              </div>
             ) : selectedDetails ? (
               <div className={styles.details}>
                 <p><strong>Division / level</strong><span>{selectedDetails.division} · {selectedDetails.gradeOrLevel}</span></p>
                 <p><strong>Term / year</strong><span>{getAcademicTermLabel(selectedDetails.termType)} · {selectedDetails.academicYear}</span></p>
-                <p><strong>Status</strong><span>{selectedDetails.status}</span></p>
-                <p><strong>Seats per group</strong><span>{selectedDetails.maxSeatsPerGroup}</span></p>
-                <p><strong>Registrations</strong><span>{selectedDetails.registrationCount ?? 0}</span></p>
-                <p><strong>Active enrollments</strong><span>{selectedDetails.activeStudentEnrollmentCount ?? 0}</span></p>
-                <p><strong>Tutor groups</strong><span>{selectedDetails.activeTutorGroupCount ?? 0} active / {selectedDetails.tutorGroupCount ?? 0} total</span></p>
-                <p><strong>Tutor assignments</strong><span>{selectedDetails.activeTutorAssignmentCount ?? 0} active / {selectedDetails.tutorAssignmentCount ?? 0} total</span></p>
-                <p><strong>Assessment questions</strong><span>{selectedDetails.assessmentCount ?? 0}</span></p>
-                <p><strong>Created</strong><span>{formatDate(selectedDetails.createdAtUtc)}</span></p>
-                <p><strong>Updated</strong><span>{formatDate(selectedDetails.updatedAtUtc)}</span></p>
+                <p><strong>Status</strong><span><StatusBadge status={selectedDetails.status === 'active' ? 'success' : selectedDetails.status === 'archived' ? 'warning' : 'neutral'}>{selectedDetails.status}</StatusBadge></span></p>
+                <p><strong>Seats per group</strong><span className={styles.tabular}>{selectedDetails.maxSeatsPerGroup}</span></p>
+                <p><strong>Registrations</strong><span className={styles.tabular}>{selectedDetails.registrationCount ?? 0}</span></p>
+                <p><strong>Active enrollments</strong><span className={styles.tabular}>{selectedDetails.activeStudentEnrollmentCount ?? 0}</span></p>
+                <p><strong>Tutor groups</strong><span className={styles.tabular}>{selectedDetails.activeTutorGroupCount ?? 0} active / {selectedDetails.tutorGroupCount ?? 0} total</span></p>
+                <p><strong>Tutor assignments</strong><span className={styles.tabular}>{selectedDetails.activeTutorAssignmentCount ?? 0} active / {selectedDetails.tutorAssignmentCount ?? 0} total</span></p>
+                <p><strong>Assessment questions</strong><span className={styles.tabular}>{selectedDetails.assessmentCount ?? 0}</span></p>
+                <p><strong>Created</strong><span className={styles.tabular}>{formatDate(selectedDetails.createdAtUtc)}</span></p>
+                <p><strong>Updated</strong><span className={styles.tabular}>{formatDate(selectedDetails.updatedAtUtc)}</span></p>
                 {selectedDetails.deletedAtUtc && (
-                  <p><strong>Soft-deleted</strong><span>{formatDate(selectedDetails.deletedAtUtc)}</span></p>
+                  <p><strong>Soft-deleted</strong><span className={styles.tabular}>{formatDate(selectedDetails.deletedAtUtc)}</span></p>
                 )}
               </div>
             ) : null}
-          </section>
-        </div>
+            <div className={styles.formActions}>
+              <Button variant="secondary" onClick={() => setDetailsId('')}>Close</Button>
+            </div>
+        </Modal>
       )}
+
+      <Modal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.type === 'archive' ? 'Archive this offering?' : 'Delete this offering?'}
+        labelledBy="offering-confirm-title"
+        onClose={() => setConfirmAction(null)}
+      >
+        {confirmAction?.type === 'archive' ? (
+          <p>
+            Archive {confirmAction.offering.code} · {confirmAction.offering.name}? It will no longer be active for new registration.
+          </p>
+        ) : confirmAction && (
+          <div className={styles.confirmCopy}>
+            <p>
+              Soft-delete {confirmAction.offering.code} · {confirmAction.offering.name}?
+              Deleted offerings are retained with the deleting account and timestamp.
+            </p>
+            <p>
+              Current references: {[
+                countLabel(confirmAction.offering.registrationCount, 'registration'),
+                countLabel(confirmAction.offering.activeStudentEnrollmentCount, 'active enrollment'),
+                countLabel(confirmAction.offering.tutorGroupCount, 'tutor group'),
+                countLabel(confirmAction.offering.tutorAssignmentCount, 'tutor assignment'),
+                countLabel(confirmAction.offering.assessmentCount, 'assessment question'),
+              ].join(', ')}.
+            </p>
+            <p>The API will reject deletion while linked records exist; archive it instead.</p>
+          </div>
+        )}
+        <div className={styles.formActions}>
+          <Button variant="secondary" onClick={() => setConfirmAction(null)}>Cancel</Button>
+          <Button
+            variant={confirmAction?.type === 'archive' ? 'primary' : 'danger'}
+            loading={Boolean(confirmAction && workingId === confirmAction.offering.id)}
+            onClick={confirmOfferingAction}
+          >
+            {confirmAction?.type === 'archive' ? 'Archive offering' : 'Delete offering'}
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }

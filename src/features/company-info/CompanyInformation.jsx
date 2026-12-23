@@ -9,7 +9,6 @@ import {
   Pencil,
   Plus,
   Save,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -23,6 +22,7 @@ import {
   updateCompanyProfile,
   updateCompanySocialLink,
 } from '@entities/company-profile';
+import { Alert, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from '@shared/ui';
 import styles from './CompanyInformation.module.css';
 
 const PROFILE_QUERY_KEY = ['company-profile'];
@@ -303,7 +303,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
     <label className={`${styles.field} ${field.multiline ? styles.wideField : ''}`} key={field.key}>
       <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
       {field.multiline ? (
-        <textarea
+        <Textarea
           required={field.required}
           maxLength={field.maxLength}
           value={formValues[field.key]}
@@ -311,7 +311,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
           rows={3}
         />
       ) : (
-        <input
+        <Input
           type={field.type || 'text'}
           required={field.required}
           maxLength={field.maxLength}
@@ -324,41 +324,41 @@ export default function CompanyInformation({ onProfileUpdated }) {
 
   const renderProfileEditActions = () => (
     <div className={styles.actions}>
-      <button
+      <Button
         type="button"
-        className={styles.secondaryButton}
         onClick={cancelEditing}
         disabled={profileSaving}
+        variant="secondary"
       >
         <X size={15} /> Cancel
-      </button>
-      <button type="submit" className={styles.primaryButton} disabled={profileSaving}>
+      </Button>
+      <Button type="submit" variant="primary" loading={profileSaving}>
         <Save size={16} />
         {profileSaving ? 'Saving…' : 'Save changes'}
-      </button>
+      </Button>
     </div>
   );
 
   return (
     <section className={styles.page} aria-labelledby="company-info-title">
-      <header className={styles.heading}>
-        <div>
-          <p className={styles.kicker}>Supa Director</p>
-          <h2 id="company-info-title">Company Information</h2>
-          <p>Manage the organization profile shown across Science Bees.</p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Supa Director"
+        title="Company Information"
+        titleId="company-info-title"
+        description="Manage the organization profile shown across Science Bees."
+      />
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {notice && <p className={styles.success} role="status">{notice}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {notice && <Alert tone="success">{notice}</Alert>}
 
       <nav className={styles.tabs} role="tablist" aria-label="Company information sections">
         {SECTIONS.map((item) => {
           const Icon = item.icon;
           return (
-            <button
+            <Button
               key={item.id}
               type="button"
+              variant="ghost"
               role="tab"
               aria-selected={section === item.id}
               disabled={Boolean(editingSection)}
@@ -371,17 +371,17 @@ export default function CompanyInformation({ onProfileUpdated }) {
             >
               <Icon size={16} />
               {item.label}
-            </button>
+            </Button>
           );
         })}
       </nav>
 
       {profileQuery.isPending ? (
-        <p className={styles.loading} role="status">Loading company information…</p>
+        <Skeleton height="2rem" width="14rem" />
       ) : profileQuery.error ? (
-        <p className={styles.error} role="alert">{getErrorMessage(profileQuery.error)}</p>
+        <Alert tone="danger">{getErrorMessage(profileQuery.error)}</Alert>
       ) : (
-        <div className={styles.panel}>
+        <Card className={styles.panel}>
           {section === 'organization' && (
             <div>
               <div className={styles.sectionHeading}>
@@ -390,13 +390,14 @@ export default function CompanyInformation({ onProfileUpdated }) {
                   <p>These details are used on the public website and registration documents.</p>
                 </div>
                 {!editingSection && (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.editButton}
                     onClick={() => beginEditing('organization')}
+                    variant="ghost"
+                    className={styles.editButton}
                   >
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               {editingSection === 'organization' ? (
@@ -428,13 +429,14 @@ export default function CompanyInformation({ onProfileUpdated }) {
                   <p>Banking information is used on invoices and proof-of-payment instructions.</p>
                 </div>
                 {!editingSection && (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.editButton}
                     onClick={() => beginEditing('banking')}
+                    variant="ghost"
+                    className={styles.editButton}
                   >
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               {editingSection === 'banking' ? (
@@ -470,13 +472,14 @@ export default function CompanyInformation({ onProfileUpdated }) {
                   </p>
                 </div>
                 {!editingSection && (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.editButton}
                     onClick={() => beginEditing('agreements')}
+                    variant="ghost"
+                    className={styles.editButton}
                   >
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               {editingSection === 'agreements' ? (
@@ -509,17 +512,18 @@ export default function CompanyInformation({ onProfileUpdated }) {
                   <p>Logo images and files are stored privately; file links expire after five minutes.</p>
                 </div>
                 {editingSection === 'files' ? (
-                  <button type="button" className={styles.secondaryButton} onClick={cancelEditing}>
+                  <Button type="button" variant="secondary" onClick={cancelEditing}>
                     <X size={15} /> Done
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.editButton}
                     onClick={() => beginEditing('files')}
+                    variant="ghost"
+                    className={styles.editButton}
                   >
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               <div className={styles.logoCard}>
@@ -567,7 +571,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
                 )}
               </div>
               {(profile.files ?? []).length === 0 ? (
-                <p className={styles.emptyState}>No company files have been uploaded.</p>
+                <EmptyState title="No company files" description="No company files have been uploaded." />
               ) : (
                 <ul className={styles.fileList}>
                   {(profile.files ?? []).map((file) => (
@@ -589,15 +593,15 @@ export default function CompanyInformation({ onProfileUpdated }) {
                           Open
                         </a>
                         {editingSection === 'files' && (
-                          <button
+                          <Button
                             type="button"
-                            className={styles.deleteButton}
                             disabled={workingId === file.id}
                             onClick={() => removeCompanyFile(file)}
+                            variant="danger"
+                            loading={workingId === file.id}
                           >
-                            <Trash2 size={15} />
                             {workingId === file.id ? 'Removing…' : 'Remove'}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </li>
@@ -617,30 +621,31 @@ export default function CompanyInformation({ onProfileUpdated }) {
                 {editingSection === 'social' ? (
                   <div className={styles.actions}>
                     {!socialDraft && (
-                      <button type="button" className={styles.primaryButton} onClick={openNewSocialForm}>
+                      <Button type="button" variant="primary" onClick={openNewSocialForm}>
                         <Plus size={16} />
                         Add social link
-                      </button>
+                      </Button>
                     )}
-                    <button type="button" className={styles.secondaryButton} onClick={cancelEditing}>
+                    <Button type="button" variant="secondary" onClick={cancelEditing}>
                       <X size={15} /> Done
-                    </button>
+                    </Button>
                   </div>
                 ) : (
-                  <button
+                  <Button
                     type="button"
-                    className={styles.editButton}
                     onClick={() => beginEditing('social')}
+                    variant="ghost"
+                    className={styles.editButton}
                   >
                     <Pencil size={15} /> Edit
-                  </button>
+                  </Button>
                 )}
               </div>
               {socialDraft && (
                 <form className={styles.socialForm} onSubmit={saveSocialLink}>
                   <label className={styles.field}>
                     <span>Link name</span>
-                    <input
+                    <Input
                       required
                       maxLength={80}
                       value={socialDraft.name}
@@ -653,7 +658,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
                   </label>
                   <label className={styles.field}>
                     <span>URL</span>
-                    <input
+                    <Input
                       required
                       type="url"
                       maxLength={2048}
@@ -666,23 +671,23 @@ export default function CompanyInformation({ onProfileUpdated }) {
                     />
                   </label>
                   <div className={styles.actions}>
-                    <button
+                    <Button
                       type="button"
-                      className={styles.secondaryButton}
                       onClick={closeSocialForm}
                       disabled={socialSaving}
+                      variant="secondary"
                     >
                       <X size={15} /> Cancel
-                    </button>
-                    <button type="submit" className={styles.primaryButton} disabled={socialSaving}>
+                    </Button>
+                    <Button type="submit" variant="primary" loading={socialSaving}>
                       <Save size={15} />
                       {socialSaving ? 'Saving…' : editingSocialId ? 'Save link' : 'Add link'}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}
               {(profile.socialLinks ?? []).length === 0 ? (
-                <p className={styles.emptyState}>No social links have been added.</p>
+                <EmptyState title="No social links" description="No social links have been added." />
               ) : (
                 <ul className={styles.socialList}>
                   {(profile.socialLinks ?? []).map((link) => (
@@ -694,22 +699,22 @@ export default function CompanyInformation({ onProfileUpdated }) {
                       </div>
                       {editingSection === 'social' && (
                         <div className={styles.actions}>
-                          <button
+                          <Button
                             type="button"
-                            className={styles.secondaryButton}
                             onClick={() => openEditSocialForm(link)}
+                            variant="secondary"
                           >
                             <Pencil size={15} /> Edit
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
-                            className={styles.deleteButton}
                             disabled={!link.id || workingId === link.id}
                             onClick={() => removeSocialLink(link)}
+                            variant="danger"
+                            loading={workingId === link.id}
                           >
-                            <Trash2 size={15} />
                             {workingId === link.id ? 'Removing…' : 'Remove'}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </li>
@@ -718,7 +723,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
               )}
             </div>
           )}
-        </div>
+        </Card>
       )}
     </section>
   );

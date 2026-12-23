@@ -1,4 +1,5 @@
 import { formatTeamAccountName } from '@entities/team-account';
+import { Card } from '@shared/ui';
 import {
   MarketingSummaryPage,
   OperationsDashboardPage,
@@ -43,10 +44,11 @@ export default function TeamPortalWorkspace({ currentUser, pageTitle }) {
 
   return (
     <section className={styles.workspace} aria-labelledby="team-workspace-title">
-      <p className={styles.kicker}>{portalLabel} Portal</p>
-      <h2 id="team-workspace-title">{pageTitle}</h2>
-      <div className={styles.card}>
-        <h3>Welcome, {formatTeamAccountName(currentUser) || 'Team member'}</h3>
+      <header>
+        <p className={styles.kicker}>{portalLabel} Portal</p>
+        <h2 id="team-workspace-title">{pageTitle}</h2>
+      </header>
+      <Card as="article" className={styles.card} title={`Welcome, ${formatTeamAccountName(currentUser) || 'Team member'}`}>
         <p>
           {currentUser?.username
             ? <>You are signed in to the {portalLabel.toLowerCase()} portal as <strong>{currentUser.username}</strong>.</>
@@ -58,7 +60,7 @@ export default function TeamPortalWorkspace({ currentUser, pageTitle }) {
         {currentUser?.role === 'supporting_role' && currentUser.department && (
           <p>Assigned department: <strong>{currentUser.department}</strong></p>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

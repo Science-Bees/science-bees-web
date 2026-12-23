@@ -1,17 +1,20 @@
+@import "./tokens.css";
+
+/* Legacy aliases preserve existing public and portal styles during migration. */
 :root {
-  --bg-main: #ffffff;
-  --bg-subtle: #f4f3ef;
-  --text-dark: #111315;
-  --text-muted: #5c6063;
-  --border-hairline: #dedfdd;
-  --official-gold: #e6c976;
-  --official-gold-dark: #94772e;
-  --team-purple: #8c52ff;
-  --team-bg: #15111e;
-  --team-surface: #201a2c;
-  --hive-green: #00c258;
-  --hive-green-dark: #009944;
-  --content-width: 1400px;
+  --bg-main: var(--color-surface);
+  --bg-subtle: var(--color-surface-subtle);
+  --text-dark: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --border-hairline: var(--color-border);
+  --official-gold: var(--color-accent);
+  --official-gold-dark: var(--color-focus-ring);
+  --team-purple: var(--color-primary);
+  --team-bg: var(--color-team-bg);
+  --team-surface: var(--color-team-surface);
+  --hive-green: var(--color-hive-green);
+  --hive-green-dark: var(--color-success-base);
+  --content-width: var(--container-max);
 }
 
 * {
@@ -26,10 +29,10 @@ html {
 
 body {
   min-width: 320px;
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
-  background: var(--bg-main);
-  color: var(--text-dark);
-  line-height: 1.6;
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+  line-height: var(--line-height-normal);
 }
 
 button,
@@ -45,8 +48,20 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--official-gold-dark);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .container {

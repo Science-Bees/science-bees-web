@@ -7,6 +7,15 @@ import {
 } from '@tanstack/react-table';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { getRegistrationPage } from '@entities/registration';
+import {
+  Alert,
+  Button,
+  DataTable,
+  EmptyState,
+  Input,
+  Select,
+  StatusBadge,
+} from '@shared/ui';
 import styles from './RegistrationManagementPage.module.css';
 
 function formatMoney(value) {
@@ -21,6 +30,14 @@ function formatDate(value) {
   return date && !Number.isNaN(date.getTime())
     ? date.toLocaleString('en-ZA')
     : 'Date unavailable';
+}
+
+function statusTone(status) {
+  const normalized = String(status || '').toLowerCase();
+  if (/(paid|complete|approved|confirmed|enrolled)/.test(normalized)) return 'success';
+  if (/(failed|rejected|cancelled|declined)/.test(normalized)) return 'danger';
+  if (/(pending|awaiting|review|submitted)/.test(normalized)) return 'warning';
+  return 'neutral';
 }
 
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -78,6 +95,10 @@ export default function RegistrationManagementPage() {
     {
       accessorKey: 'status',
       header: 'Status',
+      cell: ({ getValue }) => {
+        const status = getValue();
+        return <StatusBadge status={statusTone(status)}>{status || 'Unknown'}</StatusBadge>;
+      },
     },
     {
       accessorKey: 'totalAmount',
@@ -101,6 +122,24 @@ export default function RegistrationManagementPage() {
     (pagination.pageIndex + 1) * pagination.pageSize,
     registrations.length,
   );
+  const tableColumns = table.getAllLeafColumns().map((column) => {
+    const header = table.getHeaderGroups()[0]?.headers.find(
+      (headerCell) => headerCell.column.id === column.id,
+    );
+    return {
+      key: column.id,
+      header: header
+        ? flexRender(header.column.columnDef.header, header.getContext())
+        : column.columnDef.header,
+      numeric: column.id === 'createdAtUtc' || column.id === 'totalAmount',
+      render: (_value, row) => {
+        const cell = row.getVisibleCells().find((visibleCell) => visibleCell.column.id === column.id);
+        return cell
+          ? flexRender(cell.column.columnDef.cell, cell.getContext())
+          : null;
+      },
+    };
+  });
 
   const searchRegistrations = (event) => {
     event.preventDefault();
@@ -119,7 +158,7 @@ export default function RegistrationManagementPage() {
         <form className={styles.search} onSubmit={searchRegistrations}>
           <label htmlFor="registration-search">Search registrations</label>
           <div>
-            <input
+            <Input
               id="registration-search"
               type="search"
               value={searchInput}
@@ -127,99 +166,80 @@ export default function RegistrationManagementPage() {
               placeholder="Student, email, subject, or level"
               maxLength={100}
             />
-            <button type="submit">Search</button>
+            <Button type="submit" variant="primary">Search</Button>
           </div>
         </form>
       </header>
 
-      {registrationsQuery.error && (
-        <p className={styles.error} role="alert">{registrationsQuery.error.message}</p>
-      )}
-      {registrationsQuery.isPending ? (
-        <p className={styles.status} role="status">Loading registrations…</p>
-      ) : (
-        <>
-          <div className={styles.tableWrap}>
-            <table>
-              <thead>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <th key={header.id}>
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody>
-                {table.getRowModel().rows.map((row) => (
-                  <tr key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-                {registrations.length === 0 && (
-                  <tr><td colSpan="6">No registrations found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+      {registrationsQuery.error && <Alert tone="danger">{registrationsQuery.error.message}</Alert>}
+      <DataTable
+        columns={tableColumns}
+        rows={table.getRowModel().rows}
+        rowKey={(row) => row.id}
+        stickyHeader
+        loading={registrationsQuery.isPending}
+        loadingRows={6}
+        label="Student registrations"
+        className={styles.tableWrap}
+        emptyState={(
+          <EmptyState
+            title={registrationsQuery.error ? 'Registrations unavailable' : 'No registrations found'}
+            description={registrationsQuery.error
+              ? 'Registrations could not be loaded. Review the error above and try again.'
+              : search
+                ? 'Try a different search term to find matching registrations.'
+                : 'Submitted student registrations will appear here.'}
+          />
+        )}
+      />
+      {!registrationsQuery.isPending && registrations.length > 0 && (
           <footer className={styles.pagination}>
             <label>
               Rows per page
-              <select
+              <Select
                 value={pagination.pageSize}
                 onChange={(event) => table.setPageSize(Number(event.target.value))}
               >
                 {PAGE_SIZES.map((size) => (
                   <option key={size} value={size}>{size}</option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <span>
+            <span className={styles.tabular}>
               Showing {firstVisibleRegistration}–{lastVisibleRegistration} of {registrations.length}
             </span>
             <div className={styles.pageControls}>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
               >
                 Previous
-              </button>
-              <span>
+              </Button>
+              <span className={styles.tabular}>
                 Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
               >
                 Next
-              </button>
+              </Button>
             </div>
           </footer>
-          {registrationsQuery.hasNextPage && (
-            <button
+      )}
+      {registrationsQuery.hasNextPage && (
+            <Button
               className={styles.loadMore}
+              variant="secondary"
               type="button"
+              loading={registrationsQuery.isFetchingNextPage}
               disabled={registrationsQuery.isFetchingNextPage}
               onClick={() => registrationsQuery.fetchNextPage()}
             >
               {registrationsQuery.isFetchingNextPage ? 'Loading…' : 'Load more'}
-            </button>
-          )}
-        </>
+            </Button>
       )}
     </section>
   );

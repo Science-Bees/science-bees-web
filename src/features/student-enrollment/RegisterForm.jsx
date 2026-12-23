@@ -15,7 +15,13 @@ import {
   getAcademicTermLabel,
   getAvailableCourseOptions,
 } from '@entities/course-offering';
-import { HoneypotField, TurnstileWidget } from '@shared/ui';
+import {
+  Button,
+  Card,
+  HoneypotField,
+  ProgressStepper,
+  TurnstileWidget,
+} from '@shared/ui';
 
 const EMPTY_COURSE_OPTIONS = [];
 const EMPTY_ACTIVE_MODULES = [];
@@ -369,16 +375,16 @@ export default function RegisterForm({
 
     const payload = {
       division,
-      studentName,
-      studentEmail,
+      studentName: studentName.trim(),
+      studentEmail: studentEmail.trim(),
       marketingOptIn,
       honeypotValue,
       turnstileToken,
       ...(experimentKey ? { experimentKey } : {}),
       ...(frictionReasonCode ? { frictionReasonCode } : {}),
-      guarantorName,
-      invoiceEmail: guarantorEmail,
-      whatsapp,
+      guarantorName: guarantorName.trim(),
+      invoiceEmail: guarantorEmail.trim(),
+      whatsapp: whatsapp.trim(),
       gradeOrYear: selectedLevel,
       subjects: selectedSubjects,
       ...(division === 'UNI' ? {
@@ -391,7 +397,7 @@ export default function RegisterForm({
         term: selection.term,
       })),
       ...(division === 'HS'
-        ? { frequency, currentLevel, schoolName, primaryGoal }
+        ? { frequency, currentLevel, schoolName: schoolName.trim(), primaryGoal }
         : {}),
     };
 
@@ -463,10 +469,11 @@ export default function RegisterForm({
         </div>
 
         {confirmedInvoice ? (
-          <div style={{ background: '#ffffff', border: '1px solid var(--border-hairline)', padding: '2rem', maxWidth: '660px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', color: 'var(--hive-green-dark)' }}>
+          <>
+          <Card className="registration-confirmation" as="section">
+            <div className="registration-confirmation-heading">
               <CheckCircle size={28} />
-              <h3 style={{ fontSize: '1.4rem', color: 'var(--text-dark)' }}>Your invoice is ready</h3>
+              <h3>Your invoice is ready</h3>
             </div>
             <p className={confirmedInvoice.emailSent || confirmedInvoice.emailPending
               ? 'registration-email-status'
@@ -477,6 +484,18 @@ export default function RegisterForm({
                   ? `Your invoice is ready to print. The invoice email is queued. ${getInvoiceDeliveryMessage(confirmedInvoice)}`
                 : confirmedInvoice.emailError || `Your registration was saved, but we could not send the invoice email. Please contact ${companyProfile?.companyName || 'Science Bees'} Admin.`}
             </p>
+            <ProgressStepper
+              steps={['Request received', 'Confirm availability with Admin', 'Pay and send proof']}
+              current={1}
+            />
+            <section className="registration-next-steps" aria-labelledby="registration-next-steps-title">
+              <h4 id="registration-next-steps-title">What happens next?</h4>
+              <ol>
+                <li>Send the request to Admin and confirm your selected classes are available.</li>
+                <li>Wait for payment instructions before paying the invoice.</li>
+                <li>After payment, send proof to Admin so your subscription and class links can be activated.</li>
+              </ol>
+            </section>
 
             <div className="registration-print-invoice">
               <header className="registration-invoice-header">
@@ -521,36 +540,50 @@ export default function RegisterForm({
               <p>Please send proof of payment to {companyProfile?.adminWhatsapp} to activate your subscription and receive your class links.</p>
             </div>
 
-            <div className="registration-print-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="registration-print-actions">
               {companyProfile?.adminWhatsapp && (
-                <a href={buildAdminRequestLink(confirmedInvoice)} target="_blank" rel="noreferrer" className="btn" style={{ background: '#25D366', color: '#ffffff' }}>
+                <a href={buildAdminRequestLink(confirmedInvoice)} target="_blank" rel="noreferrer" className="btn registration-whatsapp-button">
                   <MessageCircle size={18} /> Send request to Admin WhatsApp
                 </a>
               )}
-              <button type="button" onClick={handlePrintInvoice} className="btn btn-outline">
+              <Button type="button" variant="secondary" onClick={handlePrintInvoice}>
                 <Printer size={18} /> Print invoice
-              </button>
-              <button type="button" onClick={() => setConfirmedInvoice(null)} className="btn btn-gold">
+              </Button>
+              <Button type="button" variant="primary" onClick={() => setConfirmedInvoice(null)}>
                 Start another request
-              </button>
+              </Button>
             </div>
+            </Card>
             {invoicePrintError && <p className="registration-email-status is-error" role="alert">{invoicePrintError}</p>}
             <p className="registration-whatsapp-note">
               The WhatsApp message opens as a draft. Check its details and press Send to contact the team. Confirm availability with Admin before paying.
             </p>
-          </div>
+          </>
         ) : (
-          <div className="grid-2" style={{ alignItems: 'start' }}>
-            <form onSubmit={handleSubmit} style={{ background: '#ffffff', border: '1px solid var(--border-hairline)', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <div className="grid-2 registration-layout">
+            <Card as="form" className="registration-form" onSubmit={handleSubmit}>
               <HoneypotField />
               {/* HS / UNI Division Switcher */}
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" onClick={() => handleDivisionChange('HS')} disabled={Boolean(renewalToken)} className={`btn ${division === 'HS' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
+              <div className="registration-division-switcher">
+                <Button
+                  type="button"
+                  variant={division === 'HS' ? 'primary' : 'secondary'}
+                  className="registration-division-option"
+                  fullWidth
+                  onClick={() => handleDivisionChange('HS')}
+                  disabled={Boolean(renewalToken)}
+                >
                   High School (Grades 10–12)
-                </button>
-                <button type="button" onClick={() => handleDivisionChange('UNI')} className={`btn ${division === 'UNI' ? 'btn-gold' : 'btn-outline'}`} style={{ flex: 1 }}>
+                </Button>
+                <Button
+                  type="button"
+                  variant={division === 'UNI' ? 'primary' : 'secondary'}
+                  className="registration-division-option"
+                  fullWidth
+                  onClick={() => handleDivisionChange('UNI')}
+                >
                   University
-                </button>
+                </Button>
               </div>
 
               {renewalToken && (
@@ -567,17 +600,19 @@ export default function RegisterForm({
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                   Full Name * <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(as written on your ID)</span>
                 </label>
-                <input type="text" required value={studentName} onChange={(e) => setStudentName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                <input type="text" required autoComplete="name" placeholder="Student's full name" value={studentName} onChange={(e) => setStudentName(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                <small className="registration-field-hint">Enter the name that should appear on the registration and invoice.</small>
               </div>
 
               <div className="grid-2" style={{ gap: '1rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Student Email *</label>
-                  <input type="email" required value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                  <input type="email" required autoComplete="email" placeholder="name@example.com" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>WhatsApp Number *</label>
-                  <input type="tel" required placeholder="e.g. 0613703836" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                  <input type="tel" required inputMode="tel" autoComplete="tel" placeholder="e.g. 061 370 3836" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)' }} />
+                  <small className="registration-field-hint">Use the mobile number Admin can message on WhatsApp.</small>
                 </div>
               </div>
 
@@ -590,7 +625,7 @@ export default function RegisterForm({
                         setGrade(e.target.value);
                         setSelectedSubjects([]);
                         setSelectedGroupIds({});
-                      }} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}>
+                      }} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: 'var(--color-surface)' }}>
                         {HS_GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
                       </select>
                     </div>
@@ -642,13 +677,13 @@ export default function RegisterForm({
                   <div className="grid-2" style={{ gap: '1rem' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Preferred Frequency *</label>
-                      <select value={frequency} onChange={(e) => setFrequency(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}>
+                      <select value={frequency} onChange={(e) => setFrequency(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: 'var(--color-surface)' }}>
                         {HS_FREQUENCIES.map((f) => <option key={f} value={f}>{f}</option>)}
                       </select>
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Primary Goal *</label>
-                      <select value={primaryGoal} onChange={(e) => setPrimaryGoal(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}>
+                      <select value={primaryGoal} onChange={(e) => setPrimaryGoal(e.target.value)} style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: 'var(--color-surface)' }}>
                         {HS_GOALS.map((g) => <option key={g} value={g}>{g}</option>)}
                       </select>
                     </div>
@@ -694,7 +729,7 @@ export default function RegisterForm({
                         setSelectedSubjects([]);
                         setSelectedGroupIds({});
                       }}
-                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}
+                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: 'var(--color-surface)' }}
                     >
                       <option value="S1">Semester 1</option>
                       <option value="S2">Semester 2</option>
@@ -733,7 +768,7 @@ export default function RegisterForm({
                         setSelectedSubjects([]);
                         setSelectedGroupIds({});
                       }}
-                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: '#fff' }}
+                      style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--border-hairline)', background: 'var(--color-surface)' }}
                     >
                       {availableLevels.map((level) => <option key={level} value={level}>{level}</option>)}
                     </select>
@@ -828,10 +863,18 @@ export default function RegisterForm({
               )}
               <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
               {submitError && <p className="portal-form-error" role="alert">{submitError}</p>}
-              <button type="submit" className="btn btn-gold registration-submit" style={{ width: '100%', marginTop: '0.5rem' }} disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected || !companyProfile?.adminWhatsapp || !clientAgreementUrl}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                className="registration-submit"
+                disabled={isSubmitting || courseOptionsLoading || renewalLoading || Boolean(renewalError) || !allGroupsSelected || !companyProfile?.adminWhatsapp || !clientAgreementUrl}
+                loading={isSubmitting}
+              >
                 {isSubmitting ? 'Saving request…' : courseOptionsLoading || renewalLoading ? 'Loading available groups…' : 'Save my request'}
-              </button>
-            </form>
+              </Button>
+            </Card>
 
             {/* Sticky Live Invoice Summary */}
             <aside className="invoice-summary">

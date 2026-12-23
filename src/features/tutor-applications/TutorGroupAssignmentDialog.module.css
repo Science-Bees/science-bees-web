@@ -1,11 +1,11 @@
 .backdrop {
   position: fixed;
-  z-index: 1200;
+  z-index: var(--z-modal);
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 1rem;
-  background: rgb(20 12 40 / 54%);
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--color-purple-strong) 54%, transparent);
 }
 
 .dialog {
@@ -13,36 +13,36 @@
   width: min(100%, 620px);
   max-height: min(90vh, 760px);
   overflow: auto;
-  border: 1px solid #e8e4fc;
-  border-radius: 8px;
-  background: #fff;
-  color: #140c28;
-  box-shadow: 0 24px 70px rgb(20 12 40 / 24%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-purple-strong);
+  box-shadow: var(--shadow-lg);
 }
 
 .header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   padding: 1.2rem 1.35rem;
-  border-bottom: 1px solid #e8e4fc;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .header h2 {
-  margin: 0.25rem 0;
+  margin: var(--space-1) 0;
   font-size: 1.2rem;
 }
 
 .header p:last-child {
   margin: 0;
-  color: #716a7e;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .eyebrow {
   margin: 0;
-  color: #7c3aed;
+  color: var(--color-purple-strong);
   font-size: 0.65rem;
   font-weight: 850;
   letter-spacing: 0.1em;
@@ -54,24 +54,24 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid #e8e4fc;
-  border-radius: 5px;
-  background: #fff;
-  color: #514765;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-purple-strong);
   cursor: pointer;
 }
 
 .form {
   display: grid;
-  gap: 1rem;
-  padding: 1.25rem 1.35rem;
+  gap: var(--space-4);
+  padding: var(--space-5) 1.35rem;
 }
 
 .form > label,
 .schedule label {
   display: grid;
   gap: 0.35rem;
-  color: #403650;
+  color: var(--color-purple-strong);
   font-size: 0.75rem;
   font-weight: 750;
 }
@@ -80,11 +80,11 @@
 .form select {
   min-width: 0;
   min-height: 40px;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid #dcd4fc;
-  border-radius: 4px;
-  background: #fff;
-  color: #201734;
+  padding: var(--space-2) 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-purple-strong);
   font: inherit;
 }
 
@@ -94,30 +94,30 @@
   gap: 0.7rem;
   margin: 0;
   padding: 0.8rem;
-  border: 1px solid #e8e4fc;
-  border-radius: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
 
 .schedule legend {
   padding: 0 0.3rem;
-  color: #716a7e;
+  color: var(--color-text-muted);
   font-size: 0.72rem;
   font-weight: 750;
 }
 
 .status {
   margin: 0;
-  color: #716a7e;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .error {
   margin: 0;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid #fecaca;
-  border-radius: 4px;
-  background: #fff1f2;
-  color: #b91c1c;
+  padding: 0.65rem var(--space-3);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
   font-size: 0.8rem;
 }
 
@@ -134,9 +134,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid #dcd4fc;
-  border-radius: 4px;
+  padding: var(--space-2) 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   font: inherit;
   font-size: 0.77rem;
   font-weight: 750;
@@ -144,14 +144,14 @@
 }
 
 .secondaryButton {
-  background: #fff;
-  color: #403650;
+  background: var(--color-surface);
+  color: var(--color-purple-strong);
 }
 
 .primaryButton {
-  border-color: #7040bb !important;
-  background: #7040bb;
-  color: #fff;
+  border-color: var(--color-primary) !important;
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
 }
 
 .footer button:disabled {

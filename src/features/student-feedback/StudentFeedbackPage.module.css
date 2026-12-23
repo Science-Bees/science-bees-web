@@ -2,63 +2,62 @@
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 2rem;
-  background: #f7f4ec;
+  padding: var(--space-8);
+  background: var(--color-bg);
 }
 
 .card {
   width: min(620px, 100%);
-  padding: 2rem;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 18px 50px rgb(31 41 55 / 12%);
 }
 
 .card h1 {
-  margin-top: 0.5rem;
+  margin: var(--space-2) 0;
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+}
+
+.card > div > p {
+  color: var(--color-text-muted);
 }
 
 .card form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .card label {
   display: grid;
-  gap: 0.35rem;
-  font-weight: 700;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
 }
 
 .card input,
 .card select,
 .card textarea {
   width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #d4d0c7;
-  border-radius: 8px;
+  min-height: var(--control-height-md);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
 }
 
-.card button {
-  width: fit-content;
-  padding: 0.75rem 1rem;
-  border: 0;
-  border-radius: 8px;
-  background: #d69e2e;
-  color: #1f2937;
-  font-weight: 800;
-  cursor: pointer;
+.card textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.card input:focus-visible,
+.card select:focus-visible,
+.card textarea:focus-visible {
+  border-color: var(--color-purple-strong);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: var(--space-1);
 }
 
 .back {
-  background: transparent !important;
-  padding: 0 !important;
-}
-
-.success {
-  color: #166534;
-}
-
-.error {
-  color: #b91c1c;
+  margin-bottom: var(--space-2);
 }

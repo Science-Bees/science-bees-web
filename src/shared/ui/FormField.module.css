@@ -1,0 +1,8 @@
+.field { display:grid; gap:var(--space-2); min-width:0; }
+.label { color:var(--color-text); font-size:var(--text-sm); font-weight:var(--font-weight-semibold); }
+.required { color:var(--color-danger-base); }
+.optional { color:var(--color-text-muted); font-weight:var(--font-weight-regular); }
+.hint,.formatting,.error { margin:0; font-size:var(--text-xs); line-height:var(--line-height-normal); }
+.hint { color:var(--color-text-muted); }
+.formatting { color:var(--color-info-text); }
+.error { color:var(--color-danger-text); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
+import { HoneypotField, Logo, ProgressStepper, TurnstileWidget } from '@shared/ui';
 import { submitTutorOnboarding, verifyTutorOnboarding } from '@entities/tutor-application';
 import styles from './TutorOnboardingPage.module.css';
 
@@ -54,7 +54,7 @@ const INITIAL_VALUES = {
   charterAccepted: false,
 };
 
-function Field({ label, name, value, onChange, required = true, ...props }) {
+function Field({ label, name, value, onChange, required = true, hint, ...props }) {
   return (
     <label className="portal-pricing-field">
       <span>{label}{required ? ' *' : ''}</span>
@@ -63,8 +63,10 @@ function Field({ label, name, value, onChange, required = true, ...props }) {
         value={value}
         onChange={onChange}
         required={required}
+        aria-describedby={hint ? `${name}-hint` : undefined}
         {...props}
       />
+      {hint && <small id={`${name}-hint`}>{hint}</small>}
     </label>
   );
 }
@@ -128,7 +130,13 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
     event.preventDefault();
     if (submitting) return;
     setSubmitError('');
-    if (values.accountNumber !== values.confirmAccountNumber) {
+    const trimmedValues = Object.fromEntries(
+      Object.entries(values).map(([field, value]) => [
+        field,
+        typeof value === 'string' ? value.trim() : value,
+      ]),
+    );
+    if (trimmedValues.accountNumber !== trimmedValues.confirmAccountNumber) {
       setSubmitError('Account number and confirmation do not match.');
       return;
     }
@@ -136,50 +144,50 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
     setSubmitting(true);
     try {
       const formData = new FormData(event.currentTarget);
-      const customBank = values.bankName === 'Other';
+      const customBank = trimmedValues.bankName === 'Other';
       const contactPersons = [
         {
           slotNumber: 1,
-          fullName: values.contact1FullName,
-          relationship: values.contact1Relationship,
-          phone: values.contact1Phone,
-          email: values.contact1Email,
+          fullName: trimmedValues.contact1FullName,
+          relationship: trimmedValues.contact1Relationship,
+          phone: trimmedValues.contact1Phone,
+          email: trimmedValues.contact1Email,
         },
       ];
       if ([
-        values.contact2FullName,
-        values.contact2Relationship,
-        values.contact2Phone,
-        values.contact2Email,
-      ].some((value) => value.trim())) {
+        trimmedValues.contact2FullName,
+        trimmedValues.contact2Relationship,
+        trimmedValues.contact2Phone,
+        trimmedValues.contact2Email,
+      ].some(Boolean)) {
         contactPersons.push({
           slotNumber: 2,
-          fullName: values.contact2FullName,
-          relationship: values.contact2Relationship,
-          phone: values.contact2Phone,
-          email: values.contact2Email,
+          fullName: trimmedValues.contact2FullName,
+          relationship: trimmedValues.contact2Relationship,
+          phone: trimmedValues.contact2Phone,
+          email: trimmedValues.contact2Email,
         });
       }
 
       const result = await submitTutorOnboarding({
         token,
-        legalFullName: values.legalFullName,
-        idOrPassportNumber: values.idOrPassportNumber,
-        taxReferenceNumber: values.taxReferenceNumber,
+        legalFullName: trimmedValues.legalFullName,
+        idOrPassportNumber: trimmedValues.idOrPassportNumber,
+        taxReferenceNumber: trimmedValues.taxReferenceNumber,
         address: {
-          streetAddress: values.streetAddress,
-          suburb: values.suburb,
-          city: values.city,
-          province: values.province,
-          postalCode: values.postalCode,
+          streetAddress: trimmedValues.streetAddress,
+          suburb: trimmedValues.suburb,
+          city: trimmedValues.city,
+          province: trimmedValues.province,
+          postalCode: trimmedValues.postalCode,
         },
         bankDetails: {
-          bankName: customBank ? values.customBankName : values.bankName,
-          branchCode: values.branchCode,
-          accountType: values.accountType,
-          accountHolderName: values.accountHolderName,
-          accountNumber: values.accountNumber,
-          confirmAccountNumber: values.confirmAccountNumber,
+          bankName: customBank ? trimmedValues.customBankName : trimmedValues.bankName,
+          branchCode: trimmedValues.branchCode,
+          accountType: trimmedValues.accountType,
+          accountHolderName: trimmedValues.accountHolderName,
+          accountNumber: trimmedValues.accountNumber,
+          confirmAccountNumber: trimmedValues.confirmAccountNumber,
         },
         contactPersons,
         charterAccepted: values.charterAccepted,
@@ -250,6 +258,15 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
           <section className={`application-form ${styles.submissionSuccess}`} role="status" aria-live="polite">
             <h2>Success — onboarding received</h2>
             <p>Your onboarding form has been submitted. The Science Bees team will review your details.</p>
+            <ProgressStepper
+              steps={['Details submitted', 'Team review', 'Follow-up if needed']}
+              current={1}
+            />
+            <h3>What happens next?</h3>
+            <p>
+              The team will check your details and contact you if anything else is needed. You do not
+              need to submit this secure link again.
+            </p>
             {notificationWarning && (
               <p className={styles.deliveryWarning} role="alert">{notificationWarning}</p>
             )}
@@ -262,7 +279,7 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
             <h2>Identity &amp; SARS contractor details</h2>
             <div className="portal-pricing-grid">
               <Field label="Legal full name" name="legalFullName" value={values.legalFullName} onChange={handleChange} autoComplete="name" maxLength={150} />
-              <Field label="South African ID or passport number" name="idOrPassportNumber" value={values.idOrPassportNumber} onChange={handleChange} maxLength={64} autoComplete="off" />
+              <Field label="South African ID or passport number" name="idOrPassportNumber" value={values.idOrPassportNumber} onChange={handleChange} maxLength={64} autoComplete="off" hint="Enter it as shown on your document; leading and trailing spaces are removed on submit." />
               <Field label="SARS tax reference number" name="taxReferenceNumber" value={values.taxReferenceNumber} onChange={handleChange} required={false} maxLength={32} autoComplete="off" />
             </div>
 
@@ -278,7 +295,7 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
                   {PROVINCES.map((province) => <option key={province}>{province}</option>)}
                 </select>
               </label>
-              <Field label="Postal code" name="postalCode" value={values.postalCode} onChange={handleChange} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="postal-code" />
+              <Field label="Postal code" name="postalCode" value={values.postalCode} onChange={handleChange} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="postal-code" hint="Use the four-digit South African postal code." />
             </div>
 
             <h2>South African EFT banking details</h2>
@@ -301,7 +318,7 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
                   maxLength={100}
                 />
               )}
-              <Field label="Universal branch code" name="branchCode" value={values.branchCode} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} />
+              <Field label="Universal branch code" name="branchCode" value={values.branchCode} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} hint="Use the six-digit universal branch code shown by your bank." />
               <label className="portal-pricing-field">
                 <span>Account type *</span>
                 <select name="accountType" value={values.accountType} onChange={handleChange} required>
@@ -311,8 +328,8 @@ export default function TutorOnboardingPage({ token: initialToken, onBack }) {
                   <option>Transmission</option>
                 </select>
               </label>
-              <Field label="Account number" name="accountNumber" value={values.accountNumber} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6,20}" maxLength={20} autoComplete="off" />
-              <Field label="Confirm account number" name="confirmAccountNumber" value={values.confirmAccountNumber} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6,20}" maxLength={20} autoComplete="off" />
+              <Field label="Account number" name="accountNumber" value={values.accountNumber} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6,20}" maxLength={20} autoComplete="off" hint="Enter 6–20 digits. Do not include spaces or punctuation." />
+              <Field label="Confirm account number" name="confirmAccountNumber" value={values.confirmAccountNumber} onChange={handleChange} inputMode="numeric" pattern="[0-9]{6,20}" maxLength={20} autoComplete="off" hint="Re-enter the same account number." />
               <label className="portal-pricing-field">
                 <span>Bank confirmation letter (optional)</span>
                 <input

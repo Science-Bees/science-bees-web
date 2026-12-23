@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCoreRowModel, getPaginationRowModel, useReactTable } from '@tanstack/react-table';
 import { Download, FileText, LoaderCircle, RefreshCw, Search, X } from 'lucide-react';
+import { PageHeader } from '@shared/ui';
 import { getTutorApplicationCv } from '@entities/tutor-application';
 import TutorGroupAssignmentDialog from './TutorGroupAssignmentDialog.jsx';
 import styles from './TutorApplications.module.css';
@@ -328,13 +329,13 @@ export default function TutorApplicationReview({
 
   return (
     <section className={`tutor-review ${styles.reviewScope}`} aria-labelledby="tutor-review-title">
-      <div className="tutor-review-heading">
-        <div>
-          <p className="tutor-review-eyebrow">Academic recruitment</p>
-          <h2 id="tutor-review-title">Tutor application review</h2>
-        </div>
-        <span className="tutor-review-reference">RECRUITMENT · {applications.length} RECORDS</span>
-      </div>
+      <PageHeader
+        eyebrow="Academic recruitment"
+        title="Tutor application review"
+        titleId="tutor-review-title"
+        titleAs="h2"
+        actions={<span className="tutor-review-reference">RECRUITMENT · {applications.length} RECORDS</span>}
+      />
 
       <div className="tutor-review-actions">
         <div className="tutor-review-division-tabs" role="group" aria-label="Filter applicants by division">

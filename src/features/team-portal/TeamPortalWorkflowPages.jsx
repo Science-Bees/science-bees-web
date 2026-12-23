@@ -17,6 +17,20 @@ import {
   getWorkflowExperiments,
   updateWorkflowExperiment,
 } from '@entities/analytics';
+import {
+  Alert,
+  Button,
+  Card,
+  DataTable,
+  EmptyState,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Textarea,
+} from '@shared/ui';
 import styles from './TeamPortalWorkflowPages.module.css';
 
 function formatDate(value) {
@@ -32,8 +46,17 @@ function Metric({ label, value }) {
   );
 }
 
+function statusTone(value) {
+  const status = String(value || '').toLowerCase();
+  if (/(verified|confirmed|complete|active|high)/.test(status)) return 'success';
+  if (/(failed|rejected|cancelled|low)/.test(status)) return 'danger';
+  if (/(pending|submitted|planned|running|medium)/.test(status)) return 'warning';
+  return 'neutral';
+}
+
 export function OperationsDashboardPage() {
   const queryClient = useQueryClient();
+  const [logToVerify, setLogToVerify] = useState(null);
   const analytics = useQuery({
     queryKey: ['workflow-analytics'],
     queryFn: ({ signal }) => getWorkflowAnalytics(signal),
@@ -58,7 +81,12 @@ export function OperationsDashboardPage() {
         <h2 id="operations-dashboard-title">Workflow dashboard</h2>
         <p>Operational metrics and submitted tutor session logs.</p>
       </header>
-      {analytics.isError && <p className={styles.error} role="alert">{analytics.error.message}</p>}
+      {analytics.isError && <Alert tone="danger">{analytics.error.message}</Alert>}
+      {analytics.isLoading && (
+        <div className={styles.metrics} role="status" aria-label="Loading workflow metrics">
+          {[0, 1, 2, 3].map((item) => <Skeleton height="5rem" key={item} />)}
+        </div>
+      )}
       {analytics.data && (
         <div className={styles.metrics}>
           <Metric label="Registrations" value={analytics.data.totalRegistrations} />
@@ -68,51 +96,81 @@ export function OperationsDashboardPage() {
           <Metric label="Late logs awaiting review" value={analytics.data.lateSessionLogsAwaitingVerification} />
         </div>
       )}
-      <section className={styles.card} aria-labelledby="session-review-title">
-        <h3 id="session-review-title">Session-delivery logs to verify</h3>
-        {logs.isError && <p className={styles.error} role="alert">{logs.error.message}</p>}
-        {verify.isError && <p className={styles.error} role="alert">{verify.error.message}</p>}
-        {logs.isLoading
-          ? <p>Loading session logs…</p>
-          : logs.data?.length
-            ? (
-              <div className={styles.tableWrap}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Session</th>
-                      <th>Tutor</th>
-                      <th>Course / group</th>
-                      <th>Attendance</th>
-                      <th>Submitted</th>
-                      <th>Review</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {logs.data.map((log) => (
-                      <tr key={log.id}>
-                        <td>{formatDate(log.sessionDateUtc)}</td>
-                        <td>{log.tutorName}</td>
-                        <td>{log.courseName} · {log.tier}</td>
-                        <td>{log.attendanceCount}</td>
-                        <td>{log.isLateSubmission ? 'Late' : 'On time'}</td>
-                        <td>
-                          <button
-                            type="button"
-                            disabled={verify.isPending}
-                            onClick={() => verify.mutate(log.id)}
-                          >
-                            Verify
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-            : <p>No session-delivery logs are waiting for verification.</p>}
-      </section>
+      {logs.isError && <Alert tone="danger">{logs.error.message}</Alert>}
+      {verify.isError && <Alert tone="danger">{verify.error.message}</Alert>}
+      <Card as="section" className={styles.card} title="Session-delivery logs to verify">
+        <DataTable
+          label="Session-delivery logs awaiting verification"
+          rows={logs.data ?? []}
+          loading={logs.isLoading}
+          loadingRows={4}
+          columns={[
+            { key: 'sessionDateUtc', header: 'Session', numeric: true, render: (_value, log) => formatDate(log.sessionDateUtc) },
+            { key: 'tutorName', header: 'Tutor' },
+            { key: 'courseName', header: 'Course / group', render: (_value, log) => `${log.courseName} · ${log.tier}` },
+            { key: 'attendanceCount', header: 'Attendance', numeric: true },
+            {
+              key: 'submission',
+              header: 'Submitted',
+              render: (_value, log) => (
+                <StatusBadge status={log.isLateSubmission ? 'warning' : 'success'}>
+                  {log.isLateSubmission ? 'Late' : 'On time'}
+                </StatusBadge>
+              ),
+            },
+            {
+              key: 'review',
+              header: 'Review',
+              render: (_value, log) => (
+                <Button
+                  variant="secondary"
+                  disabled={verify.isPending}
+                  onClick={() => setLogToVerify(log)}
+                >
+                  Verify
+                </Button>
+              ),
+            },
+          ]}
+          rowKey="id"
+          stickyHeader
+          emptyState={(
+            <EmptyState
+              title={logs.isError ? 'Session logs unavailable' : 'No session logs awaiting verification'}
+              description={logs.isError
+                ? 'Submitted logs could not be loaded. Review the error above and try again.'
+                : 'Submitted tutor session logs that need review will appear here.'}
+            />
+          )}
+        />
+      </Card>
+      <Modal
+        open={Boolean(logToVerify)}
+        title="Verify this session log?"
+        labelledBy="verify-session-log-title"
+        onClose={() => setLogToVerify(null)}
+      >
+        {logToVerify && (
+          <p>
+            Verify the session-delivery log for {logToVerify.tutorName} on{' '}
+            <span className={styles.tabular}>{formatDate(logToVerify.sessionDateUtc)}</span>?
+          </p>
+        )}
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => setLogToVerify(null)}>Cancel</Button>
+          <Button
+            variant="primary"
+            loading={verify.isPending}
+            onClick={() => {
+              if (!logToVerify) return;
+              verify.mutate(logToVerify.id);
+              setLogToVerify(null);
+            }}
+          >
+            Verify session log
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }
@@ -131,8 +189,12 @@ export function MarketingSummaryPage() {
         <h2 id="marketing-summary-title">Registration summary</h2>
         <p>Aggregated registration and opt-in counts; student-level records are not exposed here.</p>
       </header>
-      {summary.isLoading && <p>Loading marketing summary…</p>}
-      {summary.isError && <p className={styles.error} role="alert">{summary.error.message}</p>}
+      {summary.isLoading && (
+        <div className={styles.metrics} role="status" aria-label="Loading marketing summary">
+          {[0, 1, 2, 3].map((item) => <Skeleton height="5rem" key={item} />)}
+        </div>
+      )}
+      {summary.isError && <Alert tone="danger">{summary.error.message}</Alert>}
       {summary.data && (
         <div className={styles.metrics}>
           <Metric label="All registrations" value={summary.data.totalRegistrations} />
@@ -161,37 +223,34 @@ export function WelfarePulsePage() {
         <h2 id="welfare-pulse-title">Tutor welfare pulses</h2>
         <p>Confidential pulse entries are visible only to the Social and Welfare role.</p>
       </header>
-      {pulses.isError && <p className={styles.error} role="alert">{pulses.error.message}</p>}
-      {pulses.isLoading
-        ? <p>Loading welfare pulses…</p>
-        : pulses.data?.length
-          ? (
-            <div className={styles.tableWrap}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Tutor</th>
-                    <th>Course</th>
-                    <th>Pulse</th>
-                    <th>Confidential notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pulses.data.map((pulse) => (
-                    <tr key={pulse.id}>
-                      <td>{formatDate(pulse.sessionDateUtc)}</td>
-                      <td>{pulse.tutorName}</td>
-                      <td>{pulse.courseName}</td>
-                      <td>{pulse.pulse}</td>
-                      <td>{pulse.confidentialNotes || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-          : <p>No welfare pulses have been submitted.</p>}
+      {pulses.isError && <Alert tone="danger">{pulses.error.message}</Alert>}
+      <DataTable
+        label="Tutor welfare pulses"
+        rows={pulses.data ?? []}
+        loading={pulses.isLoading}
+        loadingRows={5}
+        columns={[
+          { key: 'sessionDateUtc', header: 'Date', numeric: true, render: (_value, pulse) => formatDate(pulse.sessionDateUtc) },
+          { key: 'tutorName', header: 'Tutor' },
+          { key: 'courseName', header: 'Course' },
+          {
+            key: 'pulse',
+            header: 'Pulse',
+            render: (_value, pulse) => <StatusBadge status={statusTone(pulse.pulse)}>{pulse.pulse}</StatusBadge>,
+          },
+          { key: 'confidentialNotes', header: 'Confidential notes', render: (_value, pulse) => pulse.confidentialNotes || '—' },
+        ]}
+        rowKey="id"
+        stickyHeader
+        emptyState={(
+          <EmptyState
+            title={pulses.isError ? 'Welfare pulses unavailable' : 'No welfare pulses submitted'}
+            description={pulses.isError
+              ? 'Welfare pulse entries could not be loaded. Review the error above and try again.'
+              : 'Submitted tutor welfare pulses will appear here.'}
+          />
+        )}
+      />
     </section>
   );
 }
@@ -209,21 +268,21 @@ function SessionPulseForm({ logId, onSubmit, disabled }) {
     >
       <label>
         <span>Welfare pulse</span>
-        <select value={pulse} onChange={(event) => setPulse(event.target.value)}>
+        <Select value={pulse} onChange={(event) => setPulse(event.target.value)}>
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
-        </select>
+        </Select>
       </label>
       <label>
         <span>Confidential notes</span>
-        <textarea
+        <Textarea
           maxLength={2000}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
         />
       </label>
-      <button type="submit" disabled={disabled}>Save pulse</button>
+      <Button type="submit" variant="primary" disabled={disabled}>Save pulse</Button>
     </form>
   );
 }
@@ -286,15 +345,14 @@ export function TutorSessionDeliveryPage({ currentUser }) {
         <p>Submit attendance after a lesson and record a confidential welfare pulse.</p>
       </header>
       {(groups.isError || logs.isError || createLog.isError || savePulse.isError) && (
-        <p className={styles.error} role="alert">
+        <Alert tone="danger">
           {groups.error?.message || logs.error?.message || createLog.error?.message || savePulse.error?.message}
-        </p>
+        </Alert>
       )}
-      <form className={styles.card} onSubmit={submitLog}>
-        <h3>Submit a session log</h3>
+      <Card as="form" className={styles.card} title="Submit a session log" onSubmit={submitLog}>
         <label>
           <span>Tutor group</span>
-          <select
+          <Select
             required
             value={form.tutorGroupId}
             onChange={(event) => setForm((current) => ({
@@ -302,18 +360,18 @@ export function TutorSessionDeliveryPage({ currentUser }) {
               tutorGroupId: event.target.value,
             }))}
           >
-            <option value="">Choose a group</option>
+            <option value="">{groups.isLoading ? 'Loading groups…' : 'Choose a group'}</option>
             {(groups.data ?? []).map((group) => (
               <option key={group.id} value={group.id}>
                 {group.courseName} · {group.tier}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <div className={styles.formGrid}>
           <label>
             <span>Session start</span>
-            <input
+            <Input
               type="datetime-local"
               required
               value={form.sessionDateUtc}
@@ -325,7 +383,7 @@ export function TutorSessionDeliveryPage({ currentUser }) {
           </label>
           <label>
             <span>Session end</span>
-            <input
+            <Input
               type="datetime-local"
               required
               value={form.sessionEndUtc}
@@ -337,7 +395,7 @@ export function TutorSessionDeliveryPage({ currentUser }) {
           </label>
           <label>
             <span>Attendance count</span>
-            <input
+            <Input
               type="number"
               min="0"
               max="1000"
@@ -350,21 +408,28 @@ export function TutorSessionDeliveryPage({ currentUser }) {
             />
           </label>
         </div>
-        <button type="submit" disabled={createLog.isPending || !form.tutorGroupId}>
+        <Button type="submit" variant="primary" disabled={createLog.isPending || !form.tutorGroupId} loading={createLog.isPending}>
           {createLog.isPending ? 'Submitting…' : 'Submit session log'}
-        </button>
-      </form>
-      <section className={styles.card} aria-labelledby="my-session-logs-title">
-        <h3 id="my-session-logs-title">Recent session logs</h3>
-        {logs.isLoading
-          ? <p>Loading your session logs…</p>
-          : logs.data?.length
-            ? logs.data.map((log) => (
+        </Button>
+      </Card>
+      <Card as="section" className={styles.card} title="Recent session logs">
+        {logs.isLoading ? (
+          <div className={styles.logSkeletons} role="status" aria-label="Loading your session logs">
+            {[0, 1].map((item) => <Skeleton height="5rem" key={item} />)}
+          </div>
+        ) : logs.isError ? null : logs.data?.length ? (
+          logs.data.map((log) => (
               <article className={styles.logCard} key={log.id}>
                 <div>
                   <strong>{log.courseName} · {log.tier}</strong>
-                  <span>{formatDate(log.sessionDateUtc)} · {log.attendanceCount} attended</span>
-                  <span>{log.isLateSubmission ? 'Late submission' : 'Submitted on time'} · {log.status}</span>
+                  <span className={styles.tabular}>{formatDate(log.sessionDateUtc)} · {log.attendanceCount} attended</span>
+                  <span>
+                    <StatusBadge status={log.isLateSubmission ? 'warning' : 'success'}>
+                      {log.isLateSubmission ? 'Late submission' : 'Submitted on time'}
+                    </StatusBadge>
+                    {' '}
+                    <StatusBadge status={statusTone(log.status)}>{log.status}</StatusBadge>
+                  </span>
                 </div>
                 <SessionPulseForm
                   logId={log.id}
@@ -372,9 +437,14 @@ export function TutorSessionDeliveryPage({ currentUser }) {
                   disabled={savePulse.isPending}
                 />
               </article>
-            ))
-            : <p>No session logs have been submitted.</p>}
-      </section>
+          ))
+        ) : (
+          <EmptyState
+            title="No session logs submitted"
+            description="After a lesson, submit attendance to create your first session log."
+          />
+        )}
+      </Card>
     </section>
   );
 }
@@ -382,6 +452,7 @@ export function TutorSessionDeliveryPage({ currentUser }) {
 export function WorkflowExperimentsPage() {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [workingId, setWorkingId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -442,7 +513,6 @@ export function WorkflowExperimentsPage() {
   };
 
   const removeExperiment = async (experiment) => {
-    if (!window.confirm(`Delete the "${experiment.name}" workflow experiment?`)) return;
     setWorkingId(experiment.id);
     setError('');
     setSuccess('');
@@ -458,23 +528,71 @@ export function WorkflowExperimentsPage() {
     }
   };
 
+  const confirmExperimentDeletion = async () => {
+    const experiment = deleteTarget;
+    setDeleteTarget(null);
+    if (experiment) await removeExperiment(experiment);
+  };
+
+  const experimentColumns = [
+    { key: 'key', header: 'Key' },
+    { key: 'name', header: 'Name' },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (_value, experiment) => (
+        <StatusBadge status={statusTone(experiment.status)}>{experiment.status}</StatusBadge>
+      ),
+    },
+    { key: 'outcome', header: 'Outcome', render: (_value, experiment) => experiment.outcome || '—' },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (_value, experiment) => (
+        <div className={styles.actions}>
+          <Button
+            variant="secondary"
+            disabled={Boolean(workingId)}
+            onClick={() => editExperiment(experiment)}
+          >
+            Edit
+          </Button>
+          <Button
+            variant="danger"
+            disabled={Boolean(workingId)}
+            loading={workingId === experiment.id}
+            onClick={() => setDeleteTarget(experiment)}
+          >
+            Delete
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <section className={styles.page} aria-labelledby="workflow-experiments-title">
-      <header>
-        <p className={styles.kicker}>Supa Director</p>
-        <h2 id="workflow-experiments-title">Workflow experiments</h2>
-        <p>Track internal workflow trials and their outcomes.</p>
-      </header>
+    <section aria-labelledby="workflow-experiments-title">
+      <PageHeader
+        eyebrow="Supa Director"
+        title="Workflow experiments"
+        titleId="workflow-experiments-title"
+        titleAs="h2"
+        description="Track internal workflow trials and their outcomes."
+      />
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {success && <p role="status">{success}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {success && <Alert tone="success">{success}</Alert>}
 
-      <form className={styles.card} onSubmit={saveExperiment}>
-        <h3>{editingId ? 'Edit experiment' : 'Create experiment'}</h3>
+      <Card
+        as="form"
+        className={styles.card}
+        title={editingId ? 'Edit experiment' : 'Create experiment'}
+        onSubmit={saveExperiment}
+      >
         <div className={styles.formGrid}>
           <label>
             <span>Unique key</span>
-            <input
+            <Input
               required
               maxLength="80"
               pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*"
@@ -488,7 +606,7 @@ export function WorkflowExperimentsPage() {
           </label>
           <label>
             <span>Name</span>
-            <input
+            <Input
               required
               maxLength="160"
               value={form.name}
@@ -500,7 +618,7 @@ export function WorkflowExperimentsPage() {
           </label>
           <label>
             <span>Status</span>
-            <select
+            <Select
               value={form.status}
               onChange={(event) => setForm((current) => ({
                 ...current,
@@ -512,12 +630,12 @@ export function WorkflowExperimentsPage() {
               <option value="Running">Running</option>
               <option value="Completed">Completed</option>
               <option value="Cancelled">Cancelled</option>
-            </select>
+            </Select>
           </label>
         </div>
         <label>
           <span>Outcome or notes</span>
-          <textarea
+          <Textarea
             maxLength="2000"
             rows="3"
             value={form.outcome}
@@ -528,68 +646,55 @@ export function WorkflowExperimentsPage() {
           />
         </label>
         <div className={styles.formGrid}>
-          <button type="submit" disabled={saving}>
+          <Button type="submit" variant="primary" disabled={saving} loading={saving}>
             {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create experiment'}
-          </button>
+          </Button>
           {editingId && (
-            <button type="button" disabled={saving} onClick={resetForm}>
+            <Button type="button" variant="secondary" disabled={saving} onClick={resetForm}>
               Cancel edit
-            </button>
+            </Button>
           )}
         </div>
-      </form>
+      </Card>
 
-      <section className={styles.card} aria-labelledby="experiment-list-title">
-        <h3 id="experiment-list-title">Saved experiments</h3>
-        {experiments.error && (
-          <p className={styles.error} role="alert">{experiments.error.message}</p>
-        )}
-        {experiments.isLoading
-          ? <p>Loading workflow experiments…</p>
-          : experiments.data?.length
-            ? (
-              <div className={styles.tableWrap}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Key</th>
-                      <th>Name</th>
-                      <th>Status</th>
-                      <th>Outcome</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {experiments.data.map((experiment) => (
-                      <tr key={experiment.id}>
-                        <td>{experiment.key}</td>
-                        <td>{experiment.name}</td>
-                        <td>{experiment.status}</td>
-                        <td>{experiment.outcome || '—'}</td>
-                        <td>
-                          <button
-                            type="button"
-                            disabled={Boolean(workingId)}
-                            onClick={() => editExperiment(experiment)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            disabled={Boolean(workingId)}
-                            onClick={() => removeExperiment(experiment)}
-                          >
-                            {workingId === experiment.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-            : <p>No workflow experiments have been created.</p>}
-      </section>
+      {experiments.error && <Alert tone="danger">{experiments.error.message}</Alert>}
+      <Card as="section" className={styles.card} title="Saved experiments">
+        <DataTable
+          label="Saved workflow experiments"
+          rows={experiments.data ?? []}
+          loading={experiments.isLoading}
+          loadingRows={4}
+          columns={experimentColumns}
+          rowKey="id"
+          stickyHeader
+          emptyState={(
+            <EmptyState
+              title={experiments.isError ? 'Workflow experiments unavailable' : 'No workflow experiments yet'}
+              description={experiments.isError
+                ? 'Experiments could not be loaded. Review the error above and try again.'
+                : 'Create an experiment above to track an internal workflow trial and its outcome.'}
+            />
+          )}
+        />
+      </Card>
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="Delete this workflow experiment?"
+        labelledBy="delete-workflow-experiment-title"
+        onClose={() => setDeleteTarget(null)}
+      >
+        {deleteTarget && <p>Delete the “{deleteTarget.name}” workflow experiment?</p>}
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button
+            variant="danger"
+            loading={Boolean(deleteTarget && workingId === deleteTarget.id)}
+            onClick={confirmExperimentDeletion}
+          >
+            Delete experiment
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }

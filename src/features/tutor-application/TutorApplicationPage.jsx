@@ -3,7 +3,7 @@ import { ArrowLeft, Send } from 'lucide-react';
 import { HS_GRADES } from '@shared/config';
 import { submitTutorApplication } from '@entities/tutor-application';
 import { getTutorApplicationCourseOptions } from '@entities/course-offering';
-import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
+import { HoneypotField, Logo, ProgressStepper, TurnstileWidget } from '@shared/ui';
 import styles from './TutorApplicationPage.module.css';
 
 const maxCvSize = 5 * 1024 * 1024;
@@ -125,11 +125,11 @@ export default function TutorApplicationPage({ onBack }) {
     try {
       const cv = await encodeCv(cvFile);
       const savedApplication = await submitTutorApplication({
-        firstName: formData.get('firstName'),
-        surname: formData.get('surname'),
-        email: formData.get('email'),
-        phone: formData.get('phone'),
-        occupation: formData.get('occupation'),
+        firstName: String(formData.get('firstName') || '').trim(),
+        surname: String(formData.get('surname') || '').trim(),
+        email: String(formData.get('email') || '').trim(),
+        phone: String(formData.get('phone') || '').trim(),
+        occupation: String(formData.get('occupation') || '').trim(),
         division,
         courseOfferingIds: subjects,
         cv,
@@ -202,23 +202,23 @@ export default function TutorApplicationPage({ onBack }) {
           <h2>Start your application</h2>
           <label className={styles.formField} htmlFor="application-first-name">
             <span>First name</span>
-            <input id="application-first-name" name="firstName" autoComplete="given-name" maxLength={80} required />
+            <input id="application-first-name" name="firstName" autoComplete="given-name" maxLength={80} placeholder="e.g. Amina" required />
           </label>
           <label className={styles.formField} htmlFor="application-surname">
             <span>Surname</span>
-            <input id="application-surname" name="surname" autoComplete="family-name" maxLength={80} required />
+            <input id="application-surname" name="surname" autoComplete="family-name" maxLength={80} placeholder="Your family name" required />
           </label>
           <label className={styles.formField} htmlFor="application-email">
             <span>Email address</span>
-            <input id="application-email" name="email" type="email" autoComplete="email" maxLength={254} required />
+            <input id="application-email" name="email" type="email" autoComplete="email" maxLength={254} placeholder="name@example.com" required />
           </label>
           <label className={styles.formField} htmlFor="application-phone">
             <span>Phone number</span>
-            <input id="application-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} required />
+            <input id="application-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={40} placeholder="e.g. 082 123 4567" required />
           </label>
           <label className={styles.formField} htmlFor="application-occupation">
             <span>Current university or occupation</span>
-            <input id="application-occupation" name="occupation" maxLength={160} required />
+            <input id="application-occupation" name="occupation" maxLength={160} placeholder="University, qualification, or current role" required />
           </label>
           <label className={styles.formField} htmlFor="application-cv">
             <span>CV (PDF, max 5 MB)</span>
@@ -291,10 +291,20 @@ export default function TutorApplicationPage({ onBack }) {
           </p>
           {error && <p className={styles.applicationSubmitError} role="alert">{error}</p>}
           {application && (
-            <p className={styles.applicationSubmitStatus} role="status">
-              {application.message}
-              {application.id ? ` Reference: ${application.id}` : ''}
-            </p>
+            <section className={styles.applicationSubmitStatus} role="status" aria-live="polite">
+              <h3>Application received</h3>
+              <p>{application.message}{application.id ? ` Reference: ${application.id}` : ''}</p>
+              <ProgressStepper
+                steps={['Application received', 'Academic team review', 'Email update']}
+                current={1}
+              />
+              <h4>What happens next?</h4>
+              <p>
+                The Academic team will review your details and contact you by email. If you have not
+                heard back within 14 days, the application may not have been successful or may be
+                reserved.
+              </p>
+            </section>
           )}
           {application?.deliveryWarning && (
             <p className={styles.applicationDeliveryWarning} role="status">

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CircleAlert, LoaderCircle, ShieldCheck, X } from 'lucide-react';
+import { CircleAlert, ShieldCheck } from 'lucide-react';
 import {
   approveBankDetailChange,
   declineBankDetailChange,
   getBankDetailChangeRequests,
 } from '@entities/team-account';
+import { Alert, Button, Card, EmptyState, Input, PageHeader, Select, StatusBadge } from '@shared/ui';
 import styles from './BankDetailChangeRequests.module.css';
 
 const EMPTY_REQUESTS = [];
@@ -14,8 +15,11 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleString() : '—';
 }
 
-function statusClass(status) {
-  return styles[`status${status}`] || styles.statusDefault;
+function statusTone(status) {
+  if (status === 'Pending') return 'warning';
+  if (status === 'Approved' || status === 'Completed') return 'success';
+  if (status === 'Declined' || status === 'Expired') return 'danger';
+  return 'neutral';
 }
 
 export default function BankDetailChangeRequests({ currentUser }) {
@@ -93,55 +97,50 @@ export default function BankDetailChangeRequests({ currentUser }) {
 
   return (
     <section className={styles.page} aria-labelledby="bank-change-title">
-      <header className={styles.heading}>
-        <div>
-          <p className={styles.kicker}>Financial Officer · Supa Director</p>
-          <h2 id="bank-change-title">Bank change requests</h2>
-          <p>Review requests from staff and tutors. Bank account details are never shown here.</p>
-        </div>
-        <ShieldCheck size={26} aria-hidden="true" />
-      </header>
+      <PageHeader
+        eyebrow="Financial Officer · Supa Director"
+        title="Bank change requests"
+        titleId="bank-change-title"
+        titleAs="h2"
+        description="Review requests from staff and tutors. Bank account details are never shown here."
+        actions={<ShieldCheck size={26} aria-hidden="true" />}
+      />
 
       <div className={styles.toolbar}>
         <label>
           <span>Request status</span>
-          <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
             {FILTERS.map((status) => (
               <option key={status} value={status}>{status}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <span className={styles.count}>
           {visibleRequests.length} {visibleRequests.length === 1 ? 'request' : 'requests'}
         </span>
       </div>
 
-      {message && (
-        <p className={messageIsWarning ? styles.warning : styles.success} role="status">
-          <Check size={17} /> {message}
-        </p>
-      )}
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {message && <Alert tone={messageIsWarning ? 'warning' : 'success'}>{message}</Alert>}
+      {error && <Alert tone="danger">{error}</Alert>}
 
       {loading ? (
         <p className={styles.state} role="status">Loading bank change requests…</p>
       ) : visibleRequests.length === 0 ? (
-        <div className={styles.empty}>
-          <CircleAlert size={22} />
-          <p>No {filter === 'All' ? '' : `${filter.toLowerCase()} `}bank change requests.</p>
-        </div>
+        <EmptyState
+          icon={<CircleAlert size={22} />}
+          title={`No ${filter === 'All' ? '' : `${filter.toLowerCase()} `}bank change requests`}
+          description="Requests that match this status will appear here."
+        />
       ) : (
         <div className={styles.list}>
           {visibleRequests.map((request) => (
-            <article className={styles.card} key={request.id}>
+            <Card as="article" className={styles.card} key={request.id}>
               <header className={styles.cardHeader}>
                 <div>
                   <h3>{request.requesterName}</h3>
                   <p>{request.requesterRole} · {request.requesterEmail}</p>
                 </div>
-                <span className={`${styles.status} ${statusClass(request.status)}`}>
-                  {request.status}
-                </span>
+                <StatusBadge status={statusTone(request.status)}>{request.status}</StatusBadge>
               </header>
               <dl className={styles.details}>
                 <div>
@@ -168,25 +167,23 @@ export default function BankDetailChangeRequests({ currentUser }) {
               {request.status === 'Pending' && (
                 <div className={styles.actions}>
                   {request.requesterTeamAccountId === currentUser?.id ? (
-                    <p className={styles.warning} role="note">
+                    <Alert tone="warning" role="note">
                       Self-approval blocked: you cannot decide your own request.
-                    </p>
+                    </Alert>
                   ) : (
                     <>
-                  <button
+                  <Button
                     type="button"
-                    className={styles.approveButton}
                     disabled={Boolean(savingId)}
                     onClick={() => decide(request, 'approve')}
+                    variant="primary"
+                    loading={savingId === request.id}
                   >
-                    {savingId === request.id
-                      ? <LoaderCircle className={styles.spinner} size={16} />
-                      : <Check size={16} />}
                     Approve
-                  </button>
+                  </Button>
                   <label className={styles.noteField}>
                     <span>Optional decline note</span>
-                    <input
+                    <Input
                       maxLength={500}
                       value={declineNotes[request.id] || ''}
                       onChange={(event) => setDeclineNotes((current) => ({
@@ -195,22 +192,20 @@ export default function BankDetailChangeRequests({ currentUser }) {
                       }))}
                     />
                   </label>
-                  <button
+                  <Button
                     type="button"
-                    className={styles.declineButton}
                     disabled={Boolean(savingId)}
                     onClick={() => decide(request, 'decline')}
+                    variant="secondary"
+                    loading={savingId === request.id}
                   >
-                    {savingId === request.id
-                      ? <LoaderCircle className={styles.spinner} size={16} />
-                      : <X size={16} />}
                     Decline
-                  </button>
+                  </Button>
                     </>
                   )}
                 </div>
               )}
-            </article>
+            </Card>
           ))}
         </div>
       )}

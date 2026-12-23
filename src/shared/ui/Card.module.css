@@ -1,0 +1,10 @@
+.card { border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.subtle { background: var(--color-surface-subtle); }
+.interactive { box-shadow: var(--shadow-xs); transition: box-shadow var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+.interactive:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-sm); }
+.header { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-4); padding:var(--space-5); border-bottom:var(--border-width) solid var(--color-border); }
+.title { margin:0; color:var(--color-text); font-size:var(--text-lg); line-height:var(--line-height-tight); }
+.subtitle { margin:var(--space-1) 0 0; color:var(--color-text-muted); font-size:var(--text-sm); }
+.actions { display:flex; gap:var(--space-2); }
+.body { padding:var(--space-5); }
+.footer { padding:var(--space-4) var(--space-5); border-top:var(--border-width) solid var(--color-border); }

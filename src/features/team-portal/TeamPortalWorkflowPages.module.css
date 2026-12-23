@@ -1,168 +1,119 @@
 .page {
   display: grid;
-  gap: 1rem;
-  color: #0f172a;
-}
-
-.page header h2 {
-  margin: 0.25rem 0;
-  font-size: clamp(1.5rem, 3vw, 2rem);
-}
-
-.page header p {
-  margin: 0.25rem 0;
-  color: #475569;
-}
-
-.kicker {
-  color: #64748b !important;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  gap: var(--space-4);
+  color: var(--color-text);
 }
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem;
-}
-
-.metric,
-.card,
-.logCard {
-  padding: 1rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.85rem;
-  background: #fff;
-  box-shadow: 0 0.75rem 2rem rgb(15 23 42 / 5%);
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-3);
 }
 
 .metric {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 
-.metric span,
-.logCard span {
-  color: #64748b;
-  font-size: 0.875rem;
+.metric span {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .metric strong {
-  font-size: 1.5rem;
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+}
+
+.tabular,
+.metric strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .card {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--space-3);
+}
+
+.card > div {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .card h3 {
   margin: 0;
 }
 
-.card label,
-.pulseForm label {
-  display: grid;
-  gap: 0.35rem;
+.card p {
+  margin: var(--space-1) 0;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .formGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: end;
+  gap: var(--space-3);
 }
 
-.card input,
-.card select,
-.card textarea,
-.pulseForm select,
-.pulseForm textarea {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.55rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.45rem;
-  font: inherit;
+.formGrid label,
+.pulseForm label,
+.card > div > label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-semibold);
 }
 
-.pulseForm textarea {
-  min-height: 5rem;
-  resize: vertical;
-}
-
-.card textarea {
-  resize: vertical;
-}
-
-.card button,
-.pulseForm button,
-.tableWrap button {
-  width: fit-content;
-  min-height: 2.4rem;
-  padding: 0.5rem 0.85rem;
-  border: 0;
-  border-radius: 0.5rem;
-  color: #fff;
-  background: #123d35;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.card button:disabled,
-.pulseForm button:disabled,
-.tableWrap button:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
-.tableWrap {
-  overflow-x: auto;
-}
-
-.tableWrap table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.tableWrap th,
-.tableWrap td {
-  padding: 0.65rem;
-  border-bottom: 1px solid #e2e8f0;
-  vertical-align: top;
-}
-
-.tableWrap th {
-  color: #475569;
-  font-size: 0.82rem;
-}
-
-.error {
-  color: #b42318 !important;
+.pulseForm {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.5fr) minmax(14rem, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
 }
 
 .logCard {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .logCard > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
-.pulseForm {
+.logCard > div:first-child {
   display: grid;
-  grid-template-columns: minmax(130px, 0.5fr) minmax(220px, 1fr) auto;
-  align-items: end;
-  gap: 0.75rem;
 }
 
-@media (max-width: 700px) {
+.logSkeletons {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.error {
+  color: var(--color-danger-text) !important;
+}
+
+@media (max-width: 43.75rem) {
   .pulseForm {
     grid-template-columns: 1fr;
   }

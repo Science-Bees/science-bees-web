@@ -3,14 +3,14 @@
 }
 
 .heading {
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .kicker {
-  margin: 0 0 0.25rem;
-  color: #8c50fc;
+  margin: 0 0 var(--space-1);
+  color: var(--color-purple-strong);
   font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -19,7 +19,7 @@
 
 .heading h2 {
   margin: 0;
-  color: #0f172a;
+  color: var(--color-text-muted);
   font-size: clamp(1.5rem, 3vw, 2.25rem);
 }
 
@@ -29,9 +29,9 @@
   place-content: center;
   justify-items: center;
   text-align: center;
-  border: 1px dashed #cbd5e1;
-  border-radius: 12px;
-  background: #fff;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .emptyIcon {
@@ -39,33 +39,33 @@
   height: 58px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  background: #f4f0fc;
-  color: #8c50fc;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-soft);
+  color: var(--color-purple-strong);
   font-weight: 800;
 }
 
 .emptyState h3 {
-  margin: 1rem 0 0.35rem;
-  color: #0f172a;
+  margin: var(--space-4) 0 0.35rem;
+  color: var(--color-text-muted);
 }
 
 .emptyState p {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .securityAlert {
-  margin-top: 1.25rem;
-  padding: 1.25rem;
+  margin-top: var(--space-5);
+  padding: var(--space-5);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
-  gap: 1rem;
-  border: 1px solid #fecaca;
-  border-left: 5px solid #ef4444;
-  border-radius: 12px;
-  background: #fff7f7;
-  color: #7f1d1d;
+  gap: var(--space-4);
+  border: 1px solid var(--color-danger-border);
+  border-left: 5px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .alertKicker, .chartKicker {
@@ -88,7 +88,7 @@
 
 .securityAlert ul {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,10 +97,10 @@
 .securityAlert li {
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   padding: 0.55rem 0.65rem;
-  border-radius: 7px;
-  background: #fff;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   font-size: 0.78rem;
 }
 
@@ -110,34 +110,34 @@
 }
 
 .chartCard {
-  margin-top: 1.25rem;
-  padding: 1.25rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .chartHeading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .chartKicker {
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .chartHeading h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--color-text-muted);
   font-size: 1.05rem;
 }
 
 .refreshing {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.78rem;
 }
 
@@ -148,13 +148,13 @@
 
 .chartState, .error {
   margin: 0;
-  padding: 2rem 0;
-  color: #64748b;
+  padding: var(--space-8) 0;
+  color: var(--color-text-muted);
   text-align: center;
 }
 
 .error {
-  color: #b91c1c;
+  color: var(--color-danger-text);
 }
 
 @media (max-width: 700px) {

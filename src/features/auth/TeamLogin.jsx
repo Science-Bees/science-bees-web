@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Lock, AlertCircle } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import {
   forgotPasswordTeam,
   formatTeamAccountName,
   loginTeam,
 } from '@entities/team-account';
-import { HoneypotField, Logo, TurnstileWidget } from '@shared/ui';
+import { Alert, Button, HoneypotField, Input, Logo, TurnstileWidget } from '@shared/ui';
 import styles from './TeamLogin.module.css';
 
 export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
@@ -119,15 +119,10 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
         </div>
 
         {resetConfirmation && (
-          <div className={styles.confirmation} role="status" aria-live="polite">
-            {resetConfirmation}
-          </div>
+          <Alert tone="success">{resetConfirmation}</Alert>
         )}
         {(error || sessionError) && (
-          <div className={styles.error} role="alert">
-            <AlertCircle size={16} />
-            <span>{error || sessionError}</span>
-          </div>
+          <Alert tone="danger">{error || sessionError}</Alert>
         )}
 
         {resetMode ? (
@@ -137,7 +132,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
             </p>
             <label className={styles.field} htmlFor="reset-team-username">
               <span>Username</span>
-              <input
+              <Input
                 id="reset-team-username"
                 type="text"
                 required
@@ -147,19 +142,19 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
                 autoComplete="username"
               />
             </label>
-            <button type="submit" className={styles.primary} disabled={resetSubmitting}>
+            <Button type="submit" variant="primary" disabled={resetSubmitting}>
               {resetSubmitting ? 'Generating & Sending...' : 'Email Me a New Password'}
-            </button>
-            <button type="button" onClick={showSignIn} className={styles.secondary}>
+            </Button>
+            <Button type="button" variant="ghost" className={styles.secondary} onClick={showSignIn}>
               Back to Sign In
-            </button>
+            </Button>
           </form>
         ) : (
           <form onSubmit={handleSubmit} className={styles.form}>
             <HoneypotField />
             <label className={styles.field} htmlFor="team-identifier">
               <span>Staff username or account email</span>
-              <input
+              <Input
                 id="team-identifier"
                 type="text"
                 required
@@ -173,7 +168,7 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
 
             <label className={styles.field} htmlFor="team-password">
               <span>Password</span>
-              <input
+              <Input
                 id="team-password"
                 className=""
                 type="password"
@@ -187,15 +182,15 @@ export default function TeamLogin({ onLoginSuccess, onBack, sessionError }) {
             </label>
 
             <TurnstileWidget onVerify={handleTurnstileVerify} resetKey={turnstileResetKey} />
-            <button type="submit" className={styles.primary} disabled={submitting}>
+            <Button type="submit" variant="primary" disabled={submitting}>
               <Lock size={16} /> {submitting ? 'Verifying...' : 'Sign in'}
-            </button>
-            <button type="button" onClick={showForgotPassword} className={styles.secondary}>
+            </Button>
+            <Button type="button" variant="ghost" className={styles.secondary} onClick={showForgotPassword}>
               Forgot password?
-            </button>
-            <button type="button" onClick={onBack} className={styles.secondary}>
+            </Button>
+            <Button type="button" variant="ghost" className={styles.secondary} onClick={onBack}>
               Back to Public Website
-            </button>
+            </Button>
           </form>
         )}
       </div>

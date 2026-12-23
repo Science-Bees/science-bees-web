@@ -11,6 +11,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { formatTeamAccountName, getAuditMetrics24h } from '@entities/team-account';
+import { Alert, EmptyState, Skeleton, StatusBadge } from '@shared/ui';
 import styles from './SupaAdminDashboard.module.css';
 
 ChartJS.register(CategoryScale, Legend, LinearScale, LineElement, PointElement, Tooltip);
@@ -65,23 +66,27 @@ export default function SupaAdminDashboard({ currentUser }) {
 
   return (
     <section className={styles.dashboard} aria-labelledby="dashboard-title">
-      <div className={styles.heading}>
+      <header className={styles.heading}>
         <div>
           <p className={styles.kicker}>Supa Admin</p>
           <h2 id="dashboard-title">Dashboard</h2>
         </div>
-      </div>
+      </header>
 
       <div className={styles.emptyState}>
-        <div className={styles.emptyIcon} aria-hidden="true">SB</div>
-        <h3>Welcome, {formatTeamAccountName(currentUser) || 'Supa Admin'}</h3>
-        <p>Your dashboard workspace is ready.</p>
+        <EmptyState
+          icon="SB"
+          title={`Welcome, ${formatTeamAccountName(currentUser) || 'Supa Admin'}`}
+          description="Your dashboard workspace is ready."
+        />
       </div>
 
       {securityAlerts.length > 0 && (
         <aside className={styles.securityAlert} role="alert">
           <div>
-            <p className={styles.alertKicker}>Security alert</p>
+            <p className={styles.alertKicker}>
+              <StatusBadge status="danger">Security alert</StatusBadge>
+            </p>
             <h3>Repeated failed login attempts detected</h3>
             <p>
               {securityAlerts.length} client IP fingerprint{securityAlerts.length === 1 ? '' : 's'}
@@ -108,11 +113,13 @@ export default function SupaAdminDashboard({ currentUser }) {
           {metricsQuery.isFetching && <span className={styles.refreshing}>Updating…</span>}
         </div>
         {metricsQuery.error ? (
-          <p className={styles.error} role="alert">
+          <Alert tone="danger" role="alert">
             {metricsQuery.error.message || 'API activity metrics could not be loaded.'}
-          </p>
+          </Alert>
         ) : metricsQuery.isPending ? (
-          <p className={styles.chartState}>Loading API activity…</p>
+          <div className={styles.chartFrame} role="status" aria-label="Loading API activity">
+            <Skeleton width="100%" height="100%" />
+          </div>
         ) : (
           <div className={styles.chartFrame}>
             <Line

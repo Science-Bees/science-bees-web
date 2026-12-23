@@ -1,0 +1,4 @@
+.backdrop{position:fixed;inset:0;z-index:var(--z-modal);display:grid;place-items:center;padding:var(--space-4);background:rgba(17,19,21,.46)}
+.modal{width:min(560px,100%);max-height:calc(100vh - 2rem);overflow:auto;border:var(--border-width) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-lg)}
+.header{padding:var(--space-5);border-bottom:var(--border-width) solid var(--color-border)}.header h2{margin:0;font-size:var(--text-xl)}
+.body{padding:var(--space-5)}.footer{display:flex;justify-content:flex-end;gap:var(--space-2);padding:var(--space-4) var(--space-5);border-top:var(--border-width) solid var(--color-border)}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertCircle, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { changeTeamPassword } from '@entities/team-account';
+import { Alert, Button, Input } from '@shared/ui';
 import styles from './TeamPasswordChange.module.css';
 
 export default function TeamPasswordChange({ onPasswordChanged }) {
@@ -42,15 +43,12 @@ export default function TeamPasswordChange({ onPasswordChanged }) {
           <p>Choose a new password with at least 10 characters to continue.</p>
         </div>
         {error && (
-          <div className={styles.error} role="alert">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
+          <Alert tone="danger">{error}</Alert>
         )}
         <form onSubmit={handleSubmit} className={styles.form}>
           <label className={styles.field} htmlFor="current-team-password">
             <span>Current temporary password</span>
-            <input
+            <Input
               id="current-team-password"
               type="password"
               autoComplete="current-password"
@@ -61,7 +59,7 @@ export default function TeamPasswordChange({ onPasswordChanged }) {
           </label>
           <label className={styles.field} htmlFor="new-team-password">
             <span>New password</span>
-            <input
+            <Input
               id="new-team-password"
               type="password"
               autoComplete="new-password"
@@ -74,7 +72,7 @@ export default function TeamPasswordChange({ onPasswordChanged }) {
           </label>
           <label className={styles.field} htmlFor="confirm-team-password">
             <span>Confirm new password</span>
-            <input
+            <Input
               id="confirm-team-password"
               type="password"
               autoComplete="new-password"
@@ -85,10 +83,10 @@ export default function TeamPasswordChange({ onPasswordChanged }) {
               onChange={(event) => setConfirmPassword(event.target.value)}
             />
           </label>
-          <button type="submit" className={styles.primary} disabled={submitting}>
+          <Button type="submit" variant="primary" className={styles.primary} disabled={submitting}>
             <Lock size={16} />
             {submitting ? 'Saving...' : 'Save new password'}
-          </button>
+          </Button>
         </form>
       </section>
     </main>

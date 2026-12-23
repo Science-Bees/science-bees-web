@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, LoaderCircle } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import {
   getTutorAvailabilityOverview,
   moveTutorAvailabilityToGroup,
@@ -10,7 +10,15 @@ import {
   getAvailableTutorGroupMeetLinks,
   getTutorGroups,
 } from '@entities/tutor-group';
-import { WeeklyAvailabilityPicker } from '@shared/ui';
+import {
+  Alert,
+  Button,
+  EmptyState,
+  Select,
+  Skeleton,
+  StatusBadge,
+  WeeklyAvailabilityPicker,
+} from '@shared/ui';
 import styles from './TutorAvailabilityOverviewPage.module.css';
 
 function isOneHourSlot(slot) {
@@ -213,11 +221,10 @@ export default function TutorAvailabilityOverviewPage({
 
   if (loading) {
     return (
-      <section className={styles.page} aria-busy="true">
-        <p className={styles.status} role="status">
-          <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
-          Loading tutor schedules…
-        </p>
+      <section className={styles.page} aria-busy="true" aria-label="Loading tutor schedules">
+        <Skeleton height="2rem" width="40%" />
+        <Skeleton height="8rem" />
+        <Skeleton height="18rem" />
       </section>
     );
   }
@@ -225,7 +232,6 @@ export default function TutorAvailabilityOverviewPage({
   return (
     <section className={styles.page} aria-labelledby="tutor-availability-overview-title">
       <header className={styles.heading}>
-        <CalendarDays size={22} aria-hidden="true" />
         <div>
           <p className={styles.eyebrow}>
             {canSyncOffering ? 'Academic review' : 'Tutor operations'}
@@ -235,18 +241,23 @@ export default function TutorAvailabilityOverviewPage({
         </div>
       </header>
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {notice && <p className={styles.success} role="status">{notice}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {notice && <Alert tone="success">{notice}</Alert>}
       {!error && tutors.length === 0 && (
-        <p className={styles.status}>No approved tutor accounts are available.</p>
+        <EmptyState
+          icon={<CalendarDays size={22} />}
+          title="No approved tutor schedules"
+          description="Approved tutor accounts with schedules will appear here."
+        />
       )}
 
       {tutors.length > 0 && (
         <div className={styles.layout}>
           <nav className={styles.tutorList} aria-label="Approved tutors">
             {tutors.map((tutor) => (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 key={tutor.tutorAccountId}
                 className={`${styles.tutorButton}${selectedTutorId === tutor.tutorAccountId ? ` ${styles.selected}` : ''}`}
                 aria-pressed={selectedTutorId === tutor.tutorAccountId}
@@ -267,7 +278,7 @@ export default function TutorAvailabilityOverviewPage({
                     Tutor offering needs activation
                   </small>
                 )}
-              </button>
+              </Button>
             ))}
           </nav>
 
@@ -285,14 +296,14 @@ export default function TutorAvailabilityOverviewPage({
                   )}
                 </div>
                 {selectedTutor.assignedGroup && (
-                  <span className={styles.tierBadge}>
+                  <StatusBadge status="info">
                     Tier {selectedTutor.assignedGroup.tier}
-                  </span>
+                  </StatusBadge>
                 )}
               </header>
 
               {hasLegacyTimes && (
-                <div className={styles.warning} role="status">
+                <Alert tone="warning">
                   Some saved times use the previous 30-minute lesson length. The tutor
                   must select two one-hour times before those appear as scheduled lessons.
                   <ul>
@@ -302,26 +313,27 @@ export default function TutorAvailabilityOverviewPage({
                       </li>
                     ))}
                   </ul>
-                </div>
+                </Alert>
               )}
               {canSyncOffering &&
                 selectedTutor.offering &&
                 !selectedTutor.isModuleAssignmentActive && (
-                <div className={styles.warning}>
+                <Alert tone="warning">
                   <p>
                     This tutor's offering has no active module assignment.
                     Synchronize the approved assignment to make its group available
                     for registration.
                   </p>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
                     className={styles.syncButton}
                     disabled={syncing}
+                    loading={syncing}
                     onClick={handleSyncAssignment}
                   >
-                    {syncing ? 'Synchronizing…' : 'Synchronize tutor offering'}
-                  </button>
-                </div>
+                    Synchronize tutor offering
+                  </Button>
+                </Alert>
               )}
 
               {selectedTutor.offering ? (
@@ -343,10 +355,10 @@ export default function TutorAvailabilityOverviewPage({
                         <h3 id="availability-group-title">Assign availability to a group</h3>
                         <p>Move the saved weekly schedule to the tutor’s intended offering and tier.</p>
                       </div>
-                      {groupError && <p className={styles.error} role="alert">{groupError}</p>}
+                      {groupError && <Alert tone="danger">{groupError}</Alert>}
                       <label className={styles.roomSelect} htmlFor="availability-group-select">
                         Tutor group
-                        <select
+                        <Select
                           id="availability-group-select"
                           value={targetGroupIsAvailable ? targetGroupId : ''}
                           onChange={(event) => setTargetGroupId(event.target.value)}
@@ -360,10 +372,15 @@ export default function TutorAvailabilityOverviewPage({
                               {group.courseCode} · {group.gradeOrLevel} · Tier {group.tier}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
-                      <button
-                        type="button"
+                      {isLoadingTutorGroups && (
+                        <div role="status" aria-label="Loading available tutor groups">
+                          <Skeleton height="1rem" width="70%" />
+                        </div>
+                      )}
+                      <Button
+                        variant="primary"
                         className={styles.syncButton}
                         disabled={
                           !targetGroupId ||
@@ -375,7 +392,7 @@ export default function TutorAvailabilityOverviewPage({
                         onClick={handleMoveAvailability}
                       >
                         {movingAvailability ? 'Moving availability…' : 'Move availability'}
-                      </button>
+                      </Button>
                     </section>
                   )}
                   {selectedTutor.assignedGroup && currentSlots.length === 2 && (
@@ -392,9 +409,9 @@ export default function TutorAvailabilityOverviewPage({
                             Current room: {selectedTutor.assignedGroup.assignedMeetUrl}
                           </a>
                         ) : (
-                          <p className={styles.warning}>
+                          <Alert tone="warning">
                             No room is assigned. Students cannot register for this group yet.
-                          </p>
+                          </Alert>
                         )}
                         {selectedTutor.assignedGroup.whatsappUrls?.[0] ? (
                           <a
@@ -405,14 +422,14 @@ export default function TutorAvailabilityOverviewPage({
                             Tutor WhatsApp group invite
                           </a>
                         ) : (
-                          <p className={styles.warning}>
+                          <Alert tone="warning">
                             Operations must add this group’s WhatsApp invite before a room can be assigned.
-                          </p>
+                          </Alert>
                         )}
                       </div>
                       <label className={styles.roomSelect}>
                         Available shared rooms
-                        <select
+                        <Select
                           value={selectedMeetLinkId}
                           onChange={(event) => setSelectedMeetLinkId(event.target.value)}
                           disabled={loadingMeetLinks || savingMeetLink || selectedGroupMeetLinks.length === 0}
@@ -425,31 +442,36 @@ export default function TutorAvailabilityOverviewPage({
                               {link.name} · {link.url}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
+                      {loadingMeetLinks && (
+                        <div role="status" aria-label="Loading available shared rooms">
+                          <Skeleton height="1rem" width="70%" />
+                        </div>
+                      )}
                       {!loadingMeetLinks &&
                         selectedGroupMeetLinks.length === 0 &&
                         selectedTutor.assignedGroup.whatsappUrls?.[0] && (
-                        <p className={styles.warning}>
+                        <Alert tone="warning">
                           No shared room is free for this weekly schedule. Add another room
                           or adjust this tutor's availability.
-                        </p>
+                        </Alert>
                       )}
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
                         className={styles.syncButton}
                         disabled={!selectedMeetLinkId || savingMeetLink || loadingMeetLinks}
                         onClick={handleAssignMeetLink}
                       >
                         {savingMeetLink ? 'Assigning room…' : 'Assign room'}
-                      </button>
+                      </Button>
                     </section>
                   )}
                 </>
               ) : (
-                <p className={styles.warning}>
+                <Alert tone="warning">
                   This tutor must have exactly one active approved offering before a schedule can be set.
-                </p>
+                </Alert>
               )}
             </article>
           )}

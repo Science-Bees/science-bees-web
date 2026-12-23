@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageHeader } from '@shared/ui';
 import TutorInterviewWorkflow from './TutorInterviewWorkflow.jsx';
 
 function hasInterviewStarted(application) {
@@ -63,21 +64,23 @@ export default function TutorInterviewSchedulingPage({
 
   return (
     <section className="tutor-review" aria-labelledby="tutor-interview-scheduling-title">
-      <div className="tutor-review-heading">
-        <div>
-          <p className="tutor-review-eyebrow">Academic recruitment</p>
-          <h2 id="tutor-interview-scheduling-title">Interview scheduling</h2>
-          <p>Schedule, reschedule, and complete interviews for applicants on the Interview review path.</p>
-        </div>
-        <button
-          type="button"
-          className="btn tutor-review-outline-button"
-          onClick={onRefresh}
-          disabled={loading}
-        >
-          {loading ? 'Refreshing…' : 'Refresh applications'}
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Academic recruitment"
+        title="Interview scheduling"
+        titleId="tutor-interview-scheduling-title"
+        titleAs="h2"
+        description="Schedule, reschedule, and complete interviews for applicants on the Interview review path."
+        actions={(
+          <button
+            type="button"
+            className="btn tutor-review-outline-button"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            {loading ? 'Refreshing…' : 'Refresh applications'}
+          </button>
+        )}
+      />
 
       {error && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{error}</p>}
       {actionError && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{actionError}</p>}

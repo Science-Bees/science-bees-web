@@ -117,14 +117,32 @@ const ROLE_NAV = {
     { id: 'course-offerings', label: 'Course Offerings', icon: BookOpen },
   ],
   finance: [
-    { id: 'dashboard', label: 'Finance Dashboard', icon: LayoutDashboard },
-    { id: 'payment-verification', label: 'Payment verification', icon: CreditCard },
-    { id: 'team', label: 'Team Members', icon: Users },
-    { id: 'finances', label: 'Finances', icon: CreditCard },
-    { id: 'bank-change-requests', label: 'Bank change requests', icon: ShieldCheck },
-    { id: 'payouts', label: 'Payouts', icon: Users },
-    { id: 'budgets', label: 'Department Budgets', icon: PiggyBank },
-    { id: 'snapshots', label: 'Monthly Snapshots', icon: FileSearch },
+    {
+      id: 'overview',
+      label: 'Overview',
+      items: [
+        { id: 'dashboard', label: 'Finance Dashboard', icon: LayoutDashboard },
+      ],
+    },
+    {
+      id: 'finance',
+      label: 'Finance',
+      items: [
+        { id: 'finances', label: 'Finances', icon: CreditCard },
+        { id: 'payment-verification', label: 'Payment verification', icon: CreditCard },
+        { id: 'payouts', label: 'Payouts', icon: Users },
+        { id: 'budgets', label: 'Department Budgets', icon: PiggyBank },
+        { id: 'snapshots', label: 'Monthly Snapshots', icon: FileSearch },
+      ],
+    },
+    {
+      id: 'administration',
+      label: 'Administration',
+      items: [
+        { id: 'team', label: 'Team Members', icon: Users },
+        { id: 'bank-change-requests', label: 'Bank change requests', icon: ShieldCheck },
+      ],
+    },
   ],
   marketing: [
     { id: 'dashboard', label: 'Marketing Dashboard', icon: LayoutDashboard },

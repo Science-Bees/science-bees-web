@@ -6,6 +6,15 @@ import {
   updateFinancePaymentCheck,
   updateOperationsProofCheck,
 } from '@entities/registration';
+import {
+  Alert,
+  Button,
+  EmptyState,
+  Modal,
+  Skeleton,
+  StatusBadge,
+  Textarea,
+} from '@shared/ui';
 import styles from './PaymentVerificationPage.module.css';
 
 function formatMoney(value) {
@@ -27,9 +36,16 @@ function statusLabel(status) {
   return 'Awaiting review';
 }
 
+function statusTone(status) {
+  if (status === 'Confirmed') return 'success';
+  if (status === 'NeedsCorrection') return 'danger';
+  return 'warning';
+}
+
 export default function PaymentVerificationPage({ currentUser }) {
   const queryClient = useQueryClient();
   const [notes, setNotes] = useState({});
+  const [confirmAction, setConfirmAction] = useState(null);
   const isFinance = ['financial_officer', 'supa_director'].includes(currentUser?.role);
   const isOperations = ['operations_manager', 'supa_director'].includes(currentUser?.role);
   const reviewQuery = useQuery({
@@ -59,6 +75,17 @@ export default function PaymentVerificationPage({ currentUser }) {
     mutation.mutate({ action, registrationId, confirmed, note });
   };
 
+  const confirmReviewAction = () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (!action) return;
+    if (action.type === 'finalize') {
+      mutation.mutate({ action: 'finalize', registrationId: action.registrationId });
+      return;
+    }
+    submitCheck(action.action, action.registrationId, true);
+  };
+
   const registrations = reviewQuery.data || [];
   return (
     <section className={styles.page} aria-labelledby="payment-verification-title">
@@ -73,22 +100,31 @@ export default function PaymentVerificationPage({ currentUser }) {
         </div>
       </header>
 
-      {reviewQuery.error && (
-        <p className={styles.error} role="alert">{reviewQuery.error.message}</p>
-      )}
-      {mutation.error && (
-        <p className={styles.error} role="alert">{mutation.error.message}</p>
-      )}
+      {reviewQuery.error && <Alert tone="danger">{reviewQuery.error.message}</Alert>}
+      {mutation.error && <Alert tone="danger">{mutation.error.message}</Alert>}
       {mutation.data?.registrationId && (
-        <p className={styles.success} role="status">
+        <Alert tone="success">
           Payment finalized. {mutation.data.emailsQueued} class and tutor email
           {mutation.data.emailsQueued === 1 ? ' job was' : ' jobs were'} queued.
-        </p>
+        </Alert>
       )}
       {reviewQuery.isPending ? (
-        <p className={styles.status} role="status">Loading payment reviews…</p>
+        <div className={styles.cards} role="status" aria-label="Loading payment reviews">
+          {[0, 1].map((item) => (
+            <div className={styles.cardSkeleton} key={item}>
+              <Skeleton height="1.5rem" width="60%" />
+              <Skeleton height="1rem" width="85%" />
+              <Skeleton height="5rem" />
+            </div>
+          ))}
+        </div>
       ) : registrations.length === 0 ? (
-        <p className={styles.status} role="status">No registrations are awaiting payment review.</p>
+        <EmptyState
+          title={reviewQuery.error ? 'Payment reviews unavailable' : 'No payment reviews pending'}
+          description={reviewQuery.error
+            ? 'Payment reviews could not be loaded. Review the error above and try again.'
+            : 'Registrations that need Finance or Operations review will appear here.'}
+        />
       ) : (
         <div className={styles.cards}>
           {registrations.map((registration) => {
@@ -102,7 +138,9 @@ export default function PaymentVerificationPage({ currentUser }) {
                     <p>{registration.studentEmail} · {registration.studentPhone}</p>
                     <p>{registration.division} · {registration.gradeOrYear}</p>
                   </div>
-                  <strong className={styles.amount}>{formatMoney(registration.totalAmount)}</strong>
+                  <strong className={`${styles.amount} ${styles.tabular}`}>
+                    {formatMoney(registration.totalAmount)}
+                  </strong>
                 </header>
 
                 <div className={styles.paymentReference}>
@@ -110,9 +148,26 @@ export default function PaymentVerificationPage({ currentUser }) {
                   <strong>{registration.paymentReference}</strong>
                 </div>
                 <p className={styles.subjects}>
-                  {registration.subjects.join(', ')} · Registered {formatDate(registration.createdAtUtc)}
+                  {registration.subjects.join(', ')} · Registered{' '}
+                  <span className={styles.tabular}>{formatDate(registration.createdAtUtc)}</span>
                 </p>
 
+                <div className={styles.progressSummary}>
+                  <div className={styles.progressLabel}>
+                    <strong>
+                      {[financeConfirmed, operationsConfirmed].filter(Boolean).length} of 2 reviews complete
+                    </strong>
+                    <span>Both checks are required before payment can be finalized.</span>
+                  </div>
+                  <div className={styles.reviewProgress} aria-label="Review status">
+                    <StatusBadge status={statusTone(registration.financePaymentStatus)}>
+                      Finance: {statusLabel(registration.financePaymentStatus)}
+                    </StatusBadge>
+                    <StatusBadge status={statusTone(registration.operationsProofStatus)}>
+                      Operations: {statusLabel(registration.operationsProofStatus)}
+                    </StatusBadge>
+                  </div>
+                </div>
                 <div className={styles.checks}>
                   <ReviewCheck
                     title="Finance: bank payment"
@@ -125,7 +180,11 @@ export default function PaymentVerificationPage({ currentUser }) {
                       ...current,
                       [`${registration.id}:finance`]: value,
                     }))}
-                    onConfirm={() => submitCheck('finance', registration.id, true)}
+                    onConfirm={() => setConfirmAction({
+                      type: 'check',
+                      action: 'finance',
+                      registrationId: registration.id,
+                    })}
                     onFlag={() => submitCheck('finance', registration.id, false)}
                     isPending={mutation.isPending}
                   />
@@ -140,7 +199,11 @@ export default function PaymentVerificationPage({ currentUser }) {
                       ...current,
                       [`${registration.id}:operations`]: value,
                     }))}
-                    onConfirm={() => submitCheck('operations', registration.id, true)}
+                    onConfirm={() => setConfirmAction({
+                      type: 'check',
+                      action: 'operations',
+                      registrationId: registration.id,
+                    })}
                     onFlag={() => submitCheck('operations', registration.id, false)}
                     isPending={mutation.isPending}
                   />
@@ -171,23 +234,41 @@ export default function PaymentVerificationPage({ currentUser }) {
                 </div>
 
                 {isFinance && (
-                  <button
+                  <Button
                     className={styles.finalize}
-                    type="button"
+                    variant="primary"
                     disabled={!financeConfirmed || !operationsConfirmed || mutation.isPending}
-                    onClick={() => mutation.mutate({
-                      action: 'finalize',
+                    onClick={() => setConfirmAction({
+                      type: 'finalize',
                       registrationId: registration.id,
                     })}
                   >
-                    {mutation.isPending ? 'Processing…' : 'Finalize payment and send class links'}
-                  </button>
+                    Finalize payment and send class links
+                  </Button>
                 )}
               </article>
             );
           })}
         </div>
       )}
+      <Modal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.type === 'finalize' ? 'Finalize this payment?' : 'Confirm review check?'}
+        labelledBy="payment-review-confirm-title"
+        onClose={() => setConfirmAction(null)}
+      >
+        <p>
+          {confirmAction?.type === 'finalize'
+            ? 'Both Finance and Operations checks are complete. Finalizing will record the payment and send the class links.'
+            : `Confirm the ${confirmAction?.action === 'finance' ? 'Finance bank-payment' : 'Operations WhatsApp-proof'} review for this registration?`}
+        </p>
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => setConfirmAction(null)}>Cancel</Button>
+          <Button variant="primary" loading={mutation.isPending} onClick={confirmReviewAction}>
+            {confirmAction?.type === 'finalize' ? 'Finalize payment' : 'Confirm review'}
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }
@@ -208,17 +289,15 @@ function ReviewCheck({
     <section className={styles.reviewCheck} aria-label={title}>
       <div className={styles.checkHeader}>
         <h3>{title}</h3>
-        <span className={`${styles.badge} ${status === 'Confirmed' ? styles.confirmed : ''}`}>
-          {statusLabel(status)}
-        </span>
+        <StatusBadge status={statusTone(status)}>{statusLabel(status)}</StatusBadge>
       </div>
-      <p className={styles.checkedAt}>{formatDate(checkedAt)}</p>
+      <p className={`${styles.checkedAt} ${styles.tabular}`}>{formatDate(checkedAt)}</p>
       {note && <p className={styles.reviewNote}>Last note: {note}</p>}
       {enabled && (
         <>
           <label>
             Note (required when requesting correction)
-            <textarea
+            <Textarea
               value={noteValue}
               onChange={(event) => onNoteChange(event.target.value)}
               maxLength={1000}
@@ -226,17 +305,16 @@ function ReviewCheck({
             />
           </label>
           <div className={styles.actions}>
-            <button type="button" disabled={isPending} onClick={onConfirm}>
+            <Button variant="primary" disabled={isPending} onClick={onConfirm}>
               Confirm
-            </button>
-            <button
-              className={styles.flag}
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={isPending || !noteValue.trim()}
               onClick={onFlag}
             >
               Request correction
-            </button>
+            </Button>
           </div>
         </>
       )}

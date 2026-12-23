@@ -22,6 +22,7 @@ import {
   updateStaffMember,
   getStaffMemberDetail,
 } from '@entities/team-account';
+import { Button, Modal } from '@shared/ui';
 import styles from './MemberDetails.module.css';
 
 const PROFILE_TABS = [
@@ -139,6 +140,7 @@ export default function MemberDetails({
   const [editOpen, setEditOpen] = useState(false);
   const [usernameOpen, setUsernameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
   const [editForm, setEditForm] = useState(() => buildEditForm(member));
   const [username, setUsername] = useState(member.username || '');
   const [saving, setSaving] = useState(false);
@@ -234,8 +236,12 @@ export default function MemberDetails({
     }
   };
 
-  const toggleMemberStatus = async () => {
+  const toggleMemberStatus = async (confirmed = false) => {
     if (!canManageMember || updatingStatus) return;
+    if (!statusIsInactive && !confirmed) {
+      setStatusConfirmOpen(true);
+      return;
+    }
     const status = statusIsInactive ? 'Active' : 'Inactive';
     setUpdatingStatus(true);
     setFormError('');
@@ -244,6 +250,7 @@ export default function MemberDetails({
         status,
       });
       onUpdated(profile, { status });
+      setStatusConfirmOpen(false);
     } catch (saveError) {
       setFormError(saveError.message);
     } finally {
@@ -475,6 +482,7 @@ export default function MemberDetails({
         <div className={styles.identity}>
           <div className={styles.avatar} aria-hidden="true">{getInitials(member)}</div>
           <div className={styles.identityText}>
+            <p className={styles.profileKicker}>Member profile</p>
             <h2>{formatName(member) || 'Loading member profile…'}</h2>
             <div className={styles.badges}>
               <span className={styles.roleBadge}>{roleLabel}</span>
@@ -539,7 +547,7 @@ export default function MemberDetails({
       </section>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {formError && !editOpen && !usernameOpen && !deleteOpen && (
+      {formError && !editOpen && !usernameOpen && !deleteOpen && !statusConfirmOpen && (
         <p className={styles.error} role="alert">{formError}</p>
       )}
       {loading && <p className={styles.loading}>Loading member details…</p>}
@@ -730,42 +738,68 @@ export default function MemberDetails({
       )}
 
       {deleteOpen && (
-        <div className={styles.modalBackdrop} role="presentation">
-          <section
-            className={styles.confirmDialog}
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-member-title"
-            aria-describedby="delete-member-description"
-          >
-            <div className={styles.confirmIcon}><Trash2 size={20} /></div>
-            <h2 id="delete-member-title">Soft delete this member?</h2>
-            <p id="delete-member-description">
-              {formatName(member)} will be removed from active staff lists and their active sessions will be revoked.
-              This record will remain in the audit history.
-            </p>
-            {formError && <p className={styles.error} role="alert">{formError}</p>}
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.cancelButton}
+        <Modal
+          open={deleteOpen}
+          title="Soft delete this member?"
+          labelledBy="delete-member-title"
+          describedBy="delete-member-description"
+          onClose={() => {
+            if (!deleting) setDeleteOpen(false);
+          }}
+          footer={(
+            <>
+              <Button
+                variant="secondary"
                 onClick={() => setDeleteOpen(false)}
                 disabled={deleting}
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                className={styles.confirmDeleteButton}
-                onClick={confirmDelete}
-                disabled={deleting}
-              >
-                {deleting ? 'Deleting…' : 'Soft Delete Member'}
-              </button>
-            </div>
-          </section>
-        </div>
+              </Button>
+              <Button variant="danger" onClick={confirmDelete} loading={deleting}>
+                Soft delete member
+              </Button>
+            </>
+          )}
+        >
+          <div className={styles.confirmIcon}><Trash2 size={20} /></div>
+          <p id="delete-member-description">
+            {formatName(member)} will be removed from active staff lists and their active sessions will be revoked.
+            This record will remain in the audit history.
+          </p>
+          {formError && <p className={styles.error} role="alert">{formError}</p>}
+        </Modal>
       )}
+      <Modal
+        open={statusConfirmOpen}
+        title="Make this member inactive?"
+        describedBy="inactive-member-description"
+        onClose={() => {
+          if (!updatingStatus) setStatusConfirmOpen(false);
+        }}
+        footer={(
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setStatusConfirmOpen(false)}
+              disabled={updatingStatus}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => toggleMemberStatus(true)}
+              loading={updatingStatus}
+            >
+              Make inactive
+            </Button>
+          </>
+        )}
+      >
+        <p id="inactive-member-description">
+          {formatName(member)} will be marked inactive. Continue only if this member should no longer have an active team account.
+        </p>
+        {formError && <p className={styles.error} role="alert">{formError}</p>}
+      </Modal>
     </section>
   );
 }

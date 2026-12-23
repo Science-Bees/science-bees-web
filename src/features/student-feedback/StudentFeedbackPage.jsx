@@ -3,6 +3,7 @@ import {
   getFeedbackTutors,
   submitStudentFeedback,
 } from '@entities/student-feedback';
+import { Alert, Button, Card, Input, Select, Textarea } from '@shared/ui';
 import styles from './StudentFeedbackPage.module.css';
 
 export default function StudentFeedbackPage({ onBack }) {
@@ -51,38 +52,38 @@ export default function StudentFeedbackPage({ onBack }) {
 
   return (
     <main className={styles.page}>
-      <section className={styles.card}>
-        <button type="button" className={styles.back} onClick={onBack}>← Back</button>
+      <Card as="section" className={styles.card}>
+        <Button type="button" variant="ghost" className={styles.back} onClick={onBack}>← Back</Button>
         <h1>Student feedback</h1>
         <p>Share feedback anonymously, or link it to a registration.</p>
-        {success && <p className={styles.success}>Thank you. Your feedback was submitted.</p>}
-        {error && <p className={styles.error}>{error}</p>}
+        {success && <Alert tone="success">Thank you. Your feedback was submitted.</Alert>}
+        {error && <Alert tone="danger">{error}</Alert>}
         <form onSubmit={handleSubmit}>
           <label>
             Registration ID (optional)
-            <input value={registrationId} onChange={(event) => setRegistrationId(event.target.value)} />
+            <Input value={registrationId} onChange={(event) => setRegistrationId(event.target.value)} />
           </label>
           <label>
             Tutor (optional)
-            <select value={tutorAccountId} onChange={(event) => setTutorAccountId(event.target.value)}>
+            <Select value={tutorAccountId} onChange={(event) => setTutorAccountId(event.target.value)}>
               <option value="">No tutor selected</option>
               {tutors.map((tutor) => (
                 <option key={tutor.id} value={tutor.id}>{tutor.name}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Rating (optional)
-            <select value={rating} onChange={(event) => setRating(event.target.value)}>
+            <Select value={rating} onChange={(event) => setRating(event.target.value)}>
               <option value="">No rating</option>
               {[1, 2, 3, 4, 5].map((value) => (
                 <option key={value} value={value}>{value}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Feedback
-            <textarea
+            <Textarea
               required
               maxLength={2000}
               rows={6}
@@ -90,11 +91,11 @@ export default function StudentFeedbackPage({ onBack }) {
               onChange={(event) => setFeedback(event.target.value)}
             />
           </label>
-          <button type="submit" disabled={submitting}>
+          <Button type="submit" variant="primary" loading={submitting}>
             {submitting ? 'Submitting…' : 'Submit feedback'}
-          </button>
+          </Button>
         </form>
-      </section>
+      </Card>
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageHeader } from '@shared/ui';
 import TutorAssessmentAssignmentDialog from './TutorAssessmentAssignmentDialog.jsx';
 import TutorAssessmentInbox from './TutorAssessmentInbox.jsx';
 
@@ -25,21 +26,23 @@ export default function TutorAssessmentWorkspace({
   return (
     <section className="tutor-assessment-workspace" aria-label="Tutor assessment workspace">
       <section className="tutor-assessment-inbox" aria-labelledby="tutor-assessment-setup-title">
-        <div className="tutor-review-section-heading">
-          <div>
-            <p className="tutor-review-eyebrow">Academic recruitment</p>
-            <h2 id="tutor-assessment-setup-title">Prepare tutor assessments</h2>
-            <p>Select an application to create and issue its subject assessment.</p>
-          </div>
-          <button
-            type="button"
-            className="btn tutor-review-outline-button"
-            onClick={onRefresh}
-            disabled={loading}
-          >
-            {loading ? 'Refreshing…' : 'Refresh applications'}
-          </button>
-        </div>
+        <PageHeader
+          eyebrow="Academic recruitment"
+          title="Prepare tutor assessments"
+          titleId="tutor-assessment-setup-title"
+          titleAs="h2"
+          description="Select an application to create and issue its subject assessment."
+          actions={(
+            <button
+              type="button"
+              className="btn tutor-review-outline-button"
+              onClick={onRefresh}
+              disabled={loading}
+            >
+              {loading ? 'Refreshing…' : 'Refresh applications'}
+            </button>
+          )}
+        />
 
         {error && <p className="tutor-review-alert tutor-review-alert--error" role="alert">{error}</p>}
         {loading && applications.length === 0 && (

@@ -25,6 +25,15 @@ import {
   verifyComplianceDocument,
   archiveComplianceDocument,
 } from '@entities/finance';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  Modal,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+} from '@shared/ui';
 import styles from './FinanceWorkspace.module.css';
 
 const DEPARTMENTS = [
@@ -55,6 +64,7 @@ const TRANSACTION_COLUMNS = [
   {
     accessorKey: 'amount',
     header: 'Amount',
+    meta: { numeric: true },
     cell: ({ getValue }) => money(getValue()),
   },
   {
@@ -72,7 +82,7 @@ const TRANSACTION_COLUMNS = [
         </button>
         {' · '}
         <button
-          className={styles.textButton}
+          className={styles.deleteButton}
           type="button"
           disabled={table.options.meta?.saving}
           onClick={() => table.options.meta?.onDeleteTransaction(row.original)}
@@ -99,11 +109,13 @@ const RESERVE_ADJUSTMENT_COLUMNS = [
   {
     accessorKey: 'amount',
     header: 'Amount',
+    meta: { numeric: true },
     cell: ({ getValue }) => money(getValue()),
   },
   {
     accessorKey: 'balanceAfter',
     header: 'Balance after',
+    meta: { numeric: true },
     cell: ({ getValue }) => money(getValue()),
   },
 ];
@@ -114,9 +126,17 @@ const PAYOUT_COLUMNS = [
   {
     accessorKey: 'amount',
     header: 'Amount',
+    meta: { numeric: true },
     cell: ({ getValue }) => money(getValue()),
   },
-  { accessorKey: 'status', header: 'Status' },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ getValue }) => {
+      const status = getValue();
+      return <StatusBadge status={getStatusTone(status)}>{status}</StatusBadge>;
+    },
+  },
   {
     id: 'paymentReference',
     header: 'Payment reference',
@@ -195,7 +215,11 @@ const SNAPSHOT_COLUMNS = [
   {
     accessorKey: 'isClosed',
     header: 'Status',
-    cell: ({ getValue }) => getValue() ? 'Closed snapshot' : 'Open',
+    cell: ({ getValue }) => (
+      <StatusBadge status={getValue() ? 'success' : 'warning'}>
+        {getValue() ? 'Closed snapshot' : 'Open'}
+      </StatusBadge>
+    ),
   },
   {
     accessorKey: 'grossActiveBilling',
@@ -259,6 +283,14 @@ function money(value) {
   })}`;
 }
 
+function getStatusTone(status) {
+  const value = String(status || '').toLowerCase();
+  if (['pass', 'valid', 'active', 'paid', 'closed', 'success'].includes(value)) return 'success';
+  if (['fail', 'expired', 'error', 'overdue', 'rejected'].includes(value)) return 'danger';
+  if (['warning', 'expiringin30d', 'pending', 'missing'].includes(value)) return 'warning';
+  return 'neutral';
+}
+
 function saveDownload(filename, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -298,6 +330,20 @@ function FinanceMetric({ label, value }) {
 
 function FinanceTable({ table, emptyMessage }) {
   const rows = table.getRowModel().rows;
+  const headers = table.getHeaderGroups()[0]?.headers ?? [];
+  const columns = headers.map((header) => ({
+    key: header.column.id,
+    header: header.isPlaceholder
+      ? null
+      : flexRender(header.column.columnDef.header, header.getContext()),
+    numeric: Boolean(header.column.columnDef.meta?.numeric),
+  }));
+  const tableRows = rows.map((row) => Object.fromEntries(
+    row.getVisibleCells().map((cell) => [
+      cell.column.id,
+      flexRender(cell.column.columnDef.cell, cell.getContext()),
+    ]),
+  ));
   const totalRows = table.getCoreRowModel().rows.length;
   const { pageIndex, pageSize } = table.getState().pagination;
   const firstRow = totalRows === 0 ? 0 : pageIndex * pageSize + 1;
@@ -306,36 +352,18 @@ function FinanceTable({ table, emptyMessage }) {
   return (
     <div className={styles.dataTable}>
       <div className={styles.tableWrap}>
-        <table>
-          <thead>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={table.getVisibleLeafColumns().length}>{emptyMessage}</td>
-              </tr>
-            ) : rows.map((row) => (
-              <tr key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          rows={tableRows}
+          rowKey={(_, index) => rows[index]?.id ?? index}
+          label="Finance records"
+          emptyState={
+            <EmptyState
+              title="No records for this period"
+              description={emptyMessage}
+            />
+          }
+        />
       </div>
       <div className={styles.pagination}>
         <span>Showing {firstRow}–{lastRow} of {totalRows}</span>
@@ -399,7 +427,7 @@ function ReadinessStrip({ readiness, period, onExport, onPrint }) {
             className={`${styles.readinessItem} ${styles[`readiness${item.status}`] || ''}`}
           >
             <strong>{item.label}</strong>
-            <span>{item.status}</span>
+            <StatusBadge status={getStatusTone(item.status)}>{item.status}</StatusBadge>
             {item.missingProofCount > 0 && (
               <small>{item.missingProofCount} ledger entries missing proof</small>
             )}
@@ -518,6 +546,7 @@ function ComplianceVaultPanel({ currentUser, period }) {
   const [message, setMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [pendingVaultAction, setPendingVaultAction] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -591,7 +620,7 @@ function ComplianceVaultPanel({ currentUser, period }) {
     }
   };
 
-  const verifyDocument = async (document) => {
+  const completeDocumentVerification = async (document) => {
     const values = dateDrafts[document.id] || {};
     setSaving(true);
     setError('');
@@ -609,8 +638,7 @@ function ComplianceVaultPanel({ currentUser, period }) {
     }
   };
 
-  const archiveDocument = async (document) => {
-    if (!window.confirm(`Soft-archive "${document.title}"?`)) return;
+  const completeDocumentArchive = async (document) => {
     setSaving(true);
     setError('');
     try {
@@ -622,6 +650,25 @@ function ComplianceVaultPanel({ currentUser, period }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const requestVaultAction = (action, document) => {
+    const verifying = action === 'verify';
+    setPendingVaultAction({
+      title: verifying ? 'Verify and activate this document?' : 'Soft-archive this document?',
+      description: verifying
+        ? `Verify "${document.title}" and make its current version active?`
+        : `Archive "${document.title}"? This document will no longer be treated as active.`,
+      run: () => (verifying
+        ? completeDocumentVerification(document)
+        : completeDocumentArchive(document)),
+    });
+  };
+
+  const confirmVaultAction = () => {
+    const action = pendingVaultAction;
+    setPendingVaultAction(null);
+    action?.run();
   };
 
   return (
@@ -805,9 +852,16 @@ function ComplianceVaultPanel({ currentUser, period }) {
         </div>
       )}
       {loading ? (
-        <p className={styles.notice}>Loading compliance documents…</p>
+        <div className={styles.loadingState} role="status" aria-label="Loading compliance documents">
+          <Skeleton height="1rem" width="70%" />
+          <Skeleton height="5rem" />
+          <Skeleton height="5rem" />
+        </div>
       ) : documents.length === 0 ? (
-        <p className={styles.notice}>No documents match these filters.</p>
+        <EmptyState
+          title="No documents match these filters"
+          description="Try another category or readiness filter."
+        />
       ) : (
         <div className={styles.vaultList}>
           {documents.map((document) => {
@@ -820,9 +874,9 @@ function ComplianceVaultPanel({ currentUser, period }) {
                     <h4>{document.title}</h4>
                     <p>{document.categoryName} · {document.ownerRole === 'supa_director' ? 'Supa Director' : 'Financial Officer'}</p>
                   </div>
-                  <strong className={styles[`readiness${document.readinessStatus}`] || ''}>
+                  <StatusBadge status={getStatusTone(document.readinessStatus)}>
                     {document.readinessStatus === 'ExpiringIn30d' ? 'Expiring in 30d' : document.readinessStatus}
-                  </strong>
+                  </StatusBadge>
                 </div>
                 <p>
                   {document.versionLabel || 'No active version'}
@@ -863,12 +917,12 @@ function ComplianceVaultPanel({ currentUser, period }) {
                     <div className={styles.vaultActions}>
                       <button type="button" onClick={() => openDocument(document.id)}>Signed download</button>
                       {document.canEdit && document.status !== 'ACTIVE' && (
-                        <button type="button" disabled={saving} onClick={() => verifyDocument(document)}>
+                        <button type="button" disabled={saving} onClick={() => requestVaultAction('verify', document)}>
                           Verify
                         </button>
                       )}
                       {document.canEdit && document.status !== 'ARCHIVED' && (
-                        <button type="button" disabled={saving} onClick={() => archiveDocument(document)}>
+                        <button type="button" disabled={saving} onClick={() => requestVaultAction('archive', document)}>
                           Soft-archive
                         </button>
                       )}
@@ -880,6 +934,29 @@ function ComplianceVaultPanel({ currentUser, period }) {
           })}
         </div>
       )}
+      <Modal
+        open={Boolean(pendingVaultAction)}
+        title={pendingVaultAction?.title}
+        onClose={() => {
+          if (!saving) setPendingVaultAction(null);
+        }}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPendingVaultAction(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button
+              variant={pendingVaultAction?.title?.startsWith('Soft-archive') ? 'danger' : 'primary'}
+              onClick={confirmVaultAction}
+              loading={saving}
+            >
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        <p>{pendingVaultAction?.description}</p>
+      </Modal>
     </section>
   );
 }
@@ -923,6 +1000,7 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
   const [proofDocuments, setProofDocuments] = useState([]);
   const [readiness, setReadiness] = useState(null);
   const [financeTab, setFinanceTab] = useState('overview');
+  const [pendingConfirmation, setPendingConfirmation] = useState(null);
   const requestKey = `${activeView}|${period}|${year}|${reloadKey}`;
   const pageKey = `${activeView}|${period}|${year}`;
   const loading = loadedRequestKey !== requestKey;
@@ -1094,7 +1172,13 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
   };
 
   const handleCloseMonth = () => {
-    runAction(() => closeFinancialMonth(period), `${period} snapshot closed.`);
+    setPendingConfirmation({
+      title: 'Close this financial month?',
+      description: `Closing ${period} creates a locked financial snapshot. Review the readiness checklist before continuing.`,
+      confirmLabel: 'Close month and create snapshot',
+      variant: 'danger',
+      run: () => runAction(() => closeFinancialMonth(period), `${period} snapshot closed.`),
+    });
   };
 
   const handleConfirmPayout = (payout) => {
@@ -1151,10 +1235,20 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
         <tr><td>${escapeHtml(alert.categoryCode)}</td><td>${alert.targetPct}%</td>
         <td>${alert.actualPct}%</td><td>${alert.variancePct} pp</td>
         <td>${escapeHtml(alert.severity)}</td></tr>`).join('');
+      const printTokens = [
+        '--font-sans',
+        '--color-text',
+        '--color-brand-ocean',
+        '--color-border',
+        '--color-surface-subtle',
+      ].map((token) => `${token}:${getComputedStyle(document.documentElement).getPropertyValue(token).trim()}`)
+        .join(';');
       printWindow.document.write(`<!doctype html><html><head><title>Management Accounts · ${escapeHtml(period)}</title>
-        <style>body{font:14px Arial,sans-serif;color:#172033;margin:32px}h1,h2{color:#18324b}
-        table{width:100%;border-collapse:collapse;margin:16px 0}th,td{text-align:left;border:1px solid #ccd5df;padding:7px}
-        th{background:#eef3f8}.summary{display:flex;gap:24px}@media print{body{margin:12mm}}</style>
+        <style>:root{${printTokens}}body{font:14px var(--font-sans);color:var(--color-text);margin:32px}
+        h1,h2{color:var(--color-brand-ocean)}table{width:100%;border-collapse:collapse;margin:16px 0}
+        th,td{text-align:left;border:1px solid var(--color-border);padding:7px}
+        th{background:var(--color-surface-subtle)}.summary{display:flex;gap:24px}
+        @media print{body{margin:12mm}}</style>
         </head><body><h1>Science Bees Management Accounts</h1><p>Period: ${escapeHtml(period)} · ${pack.isPreliminary ? 'Preliminary live preview' : 'Closed snapshot'}</p>
         <section class="summary"><p>Gross active billing: ${money(pack.summary.grossActiveBilling)}</p>
         <p>Net monthly profit: ${money(pack.summary.netMonthlyProfit)}</p>
@@ -1170,13 +1264,16 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
   };
 
   const handleDeleteTransaction = (transaction) => {
-    if (!window.confirm(`Delete the ${transaction.type.toLowerCase()} record "${transaction.category}"?`)) {
-      return;
-    }
-    runAction(
-      () => deleteFinanceTransaction(transaction.id),
-      'Transaction deleted.',
-    );
+    setPendingConfirmation({
+      title: 'Delete this transaction?',
+      description: `Delete the ${transaction.type.toLowerCase()} record "${transaction.category}"?`,
+      confirmLabel: 'Delete transaction',
+      variant: 'danger',
+      run: () => runAction(
+        () => deleteFinanceTransaction(transaction.id),
+        'Transaction deleted.',
+      ),
+    });
   };
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
@@ -1230,6 +1327,179 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
     getRowId: (month) => month.period,
   });
 
+  const financeOverviewContent = loading ? (
+    <div className={styles.loadingState} role="status" aria-label="Loading finance overview">
+      <Skeleton height="1rem" width="70%" />
+      <Skeleton height="7rem" />
+      <Skeleton height="7rem" />
+    </div>
+  ) : (
+    <>
+      {summary && (
+        <div className={styles.metrics}>
+          <FinanceMetric label="Gross active billing" value={summary.grossActiveBilling} />
+          <FinanceMetric label="Company commission" value={summary.companyCommissionRevenue} />
+          <FinanceMetric label="Staff payroll" value={summary.totalActualStaffDue} />
+          <FinanceMetric label="Net monthly profit" value={summary.netMonthlyProfit} />
+          <FinanceMetric label="Company reserve" value={summary.companyReserveBalance} />
+          <FinanceMetric label="Estimated valuation" value={summary.estimatedCompanyValuation} />
+        </div>
+      )}
+      <FinancePricingDetails />
+      <div className={styles.columns}>
+        <form className={styles.panel} onSubmit={addTransaction}>
+          <h3>{editingTransactionId ? 'Edit transaction' : 'Record transaction'}</h3>
+          <div className={styles.formGrid}>
+            <label>
+              Type
+              <select
+                value={transactionDraft.type}
+                onChange={(event) => setTransactionDraft((draft) => ({ ...draft, type: event.target.value }))}
+              >
+                <option>Income</option>
+                <option>Expense</option>
+              </select>
+            </label>
+            <label>
+              Category
+              <input
+                required
+                maxLength="120"
+                value={transactionDraft.category}
+                onChange={(event) => setTransactionDraft((draft) => ({ ...draft, category: event.target.value }))}
+              />
+            </label>
+            <label>
+              Amount
+              <input
+                required
+                min="0.01"
+                step="0.01"
+                type="number"
+                value={transactionDraft.amount}
+                onChange={(event) => setTransactionDraft((draft) => ({ ...draft, amount: event.target.value }))}
+              />
+            </label>
+            <label>
+              Date and time
+              <input
+                required
+                type="datetime-local"
+                value={transactionDraft.occurredAtUtc}
+                onChange={(event) => setTransactionDraft((draft) => ({ ...draft, occurredAtUtc: event.target.value }))}
+              />
+            </label>
+            <label className={styles.fullWidth}>
+              Note
+              <textarea
+                maxLength="1000"
+                value={transactionDraft.note}
+                onChange={(event) => setTransactionDraft((draft) => ({ ...draft, note: event.target.value }))}
+              />
+            </label>
+          </div>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={saving || summary?.isClosed}
+          >
+            {editingTransactionId ? 'Save transaction' : 'Record transaction'}
+          </Button>
+          {editingTransactionId && (
+            <Button
+              className={styles.secondaryButton}
+              variant="secondary"
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setEditingTransactionId(null);
+                setTransactionDraft({
+                  type: 'Income',
+                  category: '',
+                  amount: '',
+                  occurredAtUtc: currentDateTime(),
+                  note: '',
+                });
+              }}
+            >
+              Cancel edit
+            </Button>
+          )}
+        </form>
+
+        <form className={styles.panel} onSubmit={adjustReserve}>
+          <h3>Adjust company reserve</h3>
+          <div className={styles.formGrid}>
+            <label>
+              Adjustment
+              <select
+                value={reserveDraft.type}
+                onChange={(event) => setReserveDraft((draft) => ({ ...draft, type: event.target.value }))}
+              >
+                <option>Deposit</option>
+                <option>Withdrawal</option>
+              </select>
+            </label>
+            <label>
+              Amount
+              <input
+                required
+                min="0.01"
+                step="0.01"
+                type="number"
+                value={reserveDraft.amount}
+                onChange={(event) => setReserveDraft((draft) => ({ ...draft, amount: event.target.value }))}
+              />
+            </label>
+            <label className={styles.fullWidth}>
+              Note
+              <textarea
+                required
+                maxLength="500"
+                value={reserveDraft.note}
+                onChange={(event) => setReserveDraft((draft) => ({ ...draft, note: event.target.value }))}
+              />
+            </label>
+          </div>
+          <Button variant="primary" type="submit" disabled={saving || summary?.isClosed}>
+            Save reserve adjustment
+          </Button>
+          <Button
+            className={styles.secondaryButton}
+            variant="secondary"
+            type="button"
+            disabled={saving || summary?.isClosed}
+            onClick={handleCloseMonth}
+          >
+            Close month and create snapshot
+          </Button>
+        </form>
+      </div>
+      <article className={styles.panel}>
+        <h3>Finance transactions · {period}</h3>
+        <FinanceTable
+          table={transactionTable}
+          emptyMessage="No transactions recorded for this period."
+        />
+      </article>
+      <article className={styles.panel}>
+        <h3>Reserve adjustments · {period}</h3>
+        <FinanceTable
+          table={reserveAdjustmentsTable}
+          emptyMessage="No reserve adjustments recorded for this period."
+        />
+      </article>
+    </>
+  );
+  const financeTabs = [
+    { id: 'overview', label: 'Finance overview', content: financeOverviewContent },
+    {
+      id: 'vault',
+      label: 'Compliance Vault',
+      content: <ComplianceVaultPanel currentUser={currentUser} period={period} />,
+    },
+  ];
+
   return (
     <section className={styles.workspace} aria-labelledby="finance-title">
       <header className={styles.header}>
@@ -1267,7 +1537,12 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
 
       {error?.key === requestKey && <p className={styles.error} role="alert">{error.message}</p>}
       {message?.key === pageKey && <p className={styles.success} role="status">{message.text}</p>}
-      {loading && <p className={styles.notice} role="status">Loading financial records…</p>}
+      {loading && activeView !== 'finances' && (
+        <div className={styles.loadingMessage} role="status">
+          <Skeleton width="12rem" height="1rem" />
+          <span>Loading financial records…</span>
+        </div>
+      )}
 
       {!loading && readiness && ['dashboard', 'finances'].includes(activeView) && (
         <ReadinessStrip
@@ -1279,34 +1554,19 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
       )}
 
       {activeView === 'finances' && (
-        <nav className={styles.financeTabs} aria-label="Finance workspace sections">
-          <button
-            type="button"
-            aria-pressed={financeTab === 'overview'}
-            onClick={() => setFinanceTab('overview')}
-          >
-            Finance overview
-          </button>
-          <button
-            type="button"
-            aria-pressed={financeTab === 'vault'}
-            onClick={() => setFinanceTab('vault')}
-          >
-            Compliance Vault
-          </button>
-        </nav>
+        <Tabs
+          tabs={financeTabs}
+          activeTab={financeTab}
+          onChange={setFinanceTab}
+          ariaLabel="Finance workspace sections"
+        />
       )}
 
-      {activeView === 'finances' && financeTab === 'vault' && (
-        <ComplianceVaultPanel currentUser={currentUser} period={period} />
+      {!loading && activeView === 'dashboard' && (
+        <FinancePricingDetails />
       )}
 
-      {!loading && ['dashboard', 'finances'].includes(activeView) && (
-        !(activeView === 'finances' && financeTab === 'vault') && <FinancePricingDetails />
-      )}
-
-      {!loading && summary && (activeView === 'dashboard' || activeView === 'finances') &&
-        !(activeView === 'finances' && financeTab === 'vault') && (
+      {!loading && summary && activeView === 'dashboard' && (
         <div className={styles.metrics}>
           <FinanceMetric label="Gross active billing" value={summary.grossActiveBilling} />
           <FinanceMetric label="Company commission" value={summary.companyCommissionRevenue} />
@@ -1336,149 +1596,6 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
             {summary.staffPayroll.length === 0 && <p>No payroll items for this period.</p>}
           </div>
         </article>
-      )}
-
-      {!loading && activeView === 'finances' && financeTab === 'overview' && (
-        <>
-          <div className={styles.columns}>
-            <form className={styles.panel} onSubmit={addTransaction}>
-              <h3>{editingTransactionId ? 'Edit transaction' : 'Record transaction'}</h3>
-              <div className={styles.formGrid}>
-                <label>
-                  Type
-                  <select
-                    value={transactionDraft.type}
-                    onChange={(event) => setTransactionDraft((draft) => ({ ...draft, type: event.target.value }))}
-                  >
-                    <option>Income</option>
-                    <option>Expense</option>
-                  </select>
-                </label>
-                <label>
-                  Category
-                  <input
-                    required
-                    maxLength="120"
-                    value={transactionDraft.category}
-                    onChange={(event) => setTransactionDraft((draft) => ({ ...draft, category: event.target.value }))}
-                  />
-                </label>
-                <label>
-                  Amount
-                  <input
-                    required
-                    min="0.01"
-                    step="0.01"
-                    type="number"
-                    value={transactionDraft.amount}
-                    onChange={(event) => setTransactionDraft((draft) => ({ ...draft, amount: event.target.value }))}
-                  />
-                </label>
-                <label>
-                  Date and time
-                  <input
-                    required
-                    type="datetime-local"
-                    value={transactionDraft.occurredAtUtc}
-                    onChange={(event) => setTransactionDraft((draft) => ({ ...draft, occurredAtUtc: event.target.value }))}
-                  />
-                </label>
-                <label className={styles.fullWidth}>
-                  Note
-                  <textarea
-                    maxLength="1000"
-                    value={transactionDraft.note}
-                    onChange={(event) => setTransactionDraft((draft) => ({ ...draft, note: event.target.value }))}
-                  />
-                </label>
-              </div>
-              <button className={styles.primaryButton} type="submit" disabled={saving || summary?.isClosed}>
-                {editingTransactionId ? 'Save transaction' : 'Record transaction'}
-              </button>
-              {editingTransactionId && (
-                <button
-                  className={styles.secondaryButton}
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    setEditingTransactionId(null);
-                    setTransactionDraft({
-                      type: 'Income',
-                      category: '',
-                      amount: '',
-                      occurredAtUtc: currentDateTime(),
-                      note: '',
-                    });
-                  }}
-                >
-                  Cancel edit
-                </button>
-              )}
-            </form>
-
-            <form className={styles.panel} onSubmit={adjustReserve}>
-              <h3>Adjust company reserve</h3>
-              <div className={styles.formGrid}>
-                <label>
-                  Adjustment
-                  <select
-                    value={reserveDraft.type}
-                    onChange={(event) => setReserveDraft((draft) => ({ ...draft, type: event.target.value }))}
-                  >
-                    <option>Deposit</option>
-                    <option>Withdrawal</option>
-                  </select>
-                </label>
-                <label>
-                  Amount
-                  <input
-                    required
-                    min="0.01"
-                    step="0.01"
-                    type="number"
-                    value={reserveDraft.amount}
-                    onChange={(event) => setReserveDraft((draft) => ({ ...draft, amount: event.target.value }))}
-                  />
-                </label>
-                <label className={styles.fullWidth}>
-                  Note
-                  <textarea
-                    required
-                    maxLength="500"
-                    value={reserveDraft.note}
-                    onChange={(event) => setReserveDraft((draft) => ({ ...draft, note: event.target.value }))}
-                  />
-                </label>
-              </div>
-              <button className={styles.primaryButton} type="submit" disabled={saving || summary?.isClosed}>
-                Save reserve adjustment
-              </button>
-              <button
-                className={styles.secondaryButton}
-                type="button"
-                disabled={saving || summary?.isClosed}
-                onClick={handleCloseMonth}
-              >
-                Close month and create snapshot
-              </button>
-            </form>
-          </div>
-
-          <article className={styles.panel}>
-            <h3>Finance transactions · {period}</h3>
-            <FinanceTable
-              table={transactionTable}
-              emptyMessage="No transactions recorded for this period."
-            />
-          </article>
-          <article className={styles.panel}>
-            <h3>Reserve adjustments · {period}</h3>
-            <FinanceTable
-              table={reserveAdjustmentsTable}
-              emptyMessage="No reserve adjustments recorded for this period."
-            />
-          </article>
-        </>
       )}
 
       {!loading && activeView === 'payouts' && (
@@ -1578,6 +1695,37 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
           </article>
         </>
       )}
+      <Modal
+        open={Boolean(pendingConfirmation)}
+        title={pendingConfirmation?.title}
+        onClose={() => {
+          if (!saving) setPendingConfirmation(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setPendingConfirmation(null)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={pendingConfirmation?.variant || 'primary'}
+              loading={saving}
+              onClick={() => {
+                const action = pendingConfirmation;
+                setPendingConfirmation(null);
+                action?.run();
+              }}
+            >
+              {pendingConfirmation?.confirmLabel || 'Confirm'}
+            </Button>
+          </>
+        }
+      >
+        <p>{pendingConfirmation?.description}</p>
+      </Modal>
     </section>
   );
 }

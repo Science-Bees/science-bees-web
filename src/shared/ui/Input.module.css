@@ -1,0 +1,3 @@
+.control { width:100%; min-height:var(--control-height-md); padding:var(--space-2) var(--space-3); border:var(--border-width) solid var(--color-border-strong); border-radius:var(--radius-sm); background:var(--color-surface); color:var(--color-text); font-family:var(--font-sans); font-size:var(--text-md); }
+.control:disabled { background:var(--color-neutral-bg); cursor:not-allowed; }
+.invalid { border-color:var(--color-danger-base); }

@@ -1,79 +1,73 @@
 .team-portal-content {
-  --portal-page-ink: #140c28;
-  --portal-page-purple: #8c50fc;
-  --portal-page-purple-hover: #7839ee;
-  --portal-page-border: #e8e4fc;
-  --portal-page-muted: #716a7e;
-  --portal-page-canvas: #fcf8fc;
+  --portal-page-ink: var(--color-text);
+  --portal-page-purple: var(--color-purple-strong);
+  --portal-page-purple-hover: var(--color-primary-hover);
+  --portal-page-border: var(--color-border);
+  --portal-page-muted: var(--color-text-muted);
+  --portal-page-canvas: var(--color-bg);
 }
 
 .team-portal-content > section {
   display: grid;
-  gap: 1.15rem;
-  padding-bottom: 2rem;
+  gap: var(--space-5);
+  padding-bottom: var(--space-8);
   color: var(--portal-page-ink);
 }
 
-.team-portal-content > section > header,
-.team-portal-content > section > div:first-child {
+.team-portal-content > section > header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--portal-page-border);
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-width) solid var(--portal-page-border);
 }
 
-.team-portal-content > section > header h1,
-.team-portal-content > section > header h2,
-.team-portal-content > section > div:first-child h1,
-.team-portal-content > section > div:first-child h2,
+.team-portal-content > section > header :is(h1, h2),
 .team-portal-content > section > h2 {
-  margin: 0.2rem 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--portal-page-ink);
-  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-  font-weight: 850;
+  font-size: clamp(var(--text-xl), 2.4vw, var(--text-2xl));
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.035em;
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
   text-wrap: balance;
 }
 
 .team-portal-content > section > header p:first-child,
-.team-portal-content > section > div:first-child p:first-child,
 .team-portal-content > section > p:first-child {
   margin: 0;
-  color: #7c3aed;
-  font-size: 0.65rem;
-  font-weight: 850;
+  color: var(--portal-page-purple);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.team-portal-content > section > header p:not(:first-child),
-.team-portal-content > section > div:first-child p:not(:first-child) {
-  margin: 0.45rem 0 0;
+.team-portal-content > section > header p:not(:first-child) {
+  margin: var(--space-2) 0 0;
   color: var(--portal-page-muted);
-  line-height: 1.55;
+  line-height: var(--line-height-relaxed);
 }
 
 .team-portal-content > section > h2 + p {
-  margin: -0.55rem 0 0;
+  margin: calc(0px - var(--space-2)) 0 0;
   color: var(--portal-page-muted);
-  line-height: 1.55;
+  line-height: var(--line-height-relaxed);
 }
 
 .team-portal-content article,
 .team-portal-content fieldset {
   border-color: var(--portal-page-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .team-portal-content article {
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .team-portal-content fieldset {
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .team-portal-content table {
@@ -81,9 +75,9 @@
 }
 
 .team-portal-content th {
-  color: #766b88;
-  font-size: 0.72rem;
-  font-weight: 850;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -91,9 +85,9 @@
 .team-portal-content input:not([type='checkbox']),
 .team-portal-content select,
 .team-portal-content textarea {
-  border-color: #dcd4fc;
-  border-radius: 8px;
-  background: #fff;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   color: var(--portal-page-ink);
   font: inherit;
 }
@@ -103,8 +97,8 @@
 .team-portal-content textarea:focus-visible,
 .team-portal-content button:focus-visible,
 .team-portal-content a:focus-visible {
-  outline: 2px solid var(--portal-page-purple);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: var(--space-1);
 }
 
 .team-portal-content button,
@@ -114,9 +108,9 @@
 
 .team-portal-content button {
   transition:
-    color 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease;
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
 .team-portal-content button:hover:not(:disabled) {
@@ -127,9 +121,8 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 700px) {
-  .team-portal-content > section > header,
-  .team-portal-content > section > div:first-child {
+@media (max-width: 43.75rem) {
+  .team-portal-content > section > header {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -137,6 +130,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .team-portal-content button {
-    transition: none;
+    transition-duration: 0ms;
   }
 }

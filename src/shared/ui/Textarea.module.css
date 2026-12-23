@@ -1,0 +1,2 @@
+.control{width:100%;min-height:112px;padding:var(--space-3);border:var(--border-width) solid var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font-family:var(--font-sans);font-size:var(--text-md);resize:vertical}
+.invalid{border-color:var(--color-danger-base)}

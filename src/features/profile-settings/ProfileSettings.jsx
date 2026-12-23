@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, CreditCard, LoaderCircle, Pencil, Save, X } from 'lucide-react';
+import { CreditCard, LoaderCircle, Pencil, Save, X } from 'lucide-react';
 import {
   getMyBankDetailChangeStatus,
   getMyProfile,
@@ -7,6 +7,7 @@ import {
   updateMyBankDetails,
   updateMyProfile,
 } from '@entities/team-account';
+import { Alert, Button, Card, EmptyState, Input, PageHeader, Textarea } from '@shared/ui';
 import styles from './ProfileSettings.module.css';
 
 const EMPTY_ADDRESS = {
@@ -245,9 +246,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
     return (
       <section className={styles.page}>
         <h2>Profile settings</h2>
-        <p className={styles.error} role="alert">
-          {error || 'Your profile could not be loaded.'}
-        </p>
+        <Alert tone="danger">{error || 'Your profile could not be loaded.'}</Alert>
       </section>
     );
   }
@@ -256,34 +255,31 @@ export default function ProfileSettings({ onProfileUpdated }) {
 
   return (
     <section className={styles.page}>
-      <header className={styles.heading}>
-        <div>
-          <p className={styles.kicker}>Your account</p>
-          <h2>Profile settings</h2>
-          <p>Review your profile and edit one section at a time.</p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Your account"
+        title="Profile settings"
+        description="Review your profile and edit one section at a time."
+      />
 
       {message && (
-        <p className={styles.success} role="status">
-          <Check size={17} /> {message}
-        </p>
+        <Alert tone="success">{message}</Alert>
       )}
-      {error && !editing && <p className={styles.error} role="alert">{error}</p>}
+      {error && !editing && <Alert tone="danger">{error}</Alert>}
 
       <div className={styles.sections}>
-        <section className={styles.section} aria-labelledby="profile-personal-heading">
+        <Card as="section" className={styles.section} aria-labelledby="profile-personal-heading">
           <header className={styles.sectionHeader}>
             <h3 id="profile-personal-heading">Personal details</h3>
             {!editing && (
-              <button
+              <Button
                 type="button"
                 className={styles.editButton}
                 onClick={() => beginEditing('personal')}
                 aria-label="Edit personal details"
+                variant="ghost"
               >
                 <Pencil size={15} /> Edit
-              </button>
+              </Button>
             )}
           </header>
           {editingSection === 'personal' ? (
@@ -291,7 +287,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
               <div className={styles.grid}>
                 <label>
                   <span>First name</span>
-                  <input
+                  <Input
                     autoComplete="given-name"
                     maxLength={80}
                     required
@@ -301,7 +297,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                 </label>
                 <label>
                   <span>Surname</span>
-                  <input
+                  <Input
                     autoComplete="family-name"
                     maxLength={80}
                     required
@@ -311,7 +307,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                 </label>
                 <label>
                   <span>Personal phone</span>
-                  <input
+                  <Input
                     autoComplete="tel"
                     maxLength={32}
                     type="tel"
@@ -321,7 +317,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                 </label>
                 <label>
                   <span>Account email</span>
-                  <input autoComplete="email" readOnly type="email" value={profile.email} />
+                  <Input autoComplete="email" readOnly type="email" value={profile.email} />
                   <small>Contact an administrator if this email needs to change.</small>
                 </label>
               </div>
@@ -335,20 +331,21 @@ export default function ProfileSettings({ onProfileUpdated }) {
               <Detail label="Account email" value={profile.email} />
             </dl>
           )}
-        </section>
+        </Card>
 
-        <section className={styles.section} aria-labelledby="profile-location-heading">
+        <Card as="section" className={styles.section} aria-labelledby="profile-location-heading">
           <header className={styles.sectionHeader}>
             <h3 id="profile-location-heading">Location</h3>
             {!editing && (
-              <button
+              <Button
                 type="button"
                 className={styles.editButton}
                 onClick={() => beginEditing('location')}
                 aria-label="Edit location"
+                variant="ghost"
               >
                 <Pencil size={15} /> Edit
-              </button>
+              </Button>
             )}
           </header>
           {editingSection === 'location' ? (
@@ -363,7 +360,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                       {field.replace(/[A-Z]/g, (letter) => ` ${letter}`)
                         .replace(/^./, (letter) => letter.toUpperCase())}
                     </span>
-                    <input
+                    <Input
                       autoComplete={field === 'streetAddress' ? 'street-address' : 'off'}
                       maxLength={field === 'streetAddress' ? 240 : field === 'postalCode' ? 32 : 120}
                       value={value || ''}
@@ -386,20 +383,21 @@ export default function ProfileSettings({ onProfileUpdated }) {
               <Detail label="Postal code" value={profile.address?.postalCode} />
             </dl>
           )}
-        </section>
+        </Card>
 
-        <section className={styles.section} aria-labelledby="profile-contacts-heading">
+        <Card as="section" className={styles.section} aria-labelledby="profile-contacts-heading">
           <header className={styles.sectionHeader}>
             <h3 id="profile-contacts-heading">Contact persons</h3>
             {!editing && (
-              <button
+              <Button
                 type="button"
                 className={styles.editButton}
                 onClick={() => beginEditing('contacts')}
                 aria-label="Edit contact persons"
+                variant="ghost"
               >
                 <Pencil size={15} /> Edit
-              </button>
+              </Button>
             )}
           </header>
           {editingSection === 'contacts' ? (
@@ -418,7 +416,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                             {field.replace(/[A-Z]/g, (letter) => ` ${letter}`)
                               .replace(/^./, (letter) => letter.toUpperCase())}
                           </span>
-                          <input
+                          <Input
                             autoComplete="off"
                             maxLength={field === 'fullName' ? 160 : field === 'relationship' ? 120 : field === 'phone' ? 40 : 254}
                             required={field === 'fullName' && hasContactDetails(person)}
@@ -455,12 +453,12 @@ export default function ProfileSettings({ onProfileUpdated }) {
               ))}
             </div>
           ) : (
-            <p className={styles.empty}>No contact persons added.</p>
+            <EmptyState title="No contact persons" description="No contact persons have been added." />
           )}
-        </section>
+        </Card>
       </div>
 
-      <section className={styles.section} aria-labelledby="profile-bank-heading">
+      <Card as="section" className={styles.section} aria-labelledby="profile-bank-heading">
         <header className={styles.sectionHeader}>
           <h3 id="profile-bank-heading">Bank details</h3>
           <CreditCard size={19} aria-hidden="true" />
@@ -468,19 +466,15 @@ export default function ProfileSettings({ onProfileUpdated }) {
         {bankLoading ? (
           <p className={styles.state} role="status">Loading bank change status…</p>
         ) : bankError && !bankStatus ? (
-          <p className={styles.error} role="alert">{bankError}</p>
+          <Alert tone="danger">{bankError}</Alert>
         ) : !bankStatus?.isEligible ? (
-          <p className={styles.empty}>
-            Bank detail changes through this workflow are available to staff members and tutors.
-          </p>
+          <EmptyState title="Bank details unavailable" description="Bank detail changes through this workflow are available to staff members and tutors." />
         ) : (
           <>
             {bankMessage && (
-              <p className={bankStatus.notificationWarning ? styles.warning : styles.success} role="status">
-                {bankMessage}
-              </p>
+              <Alert tone={bankStatus.notificationWarning ? 'warning' : 'success'}>{bankMessage}</Alert>
             )}
-            {bankError && <p className={styles.error} role="alert">{bankError}</p>}
+            {bankError && <Alert tone="danger">{bankError}</Alert>}
             <dl className={styles.detailGrid}>
               <Detail label="Bank" value={bankStatus.currentBankDetails?.bankName} />
               <Detail label="Account type" value={bankStatus.currentBankDetails?.accountType} />
@@ -512,7 +506,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
               <div className={styles.bankActions}>
                 <label className={styles.bankReason}>
                   <span>Reason for request (optional)</span>
-                  <textarea
+                  <Textarea
                     maxLength={500}
                     rows={2}
                     value={bankRequestReason}
@@ -523,17 +517,17 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   <p className={styles.hint}>
                     Request Financial Officer approval before changing your bank details.
                   </p>
-                  <button
+                  <Button
                     type="button"
-                    className={styles.saveButton}
                     onClick={handleBankRequest}
                     disabled={bankSaving}
+                    variant="primary"
                   >
                     {bankSaving
                       ? <LoaderCircle className={styles.spinner} size={17} />
                       : <CreditCard size={17} />}
                     Request bank change
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -546,7 +540,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                 <div className={styles.grid}>
                   <label>
                     <span>Bank name</span>
-                    <input
+                    <Input
                       required
                       maxLength={120}
                       value={bankForm.bankName}
@@ -555,7 +549,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                   <label>
                     <span>Account holder</span>
-                    <input
+                    <Input
                       required
                       maxLength={160}
                       value={bankForm.accountHolderName}
@@ -564,7 +558,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                   <label>
                     <span>Account type</span>
-                    <input
+                    <Input
                       maxLength={80}
                       value={bankForm.accountType}
                       onChange={(event) => updateBankField('accountType', event.target.value)}
@@ -572,7 +566,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                   <label>
                     <span>Branch code</span>
-                    <input
+                    <Input
                       maxLength={32}
                       value={bankForm.branchCode}
                       onChange={(event) => updateBankField('branchCode', event.target.value)}
@@ -580,7 +574,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                   <label>
                     <span>New account number</span>
-                    <input
+                    <Input
                       required
                       type="password"
                       inputMode="numeric"
@@ -593,7 +587,7 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                   <label>
                     <span>Confirm account number</span>
-                    <input
+                    <Input
                       required
                       type="password"
                       inputMode="numeric"
@@ -606,20 +600,20 @@ export default function ProfileSettings({ onProfileUpdated }) {
                   </label>
                 </div>
                 <div className={styles.actions}>
-                  <button type="submit" className={styles.saveButton} disabled={bankSaving}>
+                  <Button type="submit" variant="primary" disabled={bankSaving}>
                     {bankSaving
                       ? <LoaderCircle className={styles.spinner} size={17} />
                       : <Save size={17} />}
                     {bankSaving ? 'Saving…' : 'Save bank details'}
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
           </>
         )}
-      </section>
+      </Card>
 
-      {editing && error && <p className={styles.error} role="alert">{error}</p>}
+      {editing && error && <Alert tone="danger">{error}</Alert>}
     </section>
   );
 }
@@ -627,20 +621,20 @@ export default function ProfileSettings({ onProfileUpdated }) {
 function EditActions({ saving, onCancel }) {
   return (
     <div className={styles.actions}>
-      <button
+      <Button
         type="button"
-        className={styles.cancelButton}
         onClick={onCancel}
         disabled={saving}
+        variant="secondary"
       >
         <X size={16} /> Cancel
-      </button>
-      <button type="submit" className={styles.saveButton} disabled={saving}>
+      </Button>
+      <Button type="submit" variant="primary" disabled={saving}>
         {saving
           ? <LoaderCircle className={styles.spinner} size={17} />
           : <Save size={17} />}
         {saving ? 'Saving…' : 'Save section'}
-      </button>
+      </Button>
     </div>
   );
 }

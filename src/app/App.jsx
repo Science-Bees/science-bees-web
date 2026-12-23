@@ -118,7 +118,7 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== '/team') return undefined;
+    if (pathname !== '/team' || currentTeamUser) return undefined;
     let active = true;
     queueMicrotask(() => {
       if (active) setTeamAuthLoading(true);
@@ -141,7 +141,7 @@ function AppContent() {
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, currentTeamUser]);
 
   useEffect(() => {
     if (pathname !== '/team' || !currentTeamUser) return undefined;
@@ -195,27 +195,39 @@ function AppContent() {
   };
 
   if (pathname.toLowerCase() === '/apply-tutor') {
-    return <TutorApplicationPage onBack={() => navigateTo('/')} />;
+    return (
+      <div className="public-site">
+        <TutorApplicationPage onBack={() => navigateTo('/')} />
+      </div>
+    );
   }
 
   if (pathname.toLowerCase() === '/tutor-onboarding') {
     return (
-      <TutorOnboardingPage
-        token={new URLSearchParams(window.location.search).get('token') || ''}
-        onBack={() => navigateTo('/')}
-      />
+      <div className="public-site">
+        <TutorOnboardingPage
+          token={new URLSearchParams(window.location.search).get('token') || ''}
+          onBack={() => navigateTo('/')}
+        />
+      </div>
     );
   }
 
   if (pathname.toLowerCase() === '/feedback') {
-    return <StudentFeedbackPage onBack={() => navigateTo('/')} />;
+    return (
+      <div className="public-site">
+        <StudentFeedbackPage onBack={() => navigateTo('/')} />
+      </div>
+    );
   }
 
   if (pathname.toLowerCase() === '/tutor-assessment') {
     return (
-      <TutorAssessmentPage
-        token={new URLSearchParams(window.location.search).get('token') || ''}
-      />
+      <div className="public-site">
+        <TutorAssessmentPage
+          token={new URLSearchParams(window.location.search).get('token') || ''}
+        />
+      </div>
     );
   }
 
@@ -509,7 +521,7 @@ function AppContent() {
 
   return (
     <PublicHomePage>
-    <div>
+    <div className="public-site">
       {pricing.offline && (
         <p className="portal-form-message" role="status">
           Offline demo: requests saved here stay in this browser and are not shared with the team.

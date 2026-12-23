@@ -1,66 +1,66 @@
 .page {
   min-height: 100vh;
-  padding: 0 1.25rem 4rem;
-  background: #f7f5ef;
-  color: #242a2d;
+  padding: 0 var(--space-5) var(--space-16);
+  background: var(--color-warning-bg);
+  color: var(--color-text);
 }
 
 .page :global(.application-header) {
-  background: #fff;
-  border-bottom: 1px solid #e6e2d8;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-warning-border);
 }
 
 .page :global(.application-brand) {
-  color: #183f52;
+  color: var(--color-brand-ocean);
 }
 
 .page :global(.application-back) {
-  border: 1px solid #d5d9d7;
-  border-radius: 8px;
-  background: #fff;
-  color: #3c4b50;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-brand-ocean);
 }
 
 .page :global(.tutor-onboarding-content) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: min(100%, 900px);
-  margin: 3rem auto 0;
-  gap: 1.25rem;
+  margin: var(--space-12) auto 0;
+  gap: var(--space-5);
 }
 
 .page :global(.application-intro),
 .page :global(.application-form) {
   padding: clamp(1.25rem, 3vw, 2rem);
-  border: 1px solid #e7e2d7;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 12px 32px rgb(31 47 50 / 5%);
-  color: #242a2d;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
 }
 
 .page :global(.application-intro h1),
 .page :global(.application-form h2) {
-  color: #173c4c;
+  color: var(--color-brand-ocean);
 }
 
 .page :global(.application-kicker) {
-  color: #a56d13;
+  color: var(--color-warning-text);
 }
 
 .page :global(.application-intro > p:not(.application-kicker)) {
-  color: #536168;
+  color: var(--color-text-muted);
 }
 
 .page :global(.application-response-note) {
-  padding: 0.9rem 1rem;
-  border-left: 3px solid #d8a13d;
-  background: #fbf8ed;
-  color: #514421;
+  padding: 0.9rem var(--space-4);
+  border-left: 3px solid var(--color-warning-border);
+  background: var(--color-brand-gold-soft);
+  color: var(--color-brand-gold-text);
 }
 
 .page :global(.portal-pricing-field) {
-  color: #536168;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   font-weight: 650;
   letter-spacing: normal;
@@ -70,47 +70,47 @@
 .page :global(.portal-pricing-field input),
 .page :global(.portal-pricing-field select) {
   min-height: 2.8rem;
-  border: 1px solid #cfd7d5;
-  border-radius: 8px;
-  background: #fff;
-  color: #26363b;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-brand-ocean);
   font: inherit;
   font-weight: 400;
 }
 
 .page :global(.portal-pricing-field input:focus),
 .page :global(.portal-pricing-field select:focus) {
-  border-color: #317b87;
-  outline: 3px solid rgb(49 123 135 / 14%);
+  border-color: var(--color-brand-teal);
+  outline: 3px solid color-mix(in srgb, var(--color-brand-teal) 14%, transparent);
   outline-offset: 1px;
 }
 
 .page :global(.application-form .portal-form-error) {
   padding: 0.9rem;
-  border: 1px solid #d88a8a;
-  border-radius: 8px;
-  background: #fff1f1;
-  color: #7a2020;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
   line-height: 1.5;
 }
 
 .page :global(.tutor-onboarding-form .portal-muted) {
-  color: #687479;
+  color: var(--color-text-muted);
 }
 
 .page :global(.tutor-onboarding-charter) {
-  color: #536168;
+  color: var(--color-text-muted);
 }
 
 .page :global(.tutor-onboarding-consent) {
-  border-color: #e7e2d7;
-  border-radius: 8px;
-  background: #fbf8ed;
-  color: #242a2d;
+  border-color: var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-brand-gold-soft);
+  color: var(--color-text);
 }
 
 .page :global(.tutor-onboarding-consent input) {
-  accent-color: #287c83;
+  accent-color: var(--color-brand-teal);
 }
 
 .page :global(.tutor-onboarding-form .btn-purple) {
@@ -122,15 +122,15 @@
   align-self: flex-start;
   padding: 12px 18px;
   border: 0;
-  border-radius: 8px;
-  background: #d7a136;
-  color: #203239;
+  border-radius: var(--radius-md);
+  background: var(--color-brand-gold-strong);
+  color: var(--color-brand-ocean);
   font: inherit;
   font-weight: 750;
 }
 
 .page :global(.tutor-onboarding-form .btn-purple:hover:not(:disabled)) {
-  background: #e2b451;
+  background: var(--color-brand-gold-hover);
 }
 
 .page :global(.tutor-onboarding-form .btn-purple:disabled) {
@@ -142,7 +142,7 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: #174b5e;
+  color: var(--color-brand-ocean);
 }
 
 .page :global(.application-form).loadingStatus svg,
@@ -152,22 +152,22 @@
 }
 
 .page :global(.application-form).submissionSuccess {
-  border-color: #8bc7a4;
-  background: #edf8f1;
-  color: #174e2d;
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .page :global(.application-form).submissionSuccess h2 {
-  color: #174e2d;
+  color: var(--color-success-text);
 }
 
 .deliveryWarning {
   margin: 0;
-  padding: 0.8rem 1rem;
-  border: 1px solid #d5c586;
-  border-radius: 8px;
-  background: #fbf8ed;
-  color: #514421;
+  padding: 0.8rem var(--space-4);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-brand-gold-soft);
+  color: var(--color-brand-gold-text);
   line-height: 1.5;
 }
 
@@ -179,6 +179,6 @@
 
 @media (max-width: 760px) {
   .page :global(.tutor-onboarding-content) {
-    margin-top: 1.5rem;
+    margin-top: var(--space-6);
   }
 }

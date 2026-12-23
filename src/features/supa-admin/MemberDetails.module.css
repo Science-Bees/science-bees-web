@@ -1,13 +1,13 @@
 .page {
   min-height: calc(100vh - 112px);
-  color: #0f172a;
+  color: var(--color-text-muted);
 }
 
 .breadcrumbs {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.78rem;
 }
 
@@ -18,13 +18,13 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #475569;
+  color: var(--color-text-muted);
   font: inherit;
   cursor: pointer;
 }
 
 .breadcrumbs button:hover {
-  color: #5b39a8;
+  color: var(--color-purple-strong);
 }
 
 .banner {
@@ -33,18 +33,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  border: 1px solid #dbe3ee;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+  gap: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .identity {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .avatar {
@@ -53,10 +53,10 @@
   flex: 0 0 76px;
   display: grid;
   place-items: center;
-  border: 2px solid #c4a8ff;
-  border-radius: 50%;
-  background: #f4f0fc;
-  color: #5b39a8;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-purple-strong);
   font-size: 1.55rem;
   font-weight: 800;
 }
@@ -65,10 +65,23 @@
   min-width: 0;
 }
 
+.profileKicker {
+  margin: 0 0 var(--space-1);
+  color: var(--color-purple-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .identityText h2 {
   margin: 0 0 0.45rem;
-  color: #0f172a;
-  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  color: var(--color-text);
+  font-size: clamp(var(--text-xl), 2.4vw, var(--text-2xl));
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.035em;
+  line-height: var(--line-height-tight);
+  text-wrap: balance;
 }
 
 .badges {
@@ -86,45 +99,45 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   font-size: 0.68rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .roleBadge {
-  border: 1px solid #d8b4fe;
-  background: #faf5ff;
-  color: #7e22ce;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-purple-strong);
 }
 
 .departmentBadge {
-  border: 1px solid #fcd34d;
-  background: #fffbeb;
-  color: #92400e;
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .statusBadge {
-  border: 1px solid #86efac;
-  background: #ecfdf5;
-  color: #047857;
+  border: 1px solid var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .inactiveStatusBadge {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #b91c1c;
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .statusBadge > span {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
-  background: #22c55e;
+  border-radius: var(--radius-pill);
+  background: var(--color-hive-green);
 }
 
 .inactiveStatusBadge > span {
-  background: #ef4444;
+  background: var(--color-danger-base);
 }
 
 .actions {
@@ -137,33 +150,33 @@
 
 .actionButton,
 .deleteButton {
-  min-height: 38px;
-  padding: 0.5rem 0.7rem;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) 0.7rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  color: #1e293b;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .actionButton:hover:not(:disabled) {
-  border-color: #94a3b8;
-  background: #f8fafc;
+  border-color: var(--color-border);
+  background: var(--color-info-bg);
 }
 
 .deleteButton {
-  border-color: #fca5a5;
-  color: #b91c1c;
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
 }
 
 .deleteButton:hover:not(:disabled) {
-  background: #fef2f2;
+  background: var(--color-danger-bg);
 }
 
 .actionButton:disabled,
@@ -176,39 +189,39 @@
 .permissionHint {
   flex-basis: 100%;
   margin-top: -0.15rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.66rem;
   text-align: right;
 }
 
 .tabs {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
   display: flex;
-  gap: 0.25rem;
+  gap: var(--space-1);
   overflow-x: auto;
-  border-bottom: 1px solid #dbe3ee;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .tabs button {
-  min-height: 42px;
+  min-height: var(--touch-target-min);
   padding: 0.65rem 0.8rem;
   flex: 0 0 auto;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #475569;
+  color: var(--color-text-muted);
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .tabs button:hover {
-  color: #0f172a;
+  color: var(--color-text-muted);
 }
 
 .tabs .activeTab {
-  border-bottom-color: #8c50fc;
-  color: #5b39a8;
+  border-bottom-color: var(--color-primary);
+  color: var(--color-purple-strong);
 }
 
 .profileGrid {
@@ -221,11 +234,11 @@
 .card,
 .activityCard {
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid #d7dee8;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.045);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
 .thirdCard {
@@ -240,22 +253,22 @@
   margin: 0 0 0.9rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  color: #172033;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
   font-size: 0.95rem;
   font-weight: 750;
 }
 
 .cardTitle svg {
   flex: 0 0 auto;
-  color: #334155;
+  color: var(--color-text-muted);
 }
 
 .infoGrid {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem 0.85rem;
+  gap: var(--space-3) 0.85rem;
 }
 
 .infoItem {
@@ -264,7 +277,7 @@
 
 .infoItem dt {
   margin-bottom: 0.18rem;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.68rem;
   font-weight: 600;
 }
@@ -272,7 +285,7 @@
 .infoItem dd {
   margin: 0;
   overflow-wrap: anywhere;
-  color: #0f172a;
+  color: var(--color-text-muted);
   font-size: 0.78rem;
   font-weight: 550;
   line-height: 1.4;
@@ -285,8 +298,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
-  border-radius: 8px;
-  background: #f8fafc;
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
 }
 
 .usernameRow .infoItem {
@@ -294,15 +307,15 @@
 }
 
 .inlineEdit {
-  min-height: 31px;
+  min-height: var(--touch-target-min);
   padding: 0.35rem 0.55rem;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  background: #fff;
-  color: #334155;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
@@ -312,7 +325,7 @@
 .cardHint,
 .formHint {
   margin: 0.85rem 0 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.7rem;
   line-height: 1.5;
 }
@@ -330,31 +343,31 @@
 .activityList li {
   padding: 0.8rem 0;
   display: grid;
-  gap: 0.25rem;
-  border-top: 1px solid #eef2f7;
+  gap: var(--space-1);
+  border-top: 1px solid var(--color-border);
 }
 
 .activityList time,
 .activityList span,
 .activityList small {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.72rem;
 }
 
 .activityList strong {
-  color: #1e293b;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .emptyState,
 .loading {
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .error {
   margin: 0.7rem 0;
-  color: #b91c1c;
+  color: var(--color-danger-text);
   font-size: 0.8rem;
 }
 
@@ -362,10 +375,10 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  padding: 1rem;
+  padding: var(--space-4);
   display: grid;
   place-items: center;
-  background: rgba(15, 23, 42, 0.55);
+  background: color-mix(in srgb, var(--color-info-base) 55%, transparent);
 }
 
 .modal,
@@ -373,18 +386,18 @@
   width: min(560px, 100%);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
-  border: 1px solid #dbe3ee;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 22px 65px rgba(15, 23, 42, 0.25);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .modalHeader {
-  padding: 1rem 1.2rem;
+  padding: var(--space-4) 1.2rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .modalHeader p,
@@ -394,7 +407,7 @@
 
 .modalHeader p {
   margin-bottom: 0.2rem;
-  color: #b45309;
+  color: var(--color-warning-text);
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -402,19 +415,19 @@
 }
 
 .modalHeader h2 {
-  color: #0f172a;
+  color: var(--color-text-muted);
   font-size: 1.1rem;
 }
 
 .modalHeader > button {
-  width: 34px;
-  height: 34px;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
   display: grid;
   place-items: center;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  color: #475569;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   cursor: pointer;
 }
 
@@ -429,7 +442,7 @@
   min-width: 0;
   display: grid;
   gap: 0.35rem;
-  color: #475569;
+  color: var(--color-text-muted);
   font-size: 0.73rem;
   font-weight: 700;
 }
@@ -437,12 +450,12 @@
 .form input,
 .form select {
   width: 100%;
-  min-height: 40px;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  color: #0f172a;
+  min-height: var(--control-height-md);
+  padding: var(--space-2) 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   font: inherit;
   font-weight: 500;
 }
@@ -457,34 +470,34 @@
 .modalActions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .primaryButton,
 .cancelButton,
 .confirmDeleteButton {
-  min-height: 39px;
+  min-height: var(--touch-target-min);
   padding: 0.55rem 0.8rem;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 0.75rem;
   font-weight: 750;
   cursor: pointer;
 }
 
 .primaryButton {
-  background: #0f172a;
-  color: #fff;
+  background: var(--color-info-base);
+  color: var(--color-text-inverse);
 }
 
 .primaryButton:hover:not(:disabled) {
-  background: #1e293b;
+  background: var(--color-info-base);
 }
 
 .cancelButton {
-  border-color: #cbd5e1;
-  background: #fff;
-  color: #334155;
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
 }
 
 .confirmDialog {
@@ -497,31 +510,31 @@
   height: 42px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: #fef2f2;
-  color: #b91c1c;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .confirmDialog h2 {
   margin: 0.85rem 0 0.4rem;
-  color: #0f172a;
+  color: var(--color-text-muted);
   font-size: 1.1rem;
 }
 
 .confirmDialog > p {
-  color: #475569;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
   line-height: 1.55;
 }
 
 .confirmDeleteButton {
-  border-color: #b91c1c;
-  background: #b91c1c;
-  color: #fff;
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-base);
+  color: var(--color-text-inverse);
 }
 
 .confirmDeleteButton:hover:not(:disabled) {
-  background: #991b1b;
+  background: var(--color-danger-base);
 }
 
 .primaryButton:disabled,

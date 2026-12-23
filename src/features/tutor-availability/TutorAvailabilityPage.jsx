@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CheckCircle2, LoaderCircle } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { getMyTutorTeachingSetup, saveMyTutorAvailability } from '@entities/tutor-availability';
-import { WeeklyAvailabilityPicker } from '@shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Skeleton,
+  StatusBadge,
+  WeeklyAvailabilityPicker,
+} from '@shared/ui';
 import styles from './TutorAvailabilityPage.module.css';
 
 function formatOffering(offering) {
@@ -75,11 +82,10 @@ export default function TutorAvailabilityPage() {
 
   if (loading) {
     return (
-      <section className={styles.page} aria-busy="true">
-        <p className={styles.status} role="status">
-          <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
-          Loading your approved offering…
-        </p>
+      <section className={styles.page} aria-busy="true" aria-label="Loading your approved offering">
+        <Skeleton height="2rem" width="50%" />
+        <Skeleton height="8rem" />
+        <Skeleton height="12rem" />
       </section>
     );
   }
@@ -94,7 +100,7 @@ export default function TutorAvailabilityPage() {
             <h1 id="tutor-availability-title">Weekly availability</h1>
           </div>
         </header>
-        <p className={styles.error} role="alert">{error}</p>
+        <Alert tone="danger">{error}</Alert>
       </section>
     );
   }
@@ -111,8 +117,8 @@ export default function TutorAvailabilityPage() {
         </div>
       </header>
 
-      <article className={styles.offeringCard}>
-        <div>
+      <Card as="article" className={styles.offeringCard}>
+        <div className={styles.offeringDetails}>
           <p className={styles.eyebrow}>Your approved subject or module</p>
           <h2>{formatOffering(setup.offering)}</h2>
           <p>
@@ -121,13 +127,13 @@ export default function TutorAvailabilityPage() {
           </p>
         </div>
         {setup.assignedGroup ? (
-          <span className={styles.tierBadge}>
+          <StatusBadge status="info">
             Tier {setup.assignedGroup.tier}
-          </span>
+          </StatusBadge>
         ) : (
-          <span className={styles.pendingBadge}>Group setup pending</span>
+          <StatusBadge status="warning">Group setup pending</StatusBadge>
         )}
-      </article>
+      </Card>
 
       <div className={styles.instructions}>
         <h2>Select two one-hour lessons</h2>
@@ -149,21 +155,21 @@ export default function TutorAvailabilityPage() {
         )}
       </div>
 
-      <div className={styles.selectionSummary} role="status">
+      <div className={`${styles.selectionSummary} ${styles.tabular}`} role="status">
         {slots.length} of 2 weekly lessons selected
       </div>
       {legacySchedule && (
-        <p className={styles.warning} role="status">
+        <Alert tone="warning">
           Your saved times use the previous 30-minute lesson length. Select two
           one-hour lessons to update your group schedule.
-        </p>
+        </Alert>
       )}
       {!setup.isModuleAssignmentActive && (
-        <p className={styles.warning} role="status">
+        <Alert tone="warning">
           Your approved offering is not marked active for your tutor account.
           Save your two lesson times to sync the assignment and make the group
           available for student registration.
-        </p>
+        </Alert>
       )}
       <WeeklyAvailabilityPicker
         value={slots}
@@ -172,13 +178,8 @@ export default function TutorAvailabilityPage() {
         distinctDaysOnly
       />
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {notice && (
-        <p className={styles.success} role="status">
-          <CheckCircle2 size={17} aria-hidden="true" />
-          {notice}
-        </p>
-      )}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {notice && <Alert tone="success">{notice}</Alert>}
       {setup.assignedGroup?.whatsappUrls?.[0] && (
         <a
           className={styles.groupLink}
@@ -191,19 +192,15 @@ export default function TutorAvailabilityPage() {
       )}
 
       <footer className={styles.footer}>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className={styles.saveButton}
           disabled={slots.length !== 2 || saving}
+          loading={saving}
           onClick={handleSave}
         >
-          {saving ? (
-            <>
-              <LoaderCircle size={17} className={styles.spinner} aria-hidden="true" />
-              Saving…
-            </>
-          ) : isConfigured ? 'Update availability' : 'Save availability and set up group'}
-        </button>
+          {isConfigured ? 'Update availability' : 'Save availability and set up group'}
+        </Button>
       </footer>
     </section>
   );

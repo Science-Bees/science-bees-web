@@ -5,6 +5,7 @@ import {
   savePricingManagement,
   updateCommissionNotice,
 } from '@entities/pricing';
+import { Alert, Button, Checkbox, Input, PageHeader, Select, Skeleton } from '@shared/ui';
 import styles from './PriceSettingsPage.module.css';
 
 const EMPTY_SETTINGS = {
@@ -150,35 +151,31 @@ export default function PriceSettingsPage() {
   if (loading) {
     return (
       <section className={styles.page} aria-busy="true">
-        <p className={styles.loading}>Loading price settings…</p>
+        <Skeleton height="2rem" width="12rem" />
       </section>
     );
   }
 
   return (
     <section className={styles.page} aria-labelledby="price-settings-title">
-      <header className={styles.heading}>
-        <div>
-          <p className={styles.kicker}>Supa Director</p>
-          <h2 id="price-settings-title">Price settings</h2>
-          <p>Set the prices shown to students and the discount applied to new registrations.</p>
-        </div>
-        <span className={styles.reference}>PRICING · SETTINGS</span>
-      </header>
+      <PageHeader
+        eyebrow="Supa Director"
+        title="Price settings"
+        titleId="price-settings-title"
+        description="Set the prices shown to students and the discount applied to new registrations."
+      />
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
       {saved && (
-        <p className={styles.success} role="status" aria-live="polite">
-          Price settings saved.
-        </p>
+        <Alert tone="success">Price settings saved.</Alert>
       )}
       {commissionNotice && (
-        <p role="status">
+        <Alert tone="info">
           Company commission: {commissionNotice.currentCompanyCommissionPercent}%.
           {commissionNotice.scheduledCompanyCommissionPercent == null
             ? ' No future rate is scheduled.'
             : ` ${commissionNotice.scheduledCompanyCommissionPercent}% takes effect ${commissionNotice.effectiveDateUtc ? new Date(commissionNotice.effectiveDateUtc).toLocaleDateString() : 'on an unconfigured date'}${commissionNotice.daysUntilEffective == null ? '' : ` (${commissionNotice.daysUntilEffective} days)`}.`}
-        </p>
+        </Alert>
       )}
 
       <form className={styles.form} onSubmit={submit}>
@@ -202,29 +199,27 @@ export default function PriceSettingsPage() {
         <fieldset>
           <legend>Promotion</legend>
           <div className={styles.grid}>
-            <label>
-              <span>Promotion active</span>
-              <input
-                type="checkbox"
-                name="discountActive"
-                checked={settings.discountActive}
-                onChange={(event) => update('discountActive', event.target.checked)}
-              />
-            </label>
+            <Checkbox
+              label="Promotion active"
+              className={styles.checkboxField}
+              name="discountActive"
+              checked={settings.discountActive}
+              onChange={(event) => update('discountActive', event.target.checked)}
+            />
             <label>
               <span>Division</span>
-              <select
+              <Select
                 name="discountDivision"
                 value={settings.discountDivision}
                 onChange={(event) => update('discountDivision', event.target.value)}
               >
                 <option value="HS">High School</option>
                 <option value="UNI">University</option>
-              </select>
+              </Select>
             </label>
             <label>
               <span>Promotion name</span>
-              <input
+              <Input
                 name="discountName"
                 required
                 maxLength={80}
@@ -245,9 +240,9 @@ export default function PriceSettingsPage() {
           </div>
         </fieldset>
 
-        <button type="submit" disabled={saving} aria-busy={saving}>
+        <Button type="submit" variant="primary" loading={saving} aria-busy={saving}>
           {saving ? 'Saving…' : 'Save price settings'}
-        </button>
+        </Button>
       </form>
 
       <form className={styles.form} onSubmit={submitCommissionSchedule}>
@@ -257,7 +252,7 @@ export default function PriceSettingsPage() {
           <div className={styles.grid}>
             <label>
               <span>Future company commission (%)</span>
-              <input
+              <Input
                 type="number"
                 min="5"
                 max="30"
@@ -275,7 +270,7 @@ export default function PriceSettingsPage() {
             </label>
             <label>
               <span>Effective date and time (local)</span>
-              <input
+              <Input
                 type="datetime-local"
                 required
                 value={commissionForm.effectiveAtLocal}
@@ -292,23 +287,22 @@ export default function PriceSettingsPage() {
           <p>The effective instant is saved in UTC and applied automatically.</p>
         </fieldset>
         {commissionError && (
-          <p className={styles.error} role="alert">{commissionError}</p>
+          <Alert tone="danger">{commissionError}</Alert>
         )}
         {commissionSaved && (
-          <p className={styles.success} role="status" aria-live="polite">
-            Commission schedule saved.
-          </p>
+          <Alert tone="success">Commission schedule saved.</Alert>
         )}
-        <button type="submit" disabled={commissionSaving} aria-busy={commissionSaving}>
+        <Button type="submit" variant="primary" loading={commissionSaving} aria-busy={commissionSaving}>
           {commissionSaving ? 'Saving…' : 'Schedule commission change'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           disabled={commissionSaving || commissionNotice?.scheduledCompanyCommissionPercent == null}
           onClick={cancelCommissionSchedule}
+          variant="secondary"
         >
           Cancel scheduled change
-        </button>
+        </Button>
       </form>
     </section>
   );
@@ -328,7 +322,7 @@ function NumberField({
   return (
     <label>
       <span>{label}</span>
-      <input
+      <Input
         type="number"
         name={name}
         inputMode="decimal"

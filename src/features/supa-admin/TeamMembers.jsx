@@ -22,6 +22,7 @@ import {
   TEAM_HONORIFIC_TITLES,
   TEAM_MEMBER_STATUS_OPTIONS,
 } from '@entities/team-account';
+import { Button, EmptyState, Modal, Skeleton, StatusBadge } from '@shared/ui';
 import MemberDetails from './MemberDetails.jsx';
 import styles from './TeamMembers.module.css';
 
@@ -133,6 +134,7 @@ export default function TeamMembers({ currentUser }) {
   });
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [pendingTutorAction, setPendingTutorAction] = useState('');
   const [addForm, setAddForm] = useState({ ...EMPTY_ADD_FORM });
 
   useEffect(() => {
@@ -229,12 +231,9 @@ export default function TeamMembers({ currentUser }) {
       cell: ({ getValue }) => {
         const value = getValue();
         return (
-          <span className={value?.toLowerCase() === 'inactive'
-            ? styles.inactiveStatusText
-            : undefined}
-          >
+          <StatusBadge status={value?.toLowerCase() === 'inactive' ? 'danger' : 'success'}>
             {value}
-          </span>
+          </StatusBadge>
         );
       },
     },
@@ -334,6 +333,12 @@ export default function TeamMembers({ currentUser }) {
       setProfileSubmitting(false);
     }
   };
+  const confirmTutorAction = () => {
+    const action = pendingTutorAction;
+    setPendingTutorAction('');
+    if (action === 'delete') deleteTutor();
+    if (action === 'deactivate') deactivateTutor();
+  };
 
   const submitNewStaff = async (event) => {
     event.preventDefault();
@@ -383,8 +388,6 @@ export default function TeamMembers({ currentUser }) {
 
   const deleteTutor = async () => {
     if (!selectedMember || !canManageMember || profileSubmitting) return;
-    const name = formatTeamAccountName(selectedMember);
-    if (!window.confirm(`Soft-delete ${name}? They will no longer be able to sign in.`)) return;
     setProfileSubmitting(true);
     setProfileError('');
     try {
@@ -421,9 +424,9 @@ export default function TeamMembers({ currentUser }) {
 
   return (
     <section className={styles.section} aria-labelledby="team-members-title">
-      <div className={`${styles.heading} ${staffProfileOpen ? styles.hidden : ''}`}>
+      <header className={`${styles.heading} ${staffProfileOpen ? styles.hidden : ''}`}>
         <div>
-          <p className={styles.kicker}>
+          <p>
             {currentUser?.role === 'operations_manager' ? 'Operations' : 'Supa Admin'}
           </p>
           <h2 id="team-members-title">Team Members</h2>
@@ -440,77 +443,81 @@ export default function TeamMembers({ currentUser }) {
             Add Staff Member
           </button>
         )}
-      </div>
+      </header>
 
-      <div className={`${styles.tabs} ${staffProfileOpen ? styles.hidden : ''}`} role="tablist" aria-label="Team member types">
-        {currentUser?.role !== 'financial_officer' && !isFinanceAssistant && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'tutors'}
-            className={activeTab === 'tutors' ? styles.activeTab : ''}
-            onClick={() => switchTab('tutors')}
-          >
-            <GraduationCap size={17} /> Tutors
-          </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'staff'}
-          className={activeTab === 'staff' ? styles.activeTab : ''}
-          onClick={() => switchTab('staff')}
-        >
-          <BriefcaseBusiness size={17} /> Staff Members
-        </button>
-      </div>
-
-      {!memberProfileOpen && (
-        <div className={styles.toolbar}>
-          <label className={styles.search}>
-            <Search size={17} />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPagination((current) => ({ ...current, pageIndex: 0 }));
-              }}
-              placeholder={activeTab === 'tutors'
-                ? 'Search tutors'
-                : 'Search staff members'}
-            />
-          </label>
-          {activeTab === 'tutors' ? (
-            <select
-              className={styles.filter}
-              value={division}
-              onChange={(event) => {
-                setDivision(event.target.value);
-                setPagination((current) => ({ ...current, pageIndex: 0 }));
-              }}
-              aria-label="Filter tutors by division"
-            >
-              <option value="">All divisions</option>
-              <option value="HS">High School</option>
-              <option value="UNI">University</option>
-            </select>
-          ) : (
-            <select
-              className={styles.filter}
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPagination((current) => ({ ...current, pageIndex: 0 }));
-              }}
-              aria-label="Filter staff by status"
-            >
-              <option value="">All statuses</option>
-              {TEAM_MEMBER_STATUS_OPTIONS.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
+      {!staffProfileOpen && (
+        <div className={`${styles.controls} ${memberProfileOpen ? styles.tabOnly : ''}`}>
+          {!memberProfileOpen && (
+            <>
+              <label className={styles.search}>
+                <Search size={17} />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPagination((current) => ({ ...current, pageIndex: 0 }));
+                  }}
+                  placeholder={activeTab === 'tutors'
+                    ? 'Search tutors'
+                    : 'Search staff members'}
+                />
+              </label>
+              {activeTab === 'tutors' ? (
+                <select
+                  className={styles.filter}
+                  value={division}
+                  onChange={(event) => {
+                    setDivision(event.target.value);
+                    setPagination((current) => ({ ...current, pageIndex: 0 }));
+                  }}
+                  aria-label="Filter tutors by division"
+                >
+                  <option value="">All divisions</option>
+                  <option value="HS">High School</option>
+                  <option value="UNI">University</option>
+                </select>
+              ) : (
+                <select
+                  className={styles.filter}
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.target.value);
+                    setPagination((current) => ({ ...current, pageIndex: 0 }));
+                  }}
+                  aria-label="Filter staff by status"
+                >
+                  <option value="">All statuses</option>
+                  {TEAM_MEMBER_STATUS_OPTIONS.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
+
+          <div className={styles.tabs} role="tablist" aria-label="Team member types">
+            {currentUser?.role !== 'financial_officer' && !isFinanceAssistant && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'tutors'}
+                className={activeTab === 'tutors' ? styles.activeTab : ''}
+                onClick={() => switchTab('tutors')}
+              >
+                <GraduationCap size={17} /> Tutors
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'staff'}
+              className={activeTab === 'staff' ? styles.activeTab : ''}
+              onClick={() => switchTab('staff')}
+            >
+              <BriefcaseBusiness size={17} /> Staff Members
+            </button>
+          </div>
         </div>
       )}
 
@@ -544,13 +551,16 @@ export default function TeamMembers({ currentUser }) {
               {loading ? (
                 <tr>
                   <td colSpan={activeTab === 'tutors' ? 5 : 6}>
-                    Loading team members…
+                    <Skeleton width="70%" height="1rem" />
                   </td>
                 </tr>
               ) : table.getRowModel().rows.length === 0 ? (
                 <tr>
                   <td colSpan={activeTab === 'tutors' ? 5 : 6}>
-                    No {activeTab === 'tutors' ? 'tutors' : 'staff members'} found.
+                    <EmptyState
+                      title={`No ${activeTab === 'tutors' ? 'tutors' : 'staff members'} found`}
+                      description="Try changing the search text or filters."
+                    />
                   </td>
                 </tr>
               ) : (
@@ -687,7 +697,7 @@ export default function TeamMembers({ currentUser }) {
                         <button
                           type="button"
                           className={styles.editButton}
-                          onClick={deactivateTutor}
+                          onClick={() => setPendingTutorAction('deactivate')}
                           disabled={profileSubmitting}
                         >
                           Make inactive
@@ -696,7 +706,7 @@ export default function TeamMembers({ currentUser }) {
                       <button
                         type="button"
                         className={styles.cancelButton}
-                        onClick={deleteTutor}
+                        onClick={() => setPendingTutorAction('delete')}
                         disabled={profileSubmitting}
                       >
                         Soft delete
@@ -1116,6 +1126,38 @@ export default function TeamMembers({ currentUser }) {
           </section>
         </div>
       )}
+      <Modal
+        open={Boolean(pendingTutorAction)}
+        title={pendingTutorAction === 'delete' ? 'Soft-delete this tutor?' : 'Make this tutor inactive?'}
+        describedBy="tutor-action-description"
+        onClose={() => {
+          if (!profileSubmitting) setPendingTutorAction('');
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setPendingTutorAction('')}
+              disabled={profileSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={pendingTutorAction === 'delete' ? 'danger' : 'primary'}
+              loading={profileSubmitting}
+              onClick={confirmTutorAction}
+            >
+              {pendingTutorAction === 'delete' ? 'Soft delete tutor' : 'Make inactive'}
+            </Button>
+          </>
+        }
+      >
+        <p id="tutor-action-description">
+          {pendingTutorAction === 'delete'
+            ? `${formatTeamAccountName(selectedMember || {})} will no longer be able to sign in.`
+            : `${formatTeamAccountName(selectedMember || {})} will be marked inactive. Their record will remain available to authorized staff.`}
+        </p>
+      </Modal>
     </section>
   );
 }

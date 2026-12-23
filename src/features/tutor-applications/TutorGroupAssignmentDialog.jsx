@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
+import { Button, Modal } from '@shared/ui';
 import { assignTutorGroup, createTutorGroup, getTutorGroups } from '@entities/tutor-group';
 import styles from './TutorGroupAssignmentDialog.module.css';
 
@@ -26,6 +27,7 @@ export default function TutorGroupAssignmentDialog({
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [pendingReassignment, setPendingReassignment] = useState(null);
 
   const groups = groupResult.courseOfferingId === courseOfferingId
     ? groupResult.groups
@@ -74,38 +76,13 @@ export default function TutorGroupAssignmentDialog({
     setForm((current) => ({ ...current, [field]: event.target.value }));
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
-    setError('');
-    if (!selectedOffering) {
-      setError('Choose an offering approved for this tutor.');
-      return;
-    }
-    if (mode === 'assign' && !selectedGroupId) {
-      setError('Choose an existing group to assign.');
-      return;
-    }
-    const hasAnyScheduleValue = Boolean(form.dayOfWeek || form.startTime || form.endTime);
-    if (mode === 'create' &&
-        hasAnyScheduleValue &&
-        (!form.dayOfWeek || !form.startTime || !form.endTime)) {
-      setError('Complete the day, start time, and end time or leave the schedule empty.');
-      return;
-    }
-
+  const saveGroup = async () => {
     setSaving(true);
     try {
       if (mode === 'assign') {
-        const selectedGroup = groups.find((group) => group.id === selectedGroupId);
-        if (selectedGroup?.tutorAccountId &&
-            selectedGroup.tutorAccountId !== application.tutorAccountId &&
-            !window.confirm(
-              `This group is currently assigned to ${selectedGroup.tutorName}. Reassign it to ${application.applicantName}?`
-            )) {
-          return;
-        }
         await assignTutorGroup(selectedGroupId, application.id);
       } else {
+        const hasAnyScheduleValue = Boolean(form.dayOfWeek || form.startTime || form.endTime);
         const payload = {
           tutorApplicationId: application.id,
           courseOfferingId,
@@ -129,7 +106,37 @@ export default function TutorGroupAssignmentDialog({
     }
   };
 
+  const submit = (event) => {
+    event.preventDefault();
+    setError('');
+    if (!selectedOffering) {
+      setError('Choose an offering approved for this tutor.');
+      return;
+    }
+    if (mode === 'assign' && !selectedGroupId) {
+      setError('Choose an existing group to assign.');
+      return;
+    }
+    const hasAnyScheduleValue = Boolean(form.dayOfWeek || form.startTime || form.endTime);
+    if (mode === 'create' &&
+        hasAnyScheduleValue &&
+        (!form.dayOfWeek || !form.startTime || !form.endTime)) {
+      setError('Complete the day, start time, and end time or leave the schedule empty.');
+      return;
+    }
+
+    const selectedGroup = groups.find((group) => group.id === selectedGroupId);
+    if (mode === 'assign' &&
+        selectedGroup?.tutorAccountId &&
+        selectedGroup.tutorAccountId !== application.tutorAccountId) {
+      setPendingReassignment(selectedGroup);
+      return;
+    }
+    saveGroup();
+  };
+
   return (
+    <>
     <div
       className={styles.backdrop}
       role="presentation"
@@ -233,14 +240,14 @@ export default function TutorGroupAssignmentDialog({
           )}
 
           {mode === 'assign' && loadingGroups && (
-            <p className={styles.status} role="status">Loading matching groups…</p>
+            <p className={styles.status} role="status"><LoaderCircle size={16} className={styles.spinner} /> Loading matching groups…</p>
           )}
           {mode === 'assign' &&
             !loadingGroups &&
             !error &&
             !currentGroupLoadError &&
             groups.length === 0 && (
-            <p className={styles.status}>No existing groups match this approved offering.</p>
+            <p className={styles.status}>No existing groups match this approved offering. Choose another approved offering or create a group.</p>
           )}
           {currentGroupLoadError && (
             <p className={styles.error} role="alert">{currentGroupLoadError}</p>
@@ -248,23 +255,59 @@ export default function TutorGroupAssignmentDialog({
           {error && <p className={styles.error} role="alert">{error}</p>}
 
           <footer className={styles.footer}>
-            <button type="button" className={styles.secondaryButton} onClick={onClose} disabled={saving}>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              className={styles.primaryButton}
+              variant="primary"
               disabled={
                 saving ||
                 offerings.length === 0 ||
                 (mode === 'assign' && (loadingGroups || groups.length === 0))
               }
+              loading={saving}
             >
-              {saving ? <><LoaderCircle size={16} className={styles.spinner} /> Saving…</> : 'Save group'}
-            </button>
+              Save group
+            </Button>
           </footer>
         </form>
       </section>
     </div>
+    <Modal
+      open={Boolean(pendingReassignment)}
+      title="Reassign this tutor group?"
+      labelledBy="tutor-group-reassignment-title"
+      describedBy="tutor-group-reassignment-description"
+      onClose={() => {
+        if (!saving) setPendingReassignment(null);
+      }}
+      footer={(
+        <>
+          <Button
+            variant="secondary"
+            onClick={() => setPendingReassignment(null)}
+            disabled={saving}
+          >
+            Keep current tutor
+          </Button>
+          <Button
+            variant="primary"
+            loading={saving}
+            onClick={() => {
+              setPendingReassignment(null);
+              saveGroup();
+            }}
+          >
+            Reassign group
+          </Button>
+        </>
+      )}
+    >
+      <p id="tutor-group-reassignment-description">
+        This group is currently assigned to {pendingReassignment?.tutorName}. Reassign it to {application.applicantName}?
+      </p>
+    </Modal>
+    </>
   );
 }
