@@ -329,6 +329,19 @@
   font-weight: 600;
 }
 
+.roleSelector {
+  max-width: 190px;
+  min-height: 34px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
 .topbarActions {
   display: flex;
   align-items: center;

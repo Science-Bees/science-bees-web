@@ -1,45 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import './Marketing.css';
 import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { useRegistrations } from '@entities/registration';
 import { getCompanyProfile } from '@entities/company-profile';
 import { usePricing } from '@entities/pricing';
-import { PublicHomePage, TutorApplicationPage, TutorOnboardingPage } from '@pages/public';
-import { StudentFeedbackPage } from '@features/student-feedback';
-import { Navbar } from '@widgets/public-navigation';
 import { Logo } from '@shared/ui';
-import {
-  AboutHive,
-  FAQs,
-  Hero,
-  HowItWorks,
-  Programs,
-  RegisterForm,
-} from '@features/student-enrollment';
-import { TeamLogin, TeamPasswordChange } from '@features/auth';
-import { SupaAdminDashboard, TeamMembers, SystemAuditLogs } from '@features/supa-admin';
-import { OfferedModules } from '@features/course-offerings';
-import { CompanyInformation } from '@features/company-info';
-import { PriceSettingsPage } from '@features/price-settings';
-import {
-  PaymentVerificationPage,
-  RegistrationManagementPage,
-} from '@features/registration-management';
-import {
-  TutorApplications,
-  TutorAssessmentPage,
-  TutorGroupAssignmentDialog,
-} from '@features/tutor-applications';
-import { TutorGroupsPage, WhatsappGroupLinksPage } from '@features/tutor-groups';
-import {
-  TutorAvailabilityOverviewPage,
-  TutorAvailabilityPage,
-} from '@features/tutor-availability';
 import { getTeamNavigation, TeamSidebar } from '@widgets/team-shell';
-import { TeamPortalWorkspace } from '@features/team-portal';
-import { FinanceWorkspace } from '@features/finance';
-import { ProfileSettings } from '@features/profile-settings';
-import { BankDetailChangeRequests } from '@features/bank-detail-changes';
 import {
   getTeamSession,
   logoutTeam,
@@ -47,11 +13,68 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '@entities/team-account';
+
+const lazyNamed = (loadModule, exportName) => lazy(() =>
+  loadModule().then((module) => ({ default: module[exportName] }))
+);
+
+const PublicHomePage = lazyNamed(() => import('@pages/public'), 'PublicHomePage');
+const TutorApplicationPage = lazyNamed(() => import('@pages/public'), 'TutorApplicationPage');
+const TutorOnboardingPage = lazyNamed(() => import('@pages/public'), 'TutorOnboardingPage');
+const StudentFeedbackPage = lazyNamed(() => import('@features/student-feedback'), 'StudentFeedbackPage');
+const Navbar = lazyNamed(() => import('@widgets/public-navigation'), 'Navbar');
+const AboutHive = lazyNamed(() => import('@features/student-enrollment'), 'AboutHive');
+const FAQs = lazyNamed(() => import('@features/student-enrollment'), 'FAQs');
+const Hero = lazyNamed(() => import('@features/student-enrollment'), 'Hero');
+const HowItWorks = lazyNamed(() => import('@features/student-enrollment'), 'HowItWorks');
+const Programs = lazyNamed(() => import('@features/student-enrollment'), 'Programs');
+const RegisterForm = lazyNamed(() => import('@features/student-enrollment'), 'RegisterForm');
+const TeamLogin = lazyNamed(() => import('@features/auth'), 'TeamLogin');
+const TeamPasswordChange = lazyNamed(() => import('@features/auth'), 'TeamPasswordChange');
+const SupaAdminDashboard = lazyNamed(() => import('@features/supa-admin'), 'SupaAdminDashboard');
+const TeamMembers = lazyNamed(() => import('@features/supa-admin'), 'TeamMembers');
+const SystemAuditLogs = lazyNamed(() => import('@features/supa-admin'), 'SystemAuditLogs');
+const OfferedModules = lazyNamed(() => import('@features/course-offerings'), 'OfferedModules');
+const CompanyInformation = lazyNamed(() => import('@features/company-info'), 'CompanyInformation');
+const PriceSettingsPage = lazyNamed(() => import('@features/price-settings'), 'PriceSettingsPage');
+const PaymentVerificationPage = lazyNamed(() => import('@features/registration-management'), 'PaymentVerificationPage');
+const RegistrationManagementPage = lazyNamed(() => import('@features/registration-management'), 'RegistrationManagementPage');
+const TutorApplications = lazyNamed(() => import('@features/tutor-applications'), 'TutorApplications');
+const TutorAssessmentPage = lazyNamed(() => import('@features/tutor-applications'), 'TutorAssessmentPage');
+const TutorGroupAssignmentDialog = lazyNamed(() => import('@features/tutor-applications'), 'TutorGroupAssignmentDialog');
+const TutorGroupsPage = lazyNamed(() => import('@features/tutor-groups'), 'TutorGroupsPage');
+const WhatsappGroupLinksPage = lazyNamed(() => import('@features/tutor-groups'), 'WhatsappGroupLinksPage');
+const TutorAvailabilityOverviewPage = lazyNamed(() => import('@features/tutor-availability'), 'TutorAvailabilityOverviewPage');
+const TutorAvailabilityPage = lazyNamed(() => import('@features/tutor-availability'), 'TutorAvailabilityPage');
+const TeamPortalWorkspace = lazyNamed(() => import('@features/team-portal'), 'TeamPortalWorkspace');
+const FinanceWorkspace = lazyNamed(() => import('@features/finance'), 'FinanceWorkspace');
+const ProfileSettings = lazyNamed(() => import('@features/profile-settings'), 'ProfileSettings');
+const BankDetailChangeRequests = lazyNamed(() => import('@features/bank-detail-changes'), 'BankDetailChangeRequests');
+
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
 }
 
+const PORTAL_SCOPE_BY_ROLE = {
+  supa_director: 'supa_admin',
+  academic_head: 'academics',
+  operations_manager: 'operations',
+  wellness_welfare: 'wellness',
+  financial_officer: 'finance',
+  marketing_head: 'marketing',
+  supporting_role: 'supporting_role',
+  tutor: 'tutor',
+};
+
 export default function App() {
+  return (
+    <Suspense fallback={<main className="team-loading" role="status">Loading Science Bees…</main>}>
+      <AppContent />
+    </Suspense>
+  );
+}
+
+function AppContent() {
   const [pathname, setPathname] = useState(getPathname);
   const [currentTeamUser, setCurrentTeamUser] = useState(null);
   const [teamAuthLoading, setTeamAuthLoading] = useState(true);
@@ -230,6 +253,17 @@ export default function App() {
       }
     };
 
+    const handleTeamRoleChange = (role) => {
+      const availableRoles = currentTeamUser.availableRoles?.length
+        ? currentTeamUser.availableRoles
+        : [currentTeamUser.role];
+      const portalScope = PORTAL_SCOPE_BY_ROLE[role];
+      if (!availableRoles.includes(role) || !portalScope) return;
+      setTutorGroupCreateRequest(null);
+      setCurrentTeamUser((user) => ({ ...user, role, portalScope }));
+      setActiveTeamView('dashboard');
+    };
+
     let teamContent;
     if (currentTeamUser.mustChangePassword) {
       teamContent = (
@@ -392,7 +426,8 @@ export default function App() {
         currentUser={currentTeamUser}
         activeView={activeTeamView}
         onSelectView={(view) => {
-          if (view === 'team' && !isSupaAdmin && !isOperationsManager && !isFinancialOfficer) return;
+          if (view === 'team' && !isSupaAdmin && !isOperationsManager &&
+              !isFinancialOfficer && !isFinanceAssistant) return;
           if (view === 'audit-logs' && !isSupaAdmin && !isOperationsManager) return;
           if (view === 'company-info' && !isSupaAdmin) return;
           if (
@@ -433,6 +468,7 @@ export default function App() {
           setTutorGroupCreateRequest(null);
           setActiveTeamView(view);
         }}
+        onRoleChange={handleTeamRoleChange}
         onLogout={handleTeamLogout}
         notifications={notifications}
         onMarkNotificationRead={async (id) => {

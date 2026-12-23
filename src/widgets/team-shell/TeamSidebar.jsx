@@ -14,10 +14,22 @@ import { getTeamNavigation } from './navigation.js';
 import styles from './TeamSidebar.module.css';
 import './portal-pages.css';
 
+const ROLE_LABELS = {
+  supa_director: 'Supa Director',
+  academic_head: 'Academic Head',
+  operations_manager: 'Operations Manager',
+  wellness_welfare: 'Wellness & Welfare',
+  financial_officer: 'Financial Officer',
+  marketing_head: 'Marketing Head',
+  supporting_role: 'Supporting Role',
+  tutor: 'Tutor',
+};
+
 export default function TeamSidebar({
   currentUser,
   activeView,
   onSelectView,
+  onRoleChange,
   onLogout,
   children,
   notifications = [],
@@ -29,6 +41,9 @@ export default function TeamSidebar({
     currentUser?.role,
     currentUser?.department,
   );
+  const availableRoles = currentUser?.availableRoles?.length
+    ? [...new Set(currentUser.availableRoles)]
+    : [currentUser?.role].filter(Boolean);
   const displayName = formatTeamAccountName(currentUser);
   const avatarName = formatTeamAccountName(currentUser, {
     includeHonorific: false,
@@ -234,7 +249,24 @@ export default function TeamSidebar({
               <Bell size={17} />
               <span>{unreadCount}</span>
             </button>
-            <span className={styles.rolePill}>{currentUser?.role}</span>
+            {availableRoles.length > 1 ? (
+              <select
+                className={styles.roleSelector}
+                aria-label="Switch portal role"
+                value={currentUser?.role || ''}
+                onChange={(event) => onRoleChange?.(event.target.value)}
+              >
+                {availableRoles.map((role) => (
+                  <option key={role} value={role}>
+                    {ROLE_LABELS[role] || role}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={styles.rolePill}>
+                {ROLE_LABELS[currentUser?.role] || currentUser?.role}
+              </span>
+            )}
           </div>
         </header>
         <main className={styles.main}>
