@@ -23,7 +23,27 @@ lerna-debug.log*
 .env
 .env.*
 !.env.example
+!.env.template
 *.local
+
+# Local credentials, private keys, and database exports
+**/secrets.json
+**/secrets.*.json
+**/.secrets/
+**/*credentials*.json
+**/*service-account*.json
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/.supabase/
+**/supabase/.temp/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.dump
+**/*.bak
+**/*.backup
 
 # Editor directories and files
 .vscode/*
