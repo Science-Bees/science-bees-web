@@ -817,6 +817,13 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
               status: finance ? 'info' : (periodError ? 'danger' : 'neutral'),
               loading: periodLoading,
             },
+          ]}
+        />
+      </DashboardGridItem>
+
+      <DashboardGridItem span={12}>
+        <KpiRow
+          items={[
             {
               id: 'company-pool',
               label: 'Company Pool (15%)',
