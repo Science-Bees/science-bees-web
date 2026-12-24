@@ -10,6 +10,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js';
+import { getChartTokens } from './chartTokens.js';
 
 ChartJS.register(
   ArcElement,
@@ -30,6 +31,7 @@ const CHART_COMPONENTS = {
 
 export default function DirectorChartContent({ title, description, type = 'bar', data }) {
   const ChartComponent = CHART_COMPONENTS[type] || Bar;
+  const colors = getChartTokens();
   const summary = data.labels
     .map((label, index) => {
       const values = data.datasets
@@ -46,7 +48,7 @@ export default function DirectorChartContent({ title, description, type = 'bar',
       legend: {
         position: 'bottom',
         labels: {
-          color: '#140c28',
+          color: colors.text,
           boxWidth: 12,
           padding: 16,
         },
@@ -55,13 +57,13 @@ export default function DirectorChartContent({ title, description, type = 'bar',
     ...(type !== 'doughnut' && {
       scales: {
         x: {
-          ticks: { color: '#716a7e' },
+          ticks: { color: colors.muted },
           grid: { display: false },
         },
         y: {
           beginAtZero: true,
-          ticks: { color: '#716a7e', precision: 0 },
-          grid: { color: 'rgba(20, 12, 40, 0.12)' },
+          ticks: { color: colors.muted, precision: 0 },
+          grid: { color: colors.border },
         },
       },
     }),

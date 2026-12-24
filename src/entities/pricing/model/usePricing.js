@@ -5,6 +5,7 @@ import { getPricing, savePricing } from '../api/pricing.js';
 export function usePricing() {
   const [pricing, setPricing] = useState(DEFAULT_PRICING);
   const [pricingError, setPricingError] = useState('');
+  const [pricingLoading, setPricingLoading] = useState(true);
   const shouldPersist = useRef(false);
   const saveTimer = useRef(null);
 
@@ -16,6 +17,9 @@ export function usePricing() {
       })
       .catch((error) => {
         if (!controller.signal.aborted) setPricingError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPricingLoading(false);
       });
     return () => {
       controller.abort();
@@ -121,6 +125,7 @@ export function usePricing() {
   return {
     pricing,
     pricingError,
+    pricingLoading,
     calculateTotal,
     toggleDiscount,
     updatePricing,

@@ -4,7 +4,7 @@ import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { useRegistrations } from '@entities/registration';
 import { getCompanyProfile } from '@entities/company-profile';
 import { usePricing } from '@entities/pricing';
-import { Logo } from '@shared/ui';
+import { Logo, Skeleton } from '@shared/ui';
 import { getTeamNavigation, TeamSidebar } from '@widgets/team-shell';
 import {
   getTeamSession,
@@ -31,8 +31,8 @@ const Programs = lazyNamed(() => import('@features/student-enrollment'), 'Progra
 const RegisterForm = lazyNamed(() => import('@features/student-enrollment'), 'RegisterForm');
 const TeamLogin = lazyNamed(() => import('@features/auth'), 'TeamLogin');
 const TeamPasswordChange = lazyNamed(() => import('@features/auth'), 'TeamPasswordChange');
-const SupaAdminDashboard = lazyNamed(() => import('@features/supa-admin'), 'SupaAdminDashboard');
 const TeamMembers = lazyNamed(() => import('@features/supa-admin'), 'TeamMembers');
+const SupaAdminDashboard = lazyNamed(() => import('@features/supa-admin'), 'SupaAdminDashboard');
 const SystemAuditLogs = lazyNamed(() => import('@features/supa-admin'), 'SystemAuditLogs');
 const OfferedModules = lazyNamed(() => import('@features/course-offerings'), 'OfferedModules');
 const CompanyInformation = lazyNamed(() => import('@features/company-info'), 'CompanyInformation');
@@ -50,9 +50,14 @@ const TeamPortalWorkspace = lazyNamed(() => import('@features/team-portal'), 'Te
 const FinanceWorkspace = lazyNamed(() => import('@features/finance'), 'FinanceWorkspace');
 const ProfileSettings = lazyNamed(() => import('@features/profile-settings'), 'ProfileSettings');
 const BankDetailChangeRequests = lazyNamed(() => import('@features/bank-detail-changes'), 'BankDetailChangeRequests');
+const DashboardRouteResolver = lazy(() => import('@shared/ui/dashboard/DashboardRouteResolver.jsx'));
 
 function getPathname() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
+}
+
+function isTeamPortalPath(pathname) {
+  return pathname === '/team' || pathname === '/dashboard';
 }
 
 const PORTAL_SCOPE_BY_ROLE = {
@@ -88,6 +93,7 @@ function AppContent() {
   const {
     pricing,
     pricingError,
+    pricingLoading,
     calculateTotal,
   } = usePricing();
   const [division, setDivision] = useState(() =>
@@ -118,7 +124,7 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== '/team' || currentTeamUser) return undefined;
+    if (!isTeamPortalPath(pathname) || currentTeamUser) return undefined;
     let active = true;
     queueMicrotask(() => {
       if (active) setTeamAuthLoading(true);
@@ -144,7 +150,7 @@ function AppContent() {
   }, [pathname, currentTeamUser]);
 
   useEffect(() => {
-    if (pathname !== '/team' || !currentTeamUser) return undefined;
+    if (!isTeamPortalPath(pathname) || !currentTeamUser) return undefined;
     const controller = new AbortController();
     let active = true;
 
@@ -185,6 +191,12 @@ function AppContent() {
 
   const navigateTo = (path) => {
     window.history.pushState({}, '', path);
+    setPathname(getPathname());
+    window.scrollTo(0, 0);
+  };
+
+  const replacePath = (path) => {
+    window.history.replaceState({}, '', path);
     setPathname(getPathname());
     window.scrollTo(0, 0);
   };
@@ -231,7 +243,7 @@ function AppContent() {
     );
   }
 
-  if (pathname === '/team') {
+  if (isTeamPortalPath(pathname)) {
     if (teamAuthLoading) {
       return (
         <main className="team-loading" role="status">
@@ -285,6 +297,44 @@ function AppContent() {
           }}
         />
       );
+    } else if (
+      pathname === '/dashboard' ||
+      (activeTeamView === 'dashboard' && currentTeamUser.role !== 'tutor')
+    ) {
+      const dashboardFallback = (
+        <main className="team-loading" role="status" aria-label="Loading role dashboard">
+          <Skeleton width="100%" height="var(--dashboard-chart-height)" />
+        </main>
+      );
+      teamContent = currentTeamUser.role === 'supa_director'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <SupaAdminDashboard
+                currentUser={currentTeamUser}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+              />
+            </Suspense>
+          )
+        : (
+            <Suspense fallback={dashboardFallback}>
+              <DashboardRouteResolver
+                currentUser={currentTeamUser}
+                livePricing={pricing}
+                pricingLoaded={!pricingLoading}
+                onUnauthorized={() => {
+                  if (pathname === '/dashboard') {
+                    replacePath('/team');
+                  } else {
+                    const defaultView = getDefaultTeamView(currentTeamUser);
+                    setActiveTeamView(defaultView === 'dashboard' ? 'profile-settings' : defaultView);
+                  }
+                }}
+              />
+            </Suspense>
+          );
     } else if (
       activeTeamView === 'team' &&
       (isSupaAdmin || isOperationsManager || isFinancialOfficer || isFinanceAssistant)
@@ -397,8 +447,6 @@ function AppContent() {
       ['supa_director', 'academic_head', 'operations_manager'].includes(currentTeamUser.role)
     ) {
       teamContent = <OfferedModules currentUser={currentTeamUser} />;
-    } else if (isSupaAdmin && activeTeamView === 'dashboard') {
-      teamContent = <SupaAdminDashboard currentUser={currentTeamUser} />;
     } else if (
       currentTeamUser.portalScope === 'finance' &&
       ['dashboard', 'finances', 'payouts', 'budgets', 'snapshots'].includes(activeTeamView)
@@ -436,7 +484,7 @@ function AppContent() {
     return (
       <TeamSidebar
         currentUser={currentTeamUser}
-        activeView={activeTeamView}
+        activeView={pathname === '/dashboard' ? 'dashboard' : activeTeamView}
         onSelectView={(view) => {
           if (view === 'team' && !isSupaAdmin && !isOperationsManager &&
               !isFinancialOfficer && !isFinanceAssistant) return;
@@ -478,6 +526,7 @@ function AppContent() {
             !['supa_director', 'academic_head', 'operations_manager'].includes(currentTeamUser.role)
           ) return;
           setTutorGroupCreateRequest(null);
+          if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
           setActiveTeamView(view);
         }}
         onRoleChange={handleTeamRoleChange}
@@ -509,7 +558,7 @@ function AppContent() {
     );
   }
 
-  if (pathname !== '/' && pathname !== '/register') {
+  if (pathname !== '/' && pathname !== '/register' && !isTeamPortalPath(pathname)) {
     return (
       <main className="route-not-found">
         <h1>Page not found</h1>

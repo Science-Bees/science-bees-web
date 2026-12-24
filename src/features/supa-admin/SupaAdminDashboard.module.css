@@ -1,168 +1,68 @@
-.dashboard {
-  min-height: calc(100vh - 112px);
+.tabHost {
+  min-width: 0;
 }
 
-.heading {
-  margin-bottom: var(--space-6);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.kicker {
-  margin: 0 0 var(--space-1);
-  color: var(--color-purple-strong);
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-
-.heading h2 {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-}
-
-.emptyState {
-  min-height: 420px;
+.contentGrid {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  text-align: center;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--content-gap);
+  min-width: 0;
 }
 
-.emptyIcon {
-  width: 58px;
-  height: 58px;
+.previewMetrics,
+.scenarioMetrics {
   display: grid;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  background: var(--color-primary-soft);
-  color: var(--color-purple-strong);
-  font-weight: 800;
-}
-
-.emptyState h3 {
-  margin: var(--space-4) 0 0.35rem;
-  color: var(--color-text-muted);
-}
-
-.emptyState p {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
-.securityAlert {
-  margin-top: var(--space-5);
-  padding: var(--space-5);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
-  gap: var(--space-4);
-  border: 1px solid var(--color-danger-border);
-  border-left: 5px solid var(--color-danger-border);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.alertKicker, .chartKicker {
-  margin: 0 0 0.3rem;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.securityAlert h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1rem;
-}
-
-.securityAlert p:last-child {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.securityAlert ul {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.securityAlert li {
-  display: flex;
-  justify-content: space-between;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-  padding: 0.55rem 0.65rem;
+  margin: 0;
+}
+
+.previewMetrics > div,
+.scenarioMetrics > div {
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
-  font-size: 0.78rem;
+  background: var(--color-surface-subtle);
 }
 
-.securityAlert code {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.previewMetrics dt,
+.scenarioMetrics dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
-.chartCard {
-  margin-top: var(--space-5);
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+.previewMetrics dd,
+.scenarioMetrics dd {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.chartHeading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+.previewSkeleton {
+  display: grid;
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  min-height: 7rem;
+  align-content: center;
 }
 
-.chartKicker {
-  color: var(--color-text-muted);
+.drilldownLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-purple-strong);
+  font-weight: var(--font-weight-semibold);
+  text-underline-offset: var(--space-1);
 }
 
-.chartHeading h3 {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 1.05rem;
-}
-
-.refreshing {
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-}
-
-.chartFrame {
-  position: relative;
-  height: 340px;
-}
-
-.chartState, .error {
-  margin: 0;
-  padding: var(--space-8) 0;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-.error {
-  color: var(--color-danger-text);
-}
-
-@media (max-width: 700px) {
-  .securityAlert {
-    grid-template-columns: 1fr;
-  }
-
-  .chartFrame {
-    height: 280px;
+@media (max-width: 42rem) {
+  .previewMetrics,
+  .scenarioMetrics {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
