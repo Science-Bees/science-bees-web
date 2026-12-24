@@ -209,12 +209,28 @@ export function MarketingSummaryPage() {
   );
 }
 
-export function WelfarePulsePage() {
+export function WelfarePulsePage({ currentUser }) {
+  const isAuthorized = currentUser?.role === 'wellness_welfare';
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
   const pulses = useQuery({
-    queryKey: ['tutor-welfare-pulses'],
-    queryFn: ({ signal }) => getTutorWelfarePulses({ signal }),
+    queryKey: ['tutor-welfare-pulses', page, pageSize],
+    queryFn: ({ signal }) => getTutorWelfarePulses({
+      page,
+      pageSize,
+      signal,
+    }),
+    enabled: isAuthorized,
     retry: false,
   });
+
+  if (!isAuthorized) {
+    return (
+      <Alert tone="danger" title="Welfare pulse access denied" role="alert">
+        Confidential tutor welfare data is available only to the wellness_welfare role.
+      </Alert>
+    );
+  }
 
   return (
     <section className={styles.page} aria-labelledby="welfare-pulse-title">
@@ -226,7 +242,7 @@ export function WelfarePulsePage() {
       {pulses.isError && <Alert tone="danger">{pulses.error.message}</Alert>}
       <DataTable
         label="Tutor welfare pulses"
-        rows={pulses.data ?? []}
+        rows={pulses.data?.items ?? []}
         loading={pulses.isLoading}
         loadingRows={5}
         columns={[
@@ -251,6 +267,25 @@ export function WelfarePulsePage() {
           />
         )}
       />
+      <div className={styles.actions}>
+        <Button
+          variant="secondary"
+          disabled={page <= 1 || pulses.isFetching}
+          onClick={() => setPage((current) => Math.max(1, current - 1))}
+        >
+          Previous
+        </Button>
+        <span>
+          Page {page} of {Math.max(1, Math.ceil((pulses.data?.totalCount || 0) / pageSize))}
+        </span>
+        <Button
+          variant="secondary"
+          disabled={!pulses.data?.hasNextPage || pulses.isFetching}
+          onClick={() => setPage((current) => current + 1)}
+        >
+          Next
+        </Button>
+      </div>
     </section>
   );
 }
@@ -294,6 +329,9 @@ export function TutorSessionDeliveryPage({ currentUser }) {
     sessionDateUtc: '',
     sessionEndUtc: '',
     attendanceCount: '0',
+    recordingUrl: '',
+    notesOrSlidesUrl: '',
+    pastPaperQuestionsCount: '',
   });
   const groups = useQuery({
     queryKey: ['tutor-groups', currentUser.id],
@@ -316,6 +354,9 @@ export function TutorSessionDeliveryPage({ currentUser }) {
         sessionDateUtc: '',
         sessionEndUtc: '',
         attendanceCount: '0',
+        recordingUrl: '',
+        notesOrSlidesUrl: '',
+        pastPaperQuestionsCount: '',
       }));
       queryClient.invalidateQueries({ queryKey: ['my-session-delivery-logs'] });
     },
@@ -329,11 +370,19 @@ export function TutorSessionDeliveryPage({ currentUser }) {
 
   const submitLog = (event) => {
     event.preventDefault();
+    const recordingUrl = form.recordingUrl.trim();
+    const notesOrSlidesUrl = form.notesOrSlidesUrl.trim();
+    const pastPaperQuestionsCount = form.pastPaperQuestionsCount.trim();
     createLog.mutate({
       tutorGroupId: form.tutorGroupId,
       sessionDateUtc: new Date(form.sessionDateUtc).toISOString(),
       sessionEndUtc: new Date(form.sessionEndUtc).toISOString(),
       attendanceCount: Number(form.attendanceCount),
+      recordingUrl: recordingUrl || null,
+      notesOrSlidesUrl: notesOrSlidesUrl || null,
+      pastPaperQuestionsCount: pastPaperQuestionsCount === ''
+        ? null
+        : Number(pastPaperQuestionsCount),
     });
   };
 
@@ -406,6 +455,48 @@ export function TutorSessionDeliveryPage({ currentUser }) {
                 attendanceCount: event.target.value,
               }))}
             />
+          </label>
+          <label>
+            <span>Recording URL (optional)</span>
+            <Input
+              type="text"
+              inputMode="url"
+              placeholder="https://"
+              value={form.recordingUrl}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                recordingUrl: event.target.value,
+              }))}
+            />
+            <small>Use an https:// link to the lesson recording.</small>
+          </label>
+          <label>
+            <span>Notes or slides URL (optional)</span>
+            <Input
+              type="text"
+              inputMode="url"
+              placeholder="https://"
+              value={form.notesOrSlidesUrl}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                notesOrSlidesUrl: event.target.value,
+              }))}
+            />
+            <small>Use an https:// link to lesson notes or slides.</small>
+          </label>
+          <label>
+            <span>Past-paper questions (optional)</span>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              value={form.pastPaperQuestionsCount}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                pastPaperQuestionsCount: event.target.value,
+              }))}
+            />
+            <small>The QA standard requires at least 3 past-paper questions.</small>
           </label>
         </div>
         <Button type="submit" variant="primary" disabled={createLog.isPending || !form.tutorGroupId} loading={createLog.isPending}>

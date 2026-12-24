@@ -1,8 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import './Marketing.css';
 import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { useRegistrations } from '@entities/registration';
-import { getCompanyProfile } from '@entities/company-profile';
+import {
+  COMPANY_PROFILE_QUERY_KEY,
+  getCompanyProfile,
+} from '@entities/company-profile';
 import { usePricing } from '@entities/pricing';
 import { Logo, Skeleton } from '@shared/ui';
 import { getTeamNavigation, TeamSidebar } from '@widgets/team-shell';
@@ -47,7 +51,18 @@ const WhatsappGroupLinksPage = lazyNamed(() => import('@features/tutor-groups'),
 const TutorAvailabilityOverviewPage = lazyNamed(() => import('@features/tutor-availability'), 'TutorAvailabilityOverviewPage');
 const TutorAvailabilityPage = lazyNamed(() => import('@features/tutor-availability'), 'TutorAvailabilityPage');
 const TeamPortalWorkspace = lazyNamed(() => import('@features/team-portal'), 'TeamPortalWorkspace');
+const OperationsManagerDashboard = lazyNamed(() => import('@features/team-portal'), 'OperationsManagerDashboard');
+const HeadOfAcademicsDashboard = lazyNamed(() => import('@features/team-portal'), 'HeadOfAcademicsDashboard');
+const HeadOfMarketingDashboard = lazyNamed(() => import('@features/team-portal'), 'HeadOfMarketingDashboard');
+const HeadOfSocialWelfareDashboard = lazyNamed(() => import('@features/team-portal'), 'HeadOfSocialWelfareDashboard');
+const SupaDirectorSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'SupaDirectorSupportDashboard');
+const FinanceSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'FinanceSupportDashboard');
+const OperationsSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'OperationsSupportDashboard');
+const AcademicsSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'AcademicsSupportDashboard');
+const MarketingSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'MarketingSupportDashboard');
+const WelfareSupportDashboard = lazyNamed(() => import('@features/team-portal'), 'WelfareSupportDashboard');
 const FinanceWorkspace = lazyNamed(() => import('@features/finance'), 'FinanceWorkspace');
+const FinancialOfficerDashboard = lazyNamed(() => import('@features/finance'), 'FinancialOfficerDashboard');
 const ProfileSettings = lazyNamed(() => import('@features/profile-settings'), 'ProfileSettings');
 const BankDetailChangeRequests = lazyNamed(() => import('@features/bank-detail-changes'), 'BankDetailChangeRequests');
 const DashboardRouteResolver = lazy(() => import('@shared/ui/dashboard/DashboardRouteResolver.jsx'));
@@ -87,8 +102,16 @@ function AppContent() {
   const [activeTeamView, setActiveTeamView] = useState('dashboard');
   const [tutorGroupCreateRequest, setTutorGroupCreateRequest] = useState(null);
   const [notifications, setNotifications] = useState([]);
-  const [companyProfile, setCompanyProfile] = useState(null);
-  const [companyProfileError, setCompanyProfileError] = useState('');
+  const [notificationsLoadedForUser, setNotificationsLoadedForUser] = useState(null);
+  const companyProfileQuery = useQuery({
+    queryKey: COMPANY_PROFILE_QUERY_KEY,
+    queryFn: ({ signal }) => getCompanyProfile(signal),
+    staleTime: 300_000,
+    retry: false,
+  });
+  const companyProfile = companyProfileQuery.data ?? null;
+  const companyProfileError = companyProfileQuery.error?.message ?? '';
+  const companyProfileLoaded = companyProfileQuery.isFetched;
   const { addRegistration } = useRegistrations();
   const {
     pricing,
@@ -110,10 +133,6 @@ function AppContent() {
 
   const getDefaultTeamView = (user) => {
     if (user?.portalScope === 'operations') return 'audit-logs';
-    if (user?.role === 'supporting_role' &&
-        user?.department?.trim().toLowerCase() === 'finance') {
-      return 'team';
-    }
     return 'dashboard';
   };
 
@@ -157,7 +176,10 @@ function AppContent() {
     const loadNotifications = () => {
       getNotifications(controller.signal)
         .then((items) => {
-          if (active) setNotifications(items);
+          if (active) {
+            setNotifications(items);
+            setNotificationsLoadedForUser(currentTeamUser.id);
+          }
         })
         .catch(() => undefined);
     };
@@ -178,16 +200,6 @@ function AppContent() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [pathname]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getCompanyProfile(controller.signal)
-      .then(setCompanyProfile)
-      .catch((error) => {
-        if (!controller.signal.aborted) setCompanyProfileError(error.message);
-      });
-    return () => controller.abort();
-  }, []);
 
   const navigateTo = (path) => {
     window.history.pushState({}, '', path);
@@ -257,6 +269,8 @@ function AppContent() {
         <TeamLogin
           onLoginSuccess={(user) => {
             setTutorGroupCreateRequest(null);
+            setNotifications([]);
+            setNotificationsLoadedForUser(null);
             setCurrentTeamUser(user);
             setActiveTeamView(getDefaultTeamView(user));
           }}
@@ -271,13 +285,15 @@ function AppContent() {
         await logoutTeam();
       } finally {
         setTutorGroupCreateRequest(null);
+        setNotifications([]);
+        setNotificationsLoadedForUser(null);
         setCurrentTeamUser(null);
         setActiveTeamView('dashboard');
         setTeamAuthError('');
       }
     };
 
-    const handleTeamRoleChange = (role) => {
+    const handleTeamRoleChange = (role, initialView = 'dashboard') => {
       const availableRoles = currentTeamUser.availableRoles?.length
         ? currentTeamUser.availableRoles
         : [currentTeamUser.role];
@@ -285,7 +301,7 @@ function AppContent() {
       if (!availableRoles.includes(role) || !portalScope) return;
       setTutorGroupCreateRequest(null);
       setCurrentTeamUser((user) => ({ ...user, role, portalScope }));
-      setActiveTeamView('dashboard');
+      setActiveTeamView(initialView);
     };
 
     let teamContent;
@@ -306,7 +322,122 @@ function AppContent() {
           <Skeleton width="100%" height="var(--dashboard-chart-height)" />
         </main>
       );
-      teamContent = currentTeamUser.role === 'supa_director'
+      teamContent = currentTeamUser.role === 'operations_manager'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <OperationsManagerDashboard
+                currentUser={currentTeamUser}
+                companyProfile={companyProfile}
+                companyProfileError={companyProfileError}
+                companyProfileLoaded={companyProfileLoaded}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'academic_head'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <HeadOfAcademicsDashboard
+                currentUser={currentTeamUser}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+                onSwitchToTutor={(view) => handleTeamRoleChange('tutor', view)}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'marketing_head'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <HeadOfMarketingDashboard
+                currentUser={currentTeamUser}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+                livePricing={pricing}
+                pricingLoading={pricingLoading}
+                pricingError={pricingError}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'wellness_welfare'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <HeadOfSocialWelfareDashboard
+                currentUser={currentTeamUser}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          currentTeamUser.department?.trim().toLowerCase() === 'executive'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <SupaDirectorSupportDashboard
+                currentUser={currentTeamUser}
+                notifications={notifications}
+                notificationsLoaded={notificationsLoadedForUser === currentTeamUser.id}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          currentTeamUser.department?.trim().toLowerCase() === 'finance'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <FinanceSupportDashboard currentUser={currentTeamUser} />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          currentTeamUser.department?.trim().toLowerCase() === 'operations'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <OperationsSupportDashboard currentUser={currentTeamUser} />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          currentTeamUser.department?.trim().toLowerCase() === 'academics'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <AcademicsSupportDashboard currentUser={currentTeamUser} />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          currentTeamUser.department?.trim().toLowerCase() === 'marketing'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <MarketingSupportDashboard currentUser={currentTeamUser} />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supporting_role' &&
+          ['social and welfare', 'social & welfare', 'wellness & welfare'].includes(
+            currentTeamUser.department?.trim().toLowerCase(),
+          )
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <WelfareSupportDashboard currentUser={currentTeamUser} />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'financial_officer'
+        ? (
+            <Suspense fallback={dashboardFallback}>
+              <FinancialOfficerDashboard
+                currentUser={currentTeamUser}
+                onNavigateView={(view) => {
+                  if (pathname === '/dashboard' && view !== 'dashboard') navigateTo('/team');
+                  setActiveTeamView(view);
+                }}
+              />
+            </Suspense>
+          )
+        : currentTeamUser.role === 'supa_director'
         ? (
             <Suspense fallback={dashboardFallback}>
               <SupaAdminDashboard
@@ -336,6 +467,16 @@ function AppContent() {
             </Suspense>
           );
     } else if (
+      activeTeamView === 'session-delivery-logs' &&
+      ['operations_manager', 'supa_director'].includes(currentTeamUser.role)
+    ) {
+      teamContent = (
+        <TeamPortalWorkspace
+          currentUser={currentTeamUser}
+          pageTitle="Session-delivery logs"
+        />
+      );
+    } else if (
       activeTeamView === 'team' &&
       (isSupaAdmin || isOperationsManager || isFinancialOfficer || isFinanceAssistant)
     ) {
@@ -347,7 +488,7 @@ function AppContent() {
       teamContent = <SystemAuditLogs />;
     } else if (activeTeamView === 'company-info' && isSupaAdmin) {
       teamContent = (
-        <CompanyInformation onProfileUpdated={setCompanyProfile} />
+        <CompanyInformation />
       );
     } else if (activeTeamView === 'price-settings' && isSupaAdmin) {
       teamContent = <PriceSettingsPage />;
@@ -488,7 +629,12 @@ function AppContent() {
         onSelectView={(view) => {
           if (view === 'team' && !isSupaAdmin && !isOperationsManager &&
               !isFinancialOfficer && !isFinanceAssistant) return;
+          if (view === 'welfare' && currentTeamUser.role !== 'wellness_welfare') return;
           if (view === 'audit-logs' && !isSupaAdmin && !isOperationsManager) return;
+          if (
+            view === 'session-delivery-logs' &&
+            !['operations_manager', 'supa_director'].includes(currentTeamUser.role)
+          ) return;
           if (view === 'company-info' && !isSupaAdmin) return;
           if (
             view === 'tutor-whatsapp-groups' &&
@@ -679,6 +825,7 @@ function AppContent() {
               <a href="#how-it-works">How it works</a>
               <a href="#why-science-bees">Why Science Bees</a>
               <a href="#faq">FAQs</a>
+              <a href="/feedback">Give Feedback</a>
               <a href="#register">Build your plan</a>
             </nav>
           </div>

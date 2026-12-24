@@ -73,6 +73,7 @@ export default function SystemAuditLogs() {
       signal,
     }),
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
     retry: false,
   });
   const page = query.data;

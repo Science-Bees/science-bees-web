@@ -23,7 +23,10 @@ const PORTAL_LABELS = {
 export default function TeamPortalWorkspace({ currentUser, pageTitle }) {
   const portalLabel = PORTAL_LABELS[currentUser?.portalScope] || 'Team';
 
-  if (currentUser?.portalScope === 'operations' && pageTitle === 'Dashboard') {
+  if (
+    ['operations', 'supa_admin'].includes(currentUser?.portalScope) &&
+    ['Dashboard', 'Session-delivery logs'].includes(pageTitle)
+  ) {
     return <OperationsDashboardPage />;
   }
   if (currentUser?.portalScope === 'tutor' && pageTitle === 'My Sessions') {
@@ -32,8 +35,8 @@ export default function TeamPortalWorkspace({ currentUser, pageTitle }) {
   if (currentUser?.portalScope === 'marketing') {
     return <MarketingSummaryPage />;
   }
-  if (currentUser?.portalScope === 'wellness') {
-    return <WelfarePulsePage />;
+  if (currentUser?.role === 'wellness_welfare') {
+    return <WelfarePulsePage currentUser={currentUser} />;
   }
   if (
     currentUser?.portalScope === 'supa_admin' &&

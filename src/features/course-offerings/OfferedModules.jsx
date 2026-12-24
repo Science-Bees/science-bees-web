@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   flexRender,
@@ -72,6 +72,7 @@ function countLabel(value, singular, plural = `${singular}s`) {
 
 export default function OfferedModules({ currentUser }) {
   const queryClient = useQueryClient();
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [division, setDivision] = useState('');
   const [termType, setTermType] = useState('');
@@ -88,10 +89,16 @@ export default function OfferedModules({ currentUser }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const filters = { search, division, termType, academicYear, status };
   const offeringsQuery = useQuery({
     queryKey: ['managed-course-offerings', filters],
     queryFn: ({ signal }) => getManagedCourseOfferings(signal, filters),
+    staleTime: 300_000,
     retry: false,
   });
   const detailsQuery = useQuery({
@@ -477,9 +484,9 @@ export default function OfferedModules({ currentUser }) {
           <span>Search</span>
           <Input
             type="search"
-            value={search}
+            value={searchInput}
             onChange={(event) => {
-              setSearch(event.target.value);
+              setSearchInput(event.target.value);
               table.setPageIndex(0);
             }}
             placeholder="Code, module name, grade or level"

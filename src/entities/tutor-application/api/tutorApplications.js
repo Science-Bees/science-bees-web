@@ -4,6 +4,10 @@ export function getTutorApplications(options = {}) {
   return requestApi('/api/tutor-applications', options);
 }
 
+export function getTutorApplicationsSummary(signal) {
+  return requestApi('/api/tutor-applications/summary', { signal });
+}
+
 export function getTutorApplicationCvUrl(id) {
   return `${API_BASE_URL}/api/tutor-applications/${encodeURIComponent(id)}/cv`;
 }

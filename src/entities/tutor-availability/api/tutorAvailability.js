@@ -8,6 +8,10 @@ export function getTutorAvailabilityOverview(signal) {
   return requestApi('/api/tutor-availability', { signal });
 }
 
+export function getTutorAvailabilitySummary(signal) {
+  return requestApi('/api/tutor-availability/summary', { signal });
+}
+
 export function syncTutorModuleAssignment(tutorAccountId) {
   return requestApi(
     `/api/tutor-availability/${encodeURIComponent(tutorAccountId)}/sync`,

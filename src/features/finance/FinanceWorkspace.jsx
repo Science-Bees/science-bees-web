@@ -1006,6 +1006,11 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
   const loading = loadedRequestKey !== requestKey;
 
   useEffect(() => {
+    if (loadedRequestKey === requestKey ||
+      (activeView === 'finances' && financeTab !== 'overview')) {
+      return undefined;
+    }
+
     const controller = new AbortController();
 
     let request;
@@ -1050,10 +1055,13 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
       });
 
     return () => controller.abort();
-  }, [activeView, period, year, reloadKey, requestKey]);
+  }, [activeView, financeTab, loadedRequestKey, period, year, reloadKey, requestKey]);
 
   useEffect(() => {
     if (!['dashboard', 'finances', 'payouts'].includes(activeView)) {
+      return undefined;
+    }
+    if (activeView === 'finances' && financeTab !== 'overview') {
       return undefined;
     }
     const controller = new AbortController();
@@ -1067,7 +1075,7 @@ export default function FinanceWorkspace({ currentUser, activeView, pageTitle })
         }
       });
     return () => controller.abort();
-  }, [activeView, period, requestKey]);
+  }, [activeView, financeTab, period, requestKey]);
 
   useEffect(() => {
     if (activeView !== 'payouts') return undefined;

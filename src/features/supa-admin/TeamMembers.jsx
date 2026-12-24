@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   flexRender,
   getCoreRowModel,
@@ -10,6 +10,7 @@ import { BriefcaseBusiness, GraduationCap, Search, X } from 'lucide-react';
 import {
   getTeamTutors,
   getStaffMembers,
+  getSupportDirectorySummary,
   getTutorDetail,
   getStaffMemberDetail,
   addStaffMember,
@@ -136,10 +137,14 @@ export default function TeamMembers({ currentUser }) {
   const [profileError, setProfileError] = useState('');
   const [pendingTutorAction, setPendingTutorAction] = useState('');
   const [addForm, setAddForm] = useState({ ...EMPTY_ADD_FORM });
+  const loadMoreController = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    loadMoreController.current?.abort();
+    loadMoreController.current = null;
     setLoading(true);
+    setLoadingMore(false);
     setError('');
     setItems([]);
     setNextCursor(null);
@@ -153,6 +158,8 @@ export default function TeamMembers({ currentUser }) {
               division,
               signal: controller.signal,
             })
+          : isFinanceAssistant
+          ? await getSupportDirectorySummary(controller.signal)
           : await getStaffMembers({
               limit: 50,
               search,
@@ -160,8 +167,20 @@ export default function TeamMembers({ currentUser }) {
               signal: controller.signal,
             });
         if (!controller.signal.aborted) {
-          setItems(page.items || []);
-          setNextCursor(page.nextCursor);
+          const supportItems = isFinanceAssistant
+            ? (page.items || [])
+                .map((item) => ({
+                  ...item,
+                  status: item.isActive ? 'Active' : 'Inactive',
+                }))
+                .filter((item) =>
+                  `${item.displayName} ${item.role} ${item.department} ${item.status}`
+                    .toLowerCase()
+                    .includes(search.trim().toLowerCase()) &&
+                  (!status || item.status === status))
+            : page.items || [];
+          setItems(supportItems);
+          setNextCursor(page.nextCursor || null);
         }
       } catch (loadError) {
         if (!controller.signal.aborted) setError(loadError.message);
@@ -172,14 +191,19 @@ export default function TeamMembers({ currentUser }) {
 
     return () => {
       controller.abort();
+      loadMoreController.current?.abort();
+      loadMoreController.current = null;
       window.clearTimeout(timer);
     };
-  }, [activeTab, search, division, status, refreshKey]);
+  }, [activeTab, search, division, status, refreshKey, isFinanceAssistant]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError('');
+    loadMoreController.current?.abort();
+    const controller = new AbortController();
+    loadMoreController.current = controller;
     try {
       const page = activeTab === 'tutors'
         ? await getTeamTutors({
@@ -187,19 +211,24 @@ export default function TeamMembers({ currentUser }) {
             limit: 50,
             search,
             division,
+            signal: controller.signal,
           })
         : await getStaffMembers({
             cursor: nextCursor,
             limit: 50,
             search,
             status,
+            signal: controller.signal,
           });
-      setItems((current) => [...current, ...(page.items || [])]);
-      setNextCursor(page.nextCursor);
+      if (!controller.signal.aborted) {
+        setItems((current) => [...current, ...(page.items || [])]);
+        setNextCursor(page.nextCursor);
+      }
     } catch (loadError) {
-      setError(loadError.message);
+      if (!controller.signal.aborted) setError(loadError.message);
     } finally {
-      setLoadingMore(false);
+      if (!controller.signal.aborted) setLoadingMore(false);
+      if (loadMoreController.current === controller) loadMoreController.current = null;
     }
   };
 
@@ -238,11 +267,32 @@ export default function TeamMembers({ currentUser }) {
       },
     },
   ], []);
+  const supportStaffColumns = useMemo(() => [
+    { accessorKey: 'displayName', header: 'Name' },
+    { accessorKey: 'role', header: 'Role' },
+    { accessorKey: 'department', header: 'Department' },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ getValue }) => {
+        const value = getValue();
+        return (
+          <StatusBadge status={value === 'Active' ? 'success' : 'neutral'}>
+            {value}
+          </StatusBadge>
+        );
+      },
+    },
+  ], []);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack table owns pagination.
   const table = useReactTable({
     data: items,
-    columns: activeTab === 'tutors' ? tutorColumns : staffColumns,
+    columns: activeTab === 'tutors'
+      ? tutorColumns
+      : isFinanceAssistant
+      ? supportStaffColumns
+      : staffColumns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -550,13 +600,13 @@ export default function TeamMembers({ currentUser }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={activeTab === 'tutors' ? 5 : 6}>
+                  <td colSpan={activeTab === 'tutors' ? 5 : isFinanceAssistant ? 4 : 6}>
                     <Skeleton width="70%" height="1rem" />
                   </td>
                 </tr>
               ) : table.getRowModel().rows.length === 0 ? (
                 <tr>
-                  <td colSpan={activeTab === 'tutors' ? 5 : 6}>
+                  <td colSpan={activeTab === 'tutors' ? 5 : isFinanceAssistant ? 4 : 6}>
                     <EmptyState
                       title={`No ${activeTab === 'tutors' ? 'tutors' : 'staff members'} found`}
                       description="Try changing the search text or filters."
@@ -567,15 +617,19 @@ export default function TeamMembers({ currentUser }) {
                 table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
-                    className={styles.clickableRow}
-                    onClick={() => openMember(row.original)}
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        openMember(row.original);
-                      }
-                    }}
+                    className={isFinanceAssistant ? undefined : styles.clickableRow}
+                    onClick={isFinanceAssistant
+                      ? undefined
+                      : () => openMember(row.original)}
+                    tabIndex={isFinanceAssistant ? undefined : 0}
+                    onKeyDown={isFinanceAssistant
+                      ? undefined
+                      : (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openMember(row.original);
+                          }
+                        }}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td key={cell.id}>

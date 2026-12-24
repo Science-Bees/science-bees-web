@@ -66,6 +66,11 @@
   min-width: 0;
 }
 
+.kpiRow > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .chartContainer {
   display: grid;
   align-content: center;

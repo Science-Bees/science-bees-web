@@ -1,5 +1,7 @@
 import { requestApi } from '@shared/api';
 
+export const COMPANY_PROFILE_QUERY_KEY = ['company-profile'];
+
 export function getCompanyProfile(signal) {
   return requestApi('/api/company-profile', { signal });
 }

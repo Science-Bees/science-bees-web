@@ -16,6 +16,7 @@ import {
   createCompanySocialLink,
   deleteCompanyFile,
   deleteCompanySocialLink,
+  COMPANY_PROFILE_QUERY_KEY,
   getCompanyProfile,
   uploadCompanyFile,
   uploadCompanyLogo,
@@ -24,8 +25,6 @@ import {
 } from '@entities/company-profile';
 import { Alert, Button, Card, EmptyState, Input, PageHeader, Skeleton, Textarea } from '@shared/ui';
 import styles from './CompanyInformation.module.css';
-
-const PROFILE_QUERY_KEY = ['company-profile'];
 
 const SECTIONS = [
   { id: 'organization', label: 'Organization & Contact', icon: Building2 },
@@ -116,7 +115,7 @@ function Detail({ label, value, link = false }) {
   );
 }
 
-export default function CompanyInformation({ onProfileUpdated }) {
+export default function CompanyInformation() {
   const queryClient = useQueryClient();
   const [section, setSection] = useState('organization');
   const [editingSection, setEditingSection] = useState(null);
@@ -132,8 +131,9 @@ export default function CompanyInformation({ onProfileUpdated }) {
   const [notice, setNotice] = useState('');
 
   const profileQuery = useQuery({
-    queryKey: PROFILE_QUERY_KEY,
+    queryKey: COMPANY_PROFILE_QUERY_KEY,
     queryFn: ({ signal }) => getCompanyProfile(signal),
+    staleTime: 300_000,
     retry: false,
   });
   const profile = profileQuery.data;
@@ -158,8 +158,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
 
   const reloadProfile = async () => {
     const updatedProfile = await getCompanyProfile();
-    queryClient.setQueryData(PROFILE_QUERY_KEY, updatedProfile);
-    onProfileUpdated?.(updatedProfile);
+    queryClient.setQueryData(COMPANY_PROFILE_QUERY_KEY, updatedProfile);
     return updatedProfile;
   };
 
@@ -180,8 +179,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
       const updatedProfile = await updateCompanyProfile(formValues);
       setDraft(null);
       setEditingSection(null);
-      queryClient.setQueryData(PROFILE_QUERY_KEY, updatedProfile);
-      onProfileUpdated?.(updatedProfile);
+      queryClient.setQueryData(COMPANY_PROFILE_QUERY_KEY, updatedProfile);
       setNotice('Company information saved.');
     } catch (saveError) {
       setError(getErrorMessage(saveError));
@@ -255,8 +253,7 @@ export default function CompanyInformation({ onProfileUpdated }) {
     setNotice('');
     try {
       const updatedProfile = await uploadCompanyLogo(file);
-      queryClient.setQueryData(PROFILE_QUERY_KEY, updatedProfile);
-      onProfileUpdated?.(updatedProfile);
+      queryClient.setQueryData(COMPANY_PROFILE_QUERY_KEY, updatedProfile);
       setNotice('Company logo uploaded.');
     } catch (uploadError) {
       setError(getErrorMessage(uploadError));

@@ -90,6 +90,7 @@ export default function FinancePricingDetails() {
   const pricingQuery = useQuery({
     queryKey: ['finance-pricing-details'],
     queryFn: ({ signal }) => getFinancePricingDetails(signal),
+    staleTime: 300_000,
     retry: false,
   });
   const candidatesQuery = useQuery({

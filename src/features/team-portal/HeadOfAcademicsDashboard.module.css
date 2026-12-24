@@ -1,0 +1,49 @@
+.errors {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.shortcutActions,
+.workspaceLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.drilldown {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-purple-strong);
+  font-weight: var(--font-weight-semibold);
+  text-underline-offset: var(--space-1);
+}
+
+.panelNote {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.matrixTable {
+  margin-top: var(--content-gap);
+}
+
+.chartPending {
+  display: grid;
+  align-items: center;
+  min-height: var(--dashboard-chart-height);
+}
+
+.pendingLink {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 48rem) {
+  .shortcutActions,
+  .workspaceLinks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

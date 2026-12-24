@@ -1,0 +1,31 @@
+.gapList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text);
+}
+
+.gapList code {
+  overflow-wrap: anywhere;
+  color: var(--color-purple-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.gapNote {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.queueControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

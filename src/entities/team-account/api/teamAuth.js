@@ -72,6 +72,10 @@ export function getStaffMembers({ cursor, limit = 50, search, status, roleTitle,
   return requestApi(`/api/staff-members?${params}`, { signal });
 }
 
+export function getSupportDirectorySummary(signal) {
+  return requestApi('/api/support/directory-summary', { signal });
+}
+
 export function getTutorDetail(id, signal) {
   return requestApi(`/api/team/tutors/${encodeURIComponent(id)}`, { signal });
 }

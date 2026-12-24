@@ -1,1 +1,11 @@
 export { default as TeamPortalWorkspace } from './TeamPortalWorkspace.jsx';
+export { default as OperationsManagerDashboard } from './OperationsManagerDashboard.jsx';
+export { default as HeadOfAcademicsDashboard } from './HeadOfAcademicsDashboard.jsx';
+export { default as HeadOfMarketingDashboard } from './HeadOfMarketingDashboard.jsx';
+export { default as HeadOfSocialWelfareDashboard } from './HeadOfSocialWelfareDashboard.jsx';
+export { default as SupaDirectorSupportDashboard } from './SupaDirectorSupportDashboard.jsx';
+export { default as FinanceSupportDashboard } from './FinanceSupportDashboard.jsx';
+export { default as OperationsSupportDashboard } from './OperationsSupportDashboard.jsx';
+export { default as AcademicsSupportDashboard } from './AcademicsSupportDashboard.jsx';
+export { default as MarketingSupportDashboard } from './MarketingSupportDashboard.jsx';
+export { default as WelfareSupportDashboard } from './WelfareSupportDashboard.jsx';

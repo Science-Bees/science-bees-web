@@ -1,0 +1,30 @@
+.errors {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.drilldown {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-purple-strong);
+  font-weight: var(--font-weight-semibold);
+  text-underline-offset: var(--space-1);
+}
+
+.skeletonRows {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.snapshotNote {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 48rem) {
+  .drilldown {
+    width: 100%;
+  }
+}

@@ -16,7 +16,10 @@ import {
   getAnnualFinancialSummary,
   getFinancialSummary,
 } from '@entities/finance';
-import { getSessionDeliveryLogs } from '@entities/operations';
+import {
+  getRenewalSummary,
+  getSessionComplianceSummary,
+} from '@entities/operations';
 import { getMarketingRegistrationSummary } from '@entities/registration';
 import {
   formatTeamAccountName,
@@ -27,6 +30,7 @@ import { BUSINESS_PLAN_2027, formatSastDateTime, formatZar } from '@shared/confi
 import {
   ActionQueuePanel,
   Alert,
+  Button,
   Card,
   ChartPanel,
   ChecklistPanel,
@@ -52,9 +56,6 @@ ChartJS.register(
   PointElement,
   Tooltip,
 );
-
-const SLA_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-const LOG_DEADLINE_MS = BUSINESS_PLAN_2027.serviceLevels.sessionLogDeadlineHours * 60 * 60 * 1000;
 
 const DIRECTORATES = Object.freeze([
   { id: 'executive', label: 'Executive' },
@@ -140,26 +141,6 @@ function getPeriodOptions(currentPeriod) {
       }).format(date),
     };
   }).reverse();
-}
-
-function getSlaSummary(logs) {
-  const now = Date.now();
-  const dueLogs = (logs || []).filter((log) => {
-    const sessionEnd = Date.parse(log.sessionEndUtc);
-    return Number.isFinite(sessionEnd) &&
-      sessionEnd + LOG_DEADLINE_MS <= now &&
-      typeof log.isLateSubmission === 'boolean';
-  });
-
-  if (dueLogs.length === 0) return null;
-
-  const onTimeCount = dueLogs.filter((log) => !log.isLateSubmission).length;
-  return {
-    onTimeCount,
-    totalCount: dueLogs.length,
-    lateCount: dueLogs.length - onTimeCount,
-    rate: Math.round((onTimeCount / dueLogs.length) * 1000) / 10,
-  };
 }
 
 function formatMonthLabel(period) {
@@ -264,15 +245,9 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
   const [period, setPeriod] = useState(initialPeriod);
   const [activeDepartment, setActiveDepartment] = useState('executive');
   const [activeScenario, setActiveScenario] = useState('base');
+  const [auditPreviewRequested, setAuditPreviewRequested] = useState(false);
   const periodOptions = useMemo(() => getPeriodOptions(initialPeriod), [initialPeriod]);
   const year = Number(period.slice(0, 4));
-  const logWindow = useMemo(() => {
-    const to = new Date();
-    return {
-      fromUtc: new Date(to.getTime() - SLA_WINDOW_MS).toISOString(),
-      toUtc: to.toISOString(),
-    };
-  }, []);
 
   const financeQuery = useQuery({
     queryKey: ['supa-dashboard-financial-summary', period],
@@ -302,18 +277,25 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
     refetchInterval: 300_000,
     retry: false,
   });
-  const sessionLogsQuery = useQuery({
-    queryKey: ['supa-dashboard-session-delivery-logs', logWindow.fromUtc],
-    queryFn: ({ signal }) => getSessionDeliveryLogs({ ...logWindow, signal }),
+  const sessionComplianceQuery = useQuery({
+    queryKey: ['supa-dashboard-session-compliance'],
+    queryFn: ({ signal }) => getSessionComplianceSummary({ signal }),
     enabled: isSupaDirector,
-    refetchInterval: 300_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const renewalSummaryQuery = useQuery({
+    queryKey: ['supa-dashboard-renewal-summary'],
+    queryFn: ({ signal }) => getRenewalSummary(signal),
+    enabled: isSupaDirector,
+    refetchOnWindowFocus: false,
     retry: false,
   });
   const auditMetricsQuery = useQuery({
     queryKey: ['audit-metrics-24h'],
     queryFn: ({ signal }) => getAuditMetrics24h({ signal }),
     enabled: isSupaDirector,
-    refetchInterval: 60_000,
+    refetchOnWindowFocus: false,
     retry: false,
   });
   const auditLogsQuery = useQuery({
@@ -324,16 +306,12 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
       category: 'all',
       signal,
     }),
-    enabled: isSupaDirector,
-    refetchInterval: 60_000,
+    enabled: isSupaDirector && auditPreviewRequested,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 
   const chartColors = useMemo(() => getChartTokens(), []);
-  const slaSummary = useMemo(
-    () => getSlaSummary(sessionLogsQuery.data),
-    [sessionLogsQuery.data]
-  );
   const annualMonths = useMemo(
     () => createAnnualMonths(annualQuery.data, year),
     [annualQuery.data, year]
@@ -585,6 +563,22 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
   const workflow = workflowQuery.data;
   const finance = financeQuery.data;
   const marketing = marketingQuery.data;
+  const sessionCompliance = sessionComplianceQuery.data;
+  const renewals = renewalSummaryQuery.data;
+  const sessionSlaValue = sessionComplianceQuery.error
+    ? 'Unavailable'
+    : sessionComplianceQuery.isPending
+      ? 'Loading'
+      : sessionCompliance?.expectedSessionsCount === 0
+        ? 'No sessions scheduled yet'
+        : sessionCompliance?.slaCompliancePct == null
+          ? 'No SLA deadlines elapsed yet'
+          : `${sessionCompliance.slaCompliancePct}%`;
+  const sessionSlaDetail = sessionCompliance
+    ? sessionCompliance.expectedSessionsCount === 0
+      ? 'No scheduled occurrences were found in the last 30 SAST days.'
+      : `${sessionCompliance.onTimeCount} on time, ${sessionCompliance.lateCount} late, ${sessionCompliance.missingCount} missing after the 24-hour grace period; SLA rate includes only elapsed 24-hour deadlines.`
+    : sessionComplianceQuery.error?.message || 'Loading the server-aggregated session-compliance summary.';
   const openActionRows = [
     ...getWorkflowSignals(workflow)
       .filter((signal) => signal.count > 0)
@@ -628,11 +622,11 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
     {
       id: 'operations',
       title: 'Operations',
-      signal: workflow
-        ? `${workflow.lateSessionLogsAwaitingVerification} late logs awaiting verification`
-        : 'Aggregated status unavailable',
-      status: workflow
-        ? (workflow.lateSessionLogsAwaitingVerification > 0 ? 'Review' : 'Available')
+      signal: sessionCompliance && renewals
+        ? `${sessionSlaValue}; ${renewals.renewalsDue8DaysCount} due in 3–8 days, ${renewals.renewalsDue2DaysCount} due in 0–2 days; ${renewals.lapsedCount} lapsed`
+        : 'Session / renewal status unavailable',
+      status: sessionCompliance && renewals
+        ? (sessionCompliance.missingCount > 0 || renewals.lapsedCount > 0 ? 'Review' : 'Available')
         : 'Pending',
       previewTab: 'operations',
     },
@@ -658,7 +652,7 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
       id: 'marketing',
       title: 'Marketing',
       signal: marketing
-        ? `${marketing.newRegistrationsThisMonth} new registrations this month`
+        ? `${marketing.activePaidHsCount} active HS / ${marketing.activePaidUniCount} active University; ${marketing.activePaidTotal} total active paid`
         : 'Aggregated status unavailable',
       status: marketing ? 'Available' : 'Pending',
       previewTab: 'marketing',
@@ -750,9 +744,13 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
   const companyPoolValue = finance?.companyCommissionRevenue;
   const workflowLoading = workflowQuery.isPending;
   const marketingLoading = marketingQuery.isPending;
-  const sessionLogsLoading = sessionLogsQuery.isPending;
   const signalSourcesFailed = Boolean(
-    workflowQuery.error || periodError || auditMetricsQuery.error
+    workflowQuery.error ||
+    periodError ||
+    marketingQuery.error ||
+    sessionComplianceQuery.error ||
+    renewalSummaryQuery.error ||
+    auditMetricsQuery.error
   );
 
   if (!isSupaDirector) {
@@ -772,9 +770,44 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
             {
               id: 'active-subscriptions',
               label: 'Total Active Subscriptions (HS + Uni)',
-              value: 'Pending',
-              delta: 'Active subscription count is not exposed; thresholds are 67 / 134 / 267.',
-              status: 'warning',
+              value: renewals
+                ? renewals.activeSubscriptionsCount
+                : renewalSummaryQuery.error
+                  ? 'Unavailable'
+                  : 'Loading',
+              delta: renewals
+                ? `${renewals.activeHsCount} HS / ${renewals.activeUniCount} University; active subscriptions require a live non-demo assignment.`
+                : renewalSummaryQuery.error?.message || 'Loading the server-aggregated active subscription count.',
+              status: renewalSummaryQuery.error ? 'danger' : 'info',
+              loading: renewalSummaryQuery.isPending,
+            },
+            {
+              id: 'renewals-due',
+              label: 'Renewals Due in 3–8 / 0–2 Days',
+              value: renewals
+                ? `${renewals.renewalsDue8DaysCount} / ${renewals.renewalsDue2DaysCount}`
+                : renewalSummaryQuery.error
+                  ? 'Unavailable'
+                  : 'Loading',
+              delta: renewals
+                ? `${renewals.lapsedCount} lapsed; ${renewals.unscheduledRenewalCount} active subscriptions have no defensible due date.`
+                : renewalSummaryQuery.error?.message || 'Loading SAST renewal counts.',
+              status: renewalSummaryQuery.error ? 'danger' : 'info',
+              loading: renewalSummaryQuery.isPending,
+            },
+            {
+              id: 'active-paid-split',
+              label: 'Active Paid Subscriptions (HS / University)',
+              value: marketing
+                ? `${marketing.activePaidHsCount} / ${marketing.activePaidUniCount}`
+                : marketingQuery.error
+                  ? 'Unavailable'
+                  : 'Loading',
+              delta: marketing
+                ? `${marketing.activePaidTotal} active paid subscriptions; ${marketing.paidRegistrations} all-time paid registrations are separate. 2027 annual Base Case benchmark: ${BUSINESS_PLAN_2027.scenarios.base.highSchoolSubjectMonths} HS / ${BUSINESS_PLAN_2027.scenarios.base.universityModuleMonths} University subscription-months.`
+                : marketingQuery.error?.message || 'Loading the Marketing aggregate.',
+              status: marketingQuery.error ? 'danger' : 'info',
+              loading: marketingQuery.isPending,
             },
             {
               id: 'gross-revenue',
@@ -802,12 +835,14 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
             {
               id: 'session-sla',
               label: 'Overall 24h Session-Log SLA Rate',
-              value: 'Pending',
-              delta: sessionLogsQuery.error
-                ? 'Session-delivery logs could not be loaded.'
-                : 'The endpoint omits scheduled sessions with no submission, so an overall denominator is unavailable.',
-              status: sessionLogsQuery.error ? 'danger' : 'warning',
-              loading: sessionLogsLoading,
+              value: sessionSlaValue,
+              delta: sessionSlaDetail,
+              status: sessionComplianceQuery.error
+                ? 'danger'
+                : sessionCompliance?.expectedSessionsCount > 0
+                  ? 'info'
+                  : 'warning',
+              loading: sessionComplianceQuery.isPending,
             },
           ]}
         />
@@ -819,9 +854,14 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
             {periodError.message || 'The authorized finance summary could not be loaded.'}
           </Alert>
         )}
-        {sessionLogsQuery.error && (
-          <Alert tone="danger" title="Session-delivery logs unavailable" role="alert">
-            {sessionLogsQuery.error.message || 'The authorized Operations endpoint could not be loaded.'}
+        {sessionComplianceQuery.error && (
+          <Alert tone="danger" title="Session-compliance summary unavailable" role="alert">
+            {sessionComplianceQuery.error.message || 'The authorized Operations aggregate could not be loaded.'}
+          </Alert>
+        )}
+        {renewalSummaryQuery.error && (
+          <Alert tone="danger" title="Renewal summary unavailable" role="alert">
+            {renewalSummaryQuery.error.message || 'The authorized Operations renewal summary could not be loaded.'}
           </Alert>
         )}
         {workflowQuery.error && (
@@ -1043,15 +1083,34 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
       </DashboardGridItem>
 
       <DashboardGridItem span={12}>
+        <p>
+          <Button
+            variant="secondary"
+            disabled={auditLogsQuery.isFetching || auditMetricsQuery.isFetching}
+            onClick={() => {
+              if (!auditPreviewRequested) setAuditPreviewRequested(true);
+              else void auditLogsQuery.refetch();
+              void auditMetricsQuery.refetch();
+            }}
+          >
+            Refresh audit preview
+          </Button>
+        </p>
         <ActionQueuePanel
           title="Recent security and system audit events"
           description="Metadata only: route template, time, method, result, and security flag. Actor IDs, descriptions, target references, IP hashes, and correlation IDs are omitted."
           items={auditRows}
           columns={auditColumns}
-          loading={auditLogsQuery.isPending}
-          emptyTitle={auditLogsQuery.error ? 'Audit-log preview unavailable' : 'No audit events recorded'}
+          loading={auditPreviewRequested && auditLogsQuery.isPending}
+          emptyTitle={!auditPreviewRequested
+            ? 'Audit preview not loaded'
+            : auditLogsQuery.error
+              ? 'Audit-log preview unavailable'
+              : 'No audit events recorded'}
           emptyDescription={auditLogsQuery.error?.message ||
-            'Metadata will appear here when the authorized audit-log endpoint returns events.'}
+            (auditPreviewRequested
+              ? 'Metadata will appear here when the authorized audit-log endpoint returns events.'
+              : 'Use Refresh audit preview to request audit-log metadata.')}
         />
         {auditLogsQuery.error && (
           <Alert tone="danger" title="Audit-log preview unavailable" role="alert">
@@ -1089,23 +1148,86 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
         <div className={styles.contentGrid}>
           <PreviewMetricsCard
             title="Operations preview"
-            description="Privacy-safe workflow counts and observed 24-hour submission timeliness."
-            loading={workflowLoading || sessionLogsLoading}
-            error={workflowQuery.error || sessionLogsQuery.error}
-            metrics={workflow ? [
-              {
+                description="Server-aggregated 24-hour session-log SLA, renewal counts, and workflow status; no welfare fields are read."
+                loading={workflowLoading || sessionComplianceQuery.isPending || renewalSummaryQuery.isPending}
+                error={workflowQuery.error || sessionComplianceQuery.error || renewalSummaryQuery.error}
+            metrics={[
+              ...(workflow ? [{
                 label: 'Late session logs awaiting verification',
                 value: workflow.lateSessionLogsAwaitingVerification,
-              },
-              { label: 'Failed enrollment jobs', value: workflow.enrollmentJobsFailed },
+              }, {
+                label: 'Failed enrollment jobs',
+                value: workflow.enrollmentJobsFailed,
+              }] : []),
               {
-                label: 'Observed on-time submitted logs (30-day sample)',
-                value: slaSummary
-                  ? `${slaSummary.onTimeCount} / ${slaSummary.totalCount} (${slaSummary.rate}%); excludes unsubmitted sessions`
-                  : 'No due submitted logs; unsubmitted sessions are not returned',
+                label: '24h session-log SLA',
+                value: sessionCompliance ? sessionSlaValue : sessionComplianceQuery.error ? 'Unavailable' : 'Loading',
               },
-            ] : []}
+              {
+                label: 'Renewals due in 3–8 days',
+                value: renewals?.renewalsDue8DaysCount ?? (renewalSummaryQuery.error ? 'Unavailable' : 'Loading'),
+              },
+              {
+                label: 'Renewals due in 0–2 days',
+                value: renewals?.renewalsDue2DaysCount ?? (renewalSummaryQuery.error ? 'Unavailable' : 'Loading'),
+              },
+              {
+                label: 'Lapsed / unscheduled',
+                value: renewals
+                  ? `${renewals.lapsedCount} / ${renewals.unscheduledRenewalCount}`
+                  : renewalSummaryQuery.error
+                    ? 'Unavailable'
+                    : 'Loading',
+              },
+            ]}
           />
+              <DashboardGridItem span={12}>
+                <ChartPanel
+                  title="Scheduled-session throughput"
+                  insight="Server-aggregated expected occurrences compared with on-time, late, and missing-after-24-hour-grace counts for the last 30 SAST days."
+                  chartType="bar"
+                  loading={sessionComplianceQuery.isPending}
+                  hasData={(sessionCompliance?.expectedSessionsCount || 0) > 0}
+                  emptyTitle={sessionComplianceQuery.error ? 'Session throughput unavailable' : 'No sessions scheduled yet'}
+                  emptyDescription={sessionComplianceQuery.error?.message || 'No completed scheduled occurrences were found in this SAST range.'}
+                  seriesLabels={['Expected', 'On time', 'Late', 'Missing after 24 hours']}
+                >
+                  <Bar
+                    data={{
+                      labels: ['Expected', 'On time', 'Late', 'Missing after 24 hours'],
+                      datasets: [{
+                        label: 'Last 30 SAST days',
+                        data: [
+                          sessionCompliance?.expectedSessionsCount ?? 0,
+                          sessionCompliance?.onTimeCount ?? 0,
+                          sessionCompliance?.lateCount ?? 0,
+                          sessionCompliance?.missingCount ?? 0,
+                        ],
+                        backgroundColor: chartColors.primary,
+                        borderColor: chartColors.primary,
+                        borderWidth: 1,
+                      }],
+                    }}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: { position: 'bottom', labels: { color: chartColors.text } },
+                      },
+                      scales: {
+                        x: { ticks: { color: chartColors.muted }, grid: { display: false } },
+                        y: {
+                          beginAtZero: true,
+                          ticks: { color: chartColors.muted, precision: 0 },
+                          grid: { color: chartColors.border },
+                        },
+                      },
+                    }}
+                    role="img"
+                    aria-label="Expected, on-time, late, and missing-after-24-hours scheduled sessions."
+                  />
+                </ChartPanel>
+              </DashboardGridItem>
         </div>
       ),
     },
@@ -1161,17 +1283,65 @@ export default function SupaAdminDashboard({ currentUser, onNavigateView }) {
         <div className={styles.contentGrid}>
           <PreviewMetricsCard
             title="Marketing preview"
-            description="Only aggregated registration totals are shown; no student details or opt-in identifiers are requested."
+            description="Current active-paid subscriptions, annual planning targets, and all-time paid registrations are separate aggregate measures."
             loading={marketingLoading}
             error={marketingQuery.error}
             metrics={marketing ? [
+              { label: 'Active paid subscriptions (total)', value: marketing.activePaidTotal },
+              { label: 'Active paid HS / University', value: `${marketing.activePaidHsCount} / ${marketing.activePaidUniCount}` },
+              { label: '2027 annual Base Case HS / University target', value: `${BUSINESS_PLAN_2027.scenarios.base.highSchoolSubjectMonths} / ${BUSINESS_PLAN_2027.scenarios.base.universityModuleMonths}` },
+              { label: 'All-time paid registrations', value: marketing.paidRegistrations },
               { label: 'Total registrations', value: marketing.totalRegistrations },
               { label: 'New this month', value: marketing.newRegistrationsThisMonth },
               { label: 'High School registrations', value: marketing.highSchoolRegistrations },
               { label: 'University registrations', value: marketing.universityRegistrations },
-              { label: 'Paid registrations', value: marketing.paidRegistrations },
             ] : []}
           />
+          <DashboardGridItem span={12}>
+            <ChartPanel
+              title="Current active-paid subscription split"
+              insight="Current HS and University active paid assignments; not all-time paid registrations or annual subject/module-month totals."
+              chartType="bar"
+              loading={marketingLoading}
+              hasData={Boolean(marketing)}
+              emptyTitle={marketingQuery.error ? 'Active-paid split unavailable' : 'Active-paid split unavailable'}
+              emptyDescription={marketingQuery.error?.message || 'The Marketing aggregate has not returned active-paid counts.'}
+              seriesLabels={['Active paid subscriptions']}
+            >
+              <Bar
+                data={{
+                  labels: ['High School', 'University'],
+                  datasets: [{
+                    label: 'Current active paid',
+                    data: [
+                      marketing?.activePaidHsCount ?? 0,
+                      marketing?.activePaidUniCount ?? 0,
+                    ],
+                    backgroundColor: [chartColors.success, chartColors.info],
+                    borderColor: [chartColors.success, chartColors.info],
+                    borderWidth: 1,
+                  }],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { position: 'bottom', labels: { color: chartColors.text } },
+                  },
+                  scales: {
+                    x: { ticks: { color: chartColors.muted }, grid: { display: false } },
+                    y: {
+                      beginAtZero: true,
+                      ticks: { color: chartColors.muted, precision: 0 },
+                      grid: { color: chartColors.border },
+                    },
+                  },
+                }}
+                role="img"
+                aria-label="Current active-paid subscriptions split between High School and University."
+              />
+            </ChartPanel>
+          </DashboardGridItem>
         </div>
       ),
     },

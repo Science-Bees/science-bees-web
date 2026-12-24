@@ -1,0 +1,68 @@
+.pulseChart {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: 100%;
+}
+
+.pulseMonth {
+  display: grid;
+  grid-template-columns: minmax(4rem, 0.6fr) minmax(5rem, 2fr) auto minmax(10rem, 1.5fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+
+.barTrack {
+  display: flex;
+  height: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+}
+
+.barSegment {
+  display: block;
+  min-width: 0;
+}
+
+.monthTotal,
+.count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pulseCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.pulseCounts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.reviewLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--color-purple-strong);
+  font-weight: var(--font-weight-semibold);
+  text-underline-offset: var(--space-1);
+}
+
+@media (max-width: 48rem) {
+  .pulseMonth {
+    grid-template-columns: minmax(3.5rem, 0.6fr) minmax(4rem, 1fr) auto;
+  }
+
+  .pulseCounts {
+    grid-column: 1 / -1;
+    padding-left: var(--space-2);
+  }
+}

@@ -98,6 +98,7 @@ const OPERATIONS_NAV = [
     id: 'system',
     label: 'System',
     items: [
+      { id: 'session-delivery-logs', label: 'Session-delivery logs', icon: ClipboardCheck },
       { id: 'audit-logs', label: 'System Audit Logs', icon: FileSearch },
     ],
   },
@@ -171,5 +172,6 @@ export function getTeamNavigation(portalScope, role, department) {
   const items = ROLE_NAV[portalScope] || [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   ];
+  if (portalScope === 'finance') return withProfileSettings(items);
   return withProfileSettings([{ id: 'workspace', label: 'Workspace', items }]);
 }
